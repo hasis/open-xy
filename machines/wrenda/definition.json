@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "wrenda",
+  "name": "Wrenda",
+  "parameters": [
+    {
+      "id": "tone",
+      "label": "Tone",
+      "default": 0.3,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "width",
+      "label": "Width",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "level",
+      "label": "Level",
+      "default": 0.65,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "hue",
+      "label": "Hue",
+      "default": 0.1,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    }
+  ],
+  "presets": {
+    "Aurora": {
+      "tone": 0.2,
+      "width": 0.5,
+      "level": 0.65,
+      "hue": 0.35
+    },
+    "Ember": {
+      "tone": 0.9,
+      "width": 0.3,
+      "level": 0.55,
+      "hue": 0.02
+    },
+    "Lagoon": {
+      "tone": 0.0,
+      "width": 0.5,
+      "level": 0.7,
+      "hue": 0.62
+    },
+    "Neon": {
+      "tone": 1.0,
+      "width": 0.5,
+      "level": 0.5,
+      "hue": 0.85
+    },
+    "Outrun": {
+      "tone": 0.15,
+      "width": 0.5,
+      "level": 0.65,
+      "hue": 0.05
+    },
+    "Neon Drive": {
+      "tone": 0.85,
+      "width": 0.35,
+      "level": 0.55,
+      "hue": 0.3
+    },
+    "Sunset": {
+      "tone": 0.4,
+      "width": 0.6,
+      "level": 0.6,
+      "hue": 0.6
+    },
+    "Midnight": {
+      "tone": 0,
+      "width": 0.5,
+      "level": 0.7,
+      "hue": 0.85
+    },
+    "Laser": {
+      "tone": 1,
+      "width": 0.15,
+      "level": 0.45,
+      "hue": 0.3
+    },
+    "Glass Pad": {
+      "tone": 0.5,
+      "width": 0.8,
+      "level": 0.55,
+      "hue": 0.05
+    }
+  },
+  "resources": {
+    "voiceBytes": 4,
+    "voiceAlignment": 4,
+    "voiceCapacity": 128,
+    "sharedBytes": 0,
+    "outputPeakQ31": 268435456,
+    "display": {
+      "kind": "drawing",
+      "stateBytes": 32,
+      "stateAlignment": 4,
+      "paths": 4,
+      "points": 64,
+      "nodes": 12,
+      "palette": 9
+    }
+  }
+}
