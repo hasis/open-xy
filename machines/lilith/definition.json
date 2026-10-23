@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "id": "lilith",
+  "name": "Lilith",
+  "parameters": [
+    {
+      "id": "cutoff",
+      "label": "Cutoff",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "reso",
+      "label": "Reso",
+      "default": 0.25,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "egamt",
+      "label": "EG Amt",
+      "default": 0.35,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.6,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "vco2",
+      "label": "VCO2",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 0
+    },
+    {
+      "id": "mix",
+      "label": "Mix",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 1
+    },
+    {
+      "id": "wave",
+      "label": "Wave",
+      "default": 0.0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0.1,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Taurus": {
+      "cutoff": 0.3,
+      "reso": 0.2,
+      "egamt": 0.3,
+      "decay": 0.55,
+      "vco2": 0.5,
+      "mix": 0.5,
+      "wave": 0,
+      "drive": 0.2
+    },
+    "Acid": {
+      "cutoff": 0.35,
+      "reso": 0.75,
+      "egamt": 0.8,
+      "decay": 0.7,
+      "vco2": 0.5,
+      "mix": 0,
+      "wave": 0,
+      "drive": 0.5
+    },
+    "Fat Brass": {
+      "cutoff": 0.45,
+      "reso": 0.2,
+      "egamt": 0.6,
+      "decay": 0.45,
+      "vco2": 0.5,
+      "mix": 0.5,
+      "wave": 0.1,
+      "drive": 0.3
+    },
+    "Pulse Lead": {
+      "cutoff": 0.6,
+      "reso": 0.35,
+      "egamt": 0.4,
+      "decay": 0.65,
+      "vco2": 0.5,
+      "mix": 0.5,
+      "wave": 1,
+      "drive": 0.25
+    },
+    "Sub Octave": {
+      "cutoff": 0.32,
+      "reso": 0.25,
+      "egamt": 0.35,
+      "decay": 0.6,
+      "vco2": 0,
+      "mix": 0.5,
+      "wave": 0,
+      "drive": 0.15
+    },
+    "Robot Seq": {
+      "cutoff": 0.42,
+      "reso": 0.5,
+      "egamt": 0.55,
+      "decay": 0.78,
+      "vco2": 0.5,
+      "mix": 0.5,
+      "wave": 0,
+      "drive": 0.15
+    },
+    "Numbers": {
+      "cutoff": 0.5,
+      "reso": 0.62,
+      "egamt": 0.6,
+      "decay": 0.88,
+      "vco2": 0.918,
+      "mix": 0.35,
+      "wave": 1,
+      "drive": 0.1
+    },
+    "Euro Bass": {
+      "cutoff": 0.38,
+      "reso": 0.3,
+      "egamt": 0.45,
+      "decay": 0.7,
+      "vco2": 0,
+      "mix": 0.5,
+      "wave": 0,
+      "drive": 0.2
+    },
+    "Moog Bass": {
+      "cutoff": 0.28,
+      "reso": 0.25,
+      "egamt": 0.5,
+      "decay": 0.65,
+      "vco2": 0,
+      "mix": 0.5,
+      "wave": 0,
+      "drive": 0.25
+    },
+    "Rubber Bass": {
+      "cutoff": 0.2,
+      "reso": 0.35,
+      "egamt": 0.85,
+      "decay": 0.72,
+      "vco2": 0.5,
+      "mix": 0.6,
+      "wave": 0,
+      "drive": 0.3
+    },
+    "Sub Pulse": {
+      "cutoff": 0.3,
+      "reso": 0.2,
+      "egamt": 0.3,
+      "decay": 0.6,
+      "vco2": 0,
+      "mix": 0.5,
+      "wave": 1,
+      "drive": 0.15
+    }
+  },
+  "resources": {
+    "voiceBytes": 40,
+    "voiceAlignment": 4,
+    "voiceCapacity": 128,
+    "sharedBytes": 4,
+    "outputPeakQ31": 715827882,
+    "display": {
+      "kind": "drawing",
+      "stateBytes": 24,
+      "stateAlignment": 4,
+      "paths": 2,
+      "points": 64,
+      "nodes": 11,
+      "palette": 4
+    }
+  }
+}

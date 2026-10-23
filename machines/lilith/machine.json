@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "kind": "synth",
+  "description": "Two-oscillator analog-style bass synth with a colour faceplate.",
+  "identity": {
+    "engine": 1,
+    "page": 84
+  }
+}
