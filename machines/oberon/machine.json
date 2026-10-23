@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "kind": "synth",
+  "description": "Eight-voice analog-style poly synth: PWM, detune and a resonant filter.",
+  "identity": {
+    "engine": 8,
+    "page": 86
+  }
+}

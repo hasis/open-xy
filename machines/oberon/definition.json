@@ -1,0 +1,197 @@
+{
+  "schema": 1,
+  "id": "oberon",
+  "name": "Oberon",
+  "parameters": [
+    {
+      "id": "cutoff",
+      "label": "Cutoff",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "reso",
+      "label": "Reso",
+      "default": 0.2,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "vco2",
+      "label": "VCO2",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "egamt",
+      "label": "EG Amt",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "attack",
+      "label": "Attack",
+      "default": 0.0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 0
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.55,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 1
+    },
+    {
+      "id": "wave",
+      "label": "Wave",
+      "default": 0.0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 2
+    },
+    {
+      "id": "pwm",
+      "label": "PWM",
+      "default": 0.0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Brass Stab": {
+      "cutoff": 0.45,
+      "reso": 0.15,
+      "vco2": 0.5,
+      "egamt": 0.65,
+      "attack": 0.12,
+      "decay": 0.5,
+      "wave": 0,
+      "pwm": 0
+    },
+    "Octave Brass": {
+      "cutoff": 0.5,
+      "reso": 0.15,
+      "vco2": 1.0,
+      "egamt": 0.6,
+      "attack": 0.15,
+      "decay": 0.5,
+      "wave": 0.1,
+      "pwm": 0
+    },
+    "Wide Pad": {
+      "cutoff": 0.55,
+      "reso": 0.1,
+      "vco2": 0.58,
+      "egamt": 0.3,
+      "attack": 0.6,
+      "decay": 0.85,
+      "wave": 0.4,
+      "pwm": 0.6
+    },
+    "PWM Strings": {
+      "cutoff": 0.6,
+      "reso": 0.1,
+      "vco2": 0.55,
+      "egamt": 0.2,
+      "attack": 0.45,
+      "decay": 0.9,
+      "wave": 0.8,
+      "pwm": 0.8
+    },
+    "Funk Stab": {
+      "cutoff": 0.4,
+      "reso": 0.35,
+      "vco2": 0.5,
+      "egamt": 0.8,
+      "attack": 0,
+      "decay": 0.25,
+      "wave": 0.3,
+      "pwm": 0.2
+    },
+    "Poly Bass": {
+      "cutoff": 0.3,
+      "reso": 0.25,
+      "vco2": 0.5,
+      "egamt": 0.6,
+      "attack": 0,
+      "decay": 0.4,
+      "wave": 0.2,
+      "pwm": 0.1
+    },
+    "Poly Lead": {
+      "cutoff": 0.62,
+      "reso": 0.3,
+      "vco2": 0.5,
+      "egamt": 0.4,
+      "attack": 0,
+      "decay": 0.6,
+      "wave": 0.6,
+      "pwm": 0.3
+    },
+    "Sweep Pad": {
+      "cutoff": 0.2,
+      "reso": 0.4,
+      "vco2": 0.6,
+      "egamt": 0.9,
+      "attack": 0.7,
+      "decay": 0.9,
+      "wave": 0.5,
+      "pwm": 0.5
+    }
+  },
+  "resources": {
+    "voiceBytes": 36,
+    "voiceAlignment": 4,
+    "voiceCapacity": 128,
+    "sharedBytes": 0,
+    "outputPeakQ31": 100663296,
+    "display": {
+      "kind": "drawing",
+      "stateBytes": 28,
+      "stateAlignment": 4,
+      "paths": 2,
+      "points": 64,
+      "nodes": 11,
+      "palette": 4
+    }
+  }
+}
