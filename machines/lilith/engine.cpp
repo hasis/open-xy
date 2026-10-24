@@ -103,7 +103,7 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
         v.phase2 = sync && v.phase < before ? 0 : v.phase2 + step2;   // hard sync
         // A fixed 2.5x into the soft clip keeps the level the old Drive settings gave, without a Drive stage.
         const i32 mixed = multiply(osc1, level1) / 4 + multiply(osc2, level2) / 4;
-        i32 x = saturate(clamp32(static_cast<i64>(mixed) * 5 / 2));
+        i32 x = saturate(clamp32(static_cast<i64>(mixed) * 2 + mixed / 2));   // no 64-bit multiply on the device: x2 is a shift
 
         // Cutoff: 20 Hz * 2^(10 * cutoff + 6 * env * amount) plus key tracking (about 60% of the note's pitch).
         const u32 octaves = static_cast<u32>(multiply(v.cutoff, 10 << 26))
