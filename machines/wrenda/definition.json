@@ -46,6 +46,52 @@
         "maximum": 1
       },
       "display": "percent"
+    },
+    {
+      "id": "scale",
+      "label": "Scale",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "Off",
+          "Major",
+          "Minor",
+          "Pent Major",
+          "Pent Minor",
+          "Dorian",
+          "Mixolydian",
+          "Blues",
+          "Harm Minor",
+          "Whole Tone"
+        ]
+      },
+      "display": "enum",
+      "control": 0
+    },
+    {
+      "id": "key",
+      "label": "Key",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "C",
+          "Db",
+          "D",
+          "Eb",
+          "E",
+          "F",
+          "Gb",
+          "G",
+          "Ab",
+          "A",
+          "Bb",
+          "B"
+        ]
+      },
+      "display": "enum",
+      "control": 1
     }
   ],
   "presets": {
@@ -53,61 +99,81 @@
       "tone": 0.2,
       "width": 0.5,
       "level": 0.65,
-      "hue": 0.35
+      "hue": 0.35,
+      "scale": 0,
+      "key": 0
     },
     "Light My Fire-wren": {
       "tone": 0.9,
       "width": 0.3,
       "level": 0.55,
-      "hue": 0.02
+      "hue": 0.02,
+      "scale": 0,
+      "key": 0
     },
     "Smooth Wrenminal": {
       "tone": 0.0,
       "width": 0.5,
       "level": 0.7,
-      "hue": 0.62
+      "hue": 0.62,
+      "scale": 0,
+      "key": 0
     },
     "Blinding Wrens": {
       "tone": 1.0,
       "width": 0.5,
       "level": 0.5,
-      "hue": 0.85
+      "hue": 0.85,
+      "scale": 0,
+      "key": 0
     },
     "Wren Like the Wind": {
       "tone": 0.15,
       "width": 0.5,
       "level": 0.65,
-      "hue": 0.05
+      "hue": 0.05,
+      "scale": 0,
+      "key": 0
     },
     "Wren Up That Hill": {
       "tone": 0.85,
       "width": 0.35,
       "level": 0.55,
-      "hue": 0.3
+      "hue": 0.3,
+      "scale": 0,
+      "key": 0
     },
     "Sunset Boul-wren-vard": {
       "tone": 0.4,
       "width": 0.6,
       "level": 0.6,
-      "hue": 0.6
+      "hue": 0.6,
+      "scale": 0,
+      "key": 0
     },
     "Night Wren-call": {
       "tone": 0,
       "width": 0.5,
       "level": 0.7,
-      "hue": 0.85
+      "hue": 0.85,
+      "scale": 0,
+      "key": 0
     },
     "Wrenegade Laser": {
       "tone": 1,
       "width": 0.15,
       "level": 0.45,
-      "hue": 0.3
+      "hue": 0.3,
+      "scale": 0,
+      "key": 0
     },
     "Heart of Glass Wren": {
       "tone": 0.5,
       "width": 0.8,
       "level": 0.55,
-      "hue": 0.05
+      "hue": 0.05,
+      "scale": 0,
+      "key": 0
     }
   },
   "resources": {
