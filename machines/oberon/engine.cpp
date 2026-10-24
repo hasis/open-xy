@@ -91,7 +91,7 @@ static inline void destroy(Voice&, Shared&, u32) {}
 
 // Polyphonic analog-style voice: two band-limited oscillators (saw to pulse, a swept pulse
 // width, VCO 2 tuned from a fine detune to an octave either way), a resonant 12 dB
-// state-variable lowpass and an attack/decay filter envelope. The stock amplitude envelope and
+// (or, switched, 24 dB) state-variable lowpass and an attack/decay filter envelope. The stock amplitude envelope and
 // mixer follow this callback. Everything that moves slowly (controls, envelope, pulse-width
 // sweep, filter coefficient) is computed once per 8 samples: eight voices share one CPU.
 static inline void render(Voice& v, Shared&, u32, opxy::Output output,
@@ -106,7 +106,8 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
     // by up to 8 cents, the pulse width sweeps wider, and the oscillators are pushed into a soft clip.
     const i32 glam = nonnegative(p[2]);
     const i32 wave = 0x40000000;                                   // saw and pulse together
-    const i32 pwm = nonnegative(p[7]) > multiply(glam, 0x50000000) ? nonnegative(p[7]) : multiply(glam, 0x50000000);
+    const i32 pwm = multiply(glam, 0x50000000);                    // Glam widens the pulse sweep
+    const bool four_pole = p[7] > 0x40000000;                      // Slope: 12 dB (one stage) or 24 dB (two)
     const i32 drift = multiply(glam, 14300000);                    // 8 cents, in Q31 octaves
     // VCO 2 tuning: 2^(8 d^3) for d = knob - 0.5. step2 = step * ratio, via half the ratio.
     const i32 d = nonnegative(p[6]) - 0x40000000;
@@ -157,8 +158,17 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
             }
             // Makeup gain as the filter closes (x1 open .. x2.5 closed), then a soft ceiling: a hard clip here
             // is audible even on one voice. saturate() tops out at 2/3, so scale by 1.5 to reach voice_level.
-            const i32 lift = multiply(v.low, makeup);
-            const i32 lifted = sat_add(v.low, sat_add(lift, lift));
+            i32 filtered = v.low;
+            if (four_pole) {   // a second 12 dB stage, lightly damped, behind the resonant one
+                for (unsigned k = 0; k < 2; ++k) {
+                    v.low2 = sat_add(v.low2, multiply(v.band2, f));
+                    const i32 high2 = sat_add(sat_add(v.low, -v.low2), -multiply(0x5a000000, saturate(v.band2)) * 2);
+                    v.band2 = sat_add(v.band2, multiply(high2, f));
+                }
+                filtered = v.low2;
+            }
+            const i32 lift = multiply(filtered, makeup);
+            const i32 lifted = sat_add(filtered, sat_add(lift, lift));
             output[i] = multiply(saturate(lifted), voice_level + voice_level / 2);
         }
     }

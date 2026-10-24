@@ -62,8 +62,8 @@ static inline void initialize(Voice& voice, Shared&, u32) {
 }
 static inline void destroy(Voice&, Shared&, u32) {}
 
-// Two-oscillator bass synth: saw/square VCO 1 and a tunable VCO 2, four-pole ladder
-// lowpass with drive, resonance and a built-in decay envelope on the cutoff.
+// Two-oscillator bass synth: saw/square VCO 1 and a tunable VCO 2 (with hard sync), four-pole ladder
+// lowpass with resonance and a built-in decay envelope on the cutoff.
 // Pitch is never limited; stock amplitude envelope and mixer follow this callback.
 // Oscillator steps are band-limited with polyBLEP.
 static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
@@ -75,7 +75,8 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
     }
     const i32 env_amount = nonnegative(p[2]);
     const u32 decay_octaves = static_cast<u32>(multiply(one - nonnegative(p[3]), 9 << 26));
-    const i32 mix = nonnegative(p[5]), wave = nonnegative(p[6]), drive_amount = nonnegative(p[7]);
+    const i32 mix = nonnegative(p[5]), wave = nonnegative(p[6]);
+    const bool sync = p[7] > 0x40000000;   // VCO 2 restarts with every cycle of VCO 1
     // VCO 2 tuning: 2^(8 d^3) for d = knob - 0.5, so the centre is unison, near it is a fine
     // detune and the ends are an octave down/up. step2 = step * ratio, via half the ratio.
     const i32 d = nonnegative(p[4]) - 0x40000000;
@@ -97,13 +98,12 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
         const u32 step = pitch[i];
         const u32 step2 = static_cast<u32>(multiply(static_cast<i32>(step >> 1), ratio_half)) << 2;
         const i32 osc1 = shape(v.phase, step, wave), osc2 = shape(v.phase2, step2, wave);
+        const u32 before = v.phase;
         v.phase += step;
-        v.phase2 += step2;
-        // Drive gain 1..8 as m + 7 * drive * m, without a 64-bit multiply (absent on the device).
+        v.phase2 = sync && v.phase < before ? 0 : v.phase2 + step2;   // hard sync
+        // A fixed 2.5x into the soft clip keeps the level the old Drive settings gave, without a Drive stage.
         const i32 mixed = multiply(osc1, level1) / 4 + multiply(osc2, level2) / 4;
-        const i64 boost = multiply(mixed, drive_amount);
-        // Soft clip, not a hard one: two aligned oscillators plus drive can exceed full scale.
-        i32 x = saturate(clamp32(mixed + boost * 8 - boost));
+        i32 x = saturate(clamp32(static_cast<i64>(mixed) * 5 / 2));
 
         // Cutoff: 20 Hz * 2^(10 * cutoff + 6 * env * amount) plus key tracking (about 60% of the note's pitch).
         const u32 octaves = static_cast<u32>(multiply(v.cutoff, 10 << 26))

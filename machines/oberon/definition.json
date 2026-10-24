@@ -84,15 +84,17 @@
       "control": 2
     },
     {
-      "id": "pwm",
-      "label": "PWM",
-      "default": 0.0,
+      "id": "slope",
+      "label": "Slope",
+      "default": 0,
       "mapping": {
-        "kind": "linear",
-        "minimum": 0,
-        "maximum": 1
+        "kind": "enum",
+        "labels": [
+          "12 dB",
+          "24 dB"
+        ]
       },
-      "display": "percent",
+      "display": "enum",
       "control": 3
     }
   ],
@@ -105,7 +107,7 @@
       "attack": 0.12,
       "decay": 0.5,
       "glam": 0.2,
-      "pwm": 0
+      "slope": 1
     },
     "Hot for Octave": {
       "cutoff": 0.5,
@@ -115,7 +117,7 @@
       "attack": 0.15,
       "decay": 0.5,
       "glam": 0.2,
-      "pwm": 0
+      "slope": 1
     },
     "Purple Reign": {
       "cutoff": 0.55,
@@ -125,7 +127,7 @@
       "attack": 0.6,
       "decay": 0.85,
       "glam": 0.85,
-      "pwm": 0.6
+      "slope": 0
     },
     "When Doves Chorus": {
       "cutoff": 0.6,
@@ -135,7 +137,7 @@
       "attack": 0.45,
       "decay": 0.9,
       "glam": 0.9,
-      "pwm": 0.8
+      "slope": 0
     },
     "Kiss Me Stab": {
       "cutoff": 0.4,
@@ -145,7 +147,7 @@
       "attack": 0,
       "decay": 0.25,
       "glam": 0.3,
-      "pwm": 0.2
+      "slope": 0
     },
     "Little Red Bass-vette": {
       "cutoff": 0.3,
@@ -155,7 +157,7 @@
       "attack": 0,
       "decay": 0.4,
       "glam": 0.15,
-      "pwm": 0.1
+      "slope": 1
     },
     "Raspberry Lead": {
       "cutoff": 0.62,
@@ -165,7 +167,7 @@
       "attack": 0,
       "decay": 0.6,
       "glam": 0.5,
-      "pwm": 0.3
+      "slope": 0
     },
     "Sign o the Sweeps": {
       "cutoff": 0.2,
@@ -175,7 +177,7 @@
       "attack": 0.7,
       "decay": 0.9,
       "glam": 0.7,
-      "pwm": 0.5
+      "slope": 0
     },
     "Party Like Its 1999": {
       "cutoff": 0.5,
@@ -185,11 +187,11 @@
       "attack": 0.1,
       "decay": 0.7,
       "glam": 1.0,
-      "pwm": 0.7
+      "slope": 0
     }
   },
   "resources": {
-    "voiceBytes": 40,
+    "voiceBytes": 48,
     "voiceAlignment": 4,
     "voiceCapacity": 128,
     "sharedBytes": 0,

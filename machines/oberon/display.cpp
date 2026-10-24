@@ -18,7 +18,7 @@ const opxy::i16 arc[33][2] = {
 struct Knob { opxy::i32 x, y, radius; };
 const Knob knobs[8] = {
     {206, 70, 19}, {262, 72, 12}, {36, 70, 12}, {308, 72, 12},    // cutoff, reso, vco2, eg amt
-    {372, 72, 12}, {430, 72, 12}, {86, 70, 12}, {136, 70, 12},    // attack, decay, wave, pwm
+    {372, 72, 12}, {430, 72, 12}, {86, 70, 12}, {136, 70, 12},    // attack, decay, vco2, slope
 };
 }
 
@@ -37,7 +37,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 reso = clamp(input.slots[1], 0, 0x7fffffff) >> 23;
     const i32 glam = clamp(input.slots[2], 0, 0x7fffffff) >> 23;      // 0..255
     const i32 wave = 128;                                              // the voice mixes saw and pulse equally
-    const i32 pwm = clamp(input.slots[7], 0, 0x7fffffff) >> 23;
+    const i32 pwm = glam * 160 / 255;                                  // the engine widens the sweep to 0.625 of Glam
 
     // A note start blinks the LED; a fresh track or reset never fabricates one.
     const bool fresh = !state.init || state.track != input.track;
