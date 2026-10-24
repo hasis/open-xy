@@ -35,7 +35,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     using opxy::u32;
     const i32 cutoff = clamp(input.slots[0], 0, 0x7fffffff) >> 23;   // 0..255
     const i32 reso = clamp(input.slots[1], 0, 0x7fffffff) >> 23;
-    const i32 glam = clamp(input.slots[6], 0, 0x7fffffff) >> 23;      // 0..255
+    const i32 glam = clamp(input.slots[2], 0, 0x7fffffff) >> 23;      // 0..255
     const i32 wave = 128;                                              // the voice mixes saw and pulse equally
     const i32 pwm = clamp(input.slots[7], 0, 0x7fffffff) >> 23;
 

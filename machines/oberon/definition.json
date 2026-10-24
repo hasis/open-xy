@@ -26,9 +26,9 @@
       "display": "percent"
     },
     {
-      "id": "vco2",
-      "label": "VCO2",
-      "default": 0.5,
+      "id": "glam",
+      "label": "Glam",
+      "default": 0.0,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -72,9 +72,9 @@
       "control": 1
     },
     {
-      "id": "glam",
-      "label": "Glam",
-      "default": 0.0,
+      "id": "vco2",
+      "label": "VCO2",
+      "default": 0.5,
       "mapping": {
         "kind": "linear",
         "minimum": 0,

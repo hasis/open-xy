@@ -104,12 +104,12 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
     const i32 decay = clamp32(pow2_scale(19479, decay_octaves) << 3);       // 5 ms .. 2.5 s, per 8 samples
     // Glam stands in for the chorus and shine of a lush poly (there is no delay line to spare): VCO 2 drifts in pitch
     // by up to 8 cents, the pulse width sweeps wider, and the oscillators are pushed into a soft clip.
-    const i32 glam = nonnegative(p[6]);
+    const i32 glam = nonnegative(p[2]);
     const i32 wave = 0x40000000;                                   // saw and pulse together
     const i32 pwm = nonnegative(p[7]) > multiply(glam, 0x50000000) ? nonnegative(p[7]) : multiply(glam, 0x50000000);
     const i32 drift = multiply(glam, 14300000);                    // 8 cents, in Q31 octaves
     // VCO 2 tuning: 2^(8 d^3) for d = knob - 0.5. step2 = step * ratio, via half the ratio.
-    const i32 d = nonnegative(p[2]) - 0x40000000;
+    const i32 d = nonnegative(p[6]) - 0x40000000;
     const i32 tune = clamp32(static_cast<i64>(multiply(multiply(d, d), d)) * 8);
     for (unsigned base = 0; base < opxy::block_frames; base += control_period) {
         v.cutoff += multiply(nonnegative(p[0]) - v.cutoff, smooth_rate);
