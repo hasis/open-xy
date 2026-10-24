@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "id": "tabby",
+  "name": "Tabby",
+  "parameters": [
+    {
+      "id": "cutoff",
+      "label": "Cutoff",
+      "default": 0.45,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "reso",
+      "label": "Reso",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "envmod",
+      "label": "Env Mod",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.45,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "wave",
+      "label": "Wave",
+      "default": 0.0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 0
+    },
+    {
+      "id": "accent",
+      "label": "Accent",
+      "default": 0.3,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 1
+    },
+    {
+      "id": "scale",
+      "label": "Scale",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "Off",
+          "Major",
+          "Minor",
+          "Pent Major",
+          "Pent Minor",
+          "Dorian",
+          "Mixolydian",
+          "Blues",
+          "Harm Minor",
+          "Whole Tone"
+        ]
+      },
+      "display": "enum",
+      "control": 2
+    },
+    {
+      "id": "key",
+      "label": "Key",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "C",
+          "Db",
+          "D",
+          "Eb",
+          "E",
+          "F",
+          "Gb",
+          "G",
+          "Ab",
+          "A",
+          "Bb",
+          "B"
+        ]
+      },
+      "display": "enum",
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Acid Tracks Pants": {
+      "cutoff": 0.35,
+      "reso": 0.6,
+      "envmod": 0.6,
+      "decay": 0.4,
+      "wave": 0,
+      "accent": 0.3,
+      "scale": 0,
+      "key": 0
+    },
+    "Higher State of Squelch": {
+      "cutoff": 0.4,
+      "reso": 0.8,
+      "envmod": 0.7,
+      "decay": 0.35,
+      "wave": 0,
+      "accent": 0.5,
+      "scale": 0,
+      "key": 0
+    },
+    "Plastic Screams": {
+      "cutoff": 0.4,
+      "reso": 0.75,
+      "envmod": 0.7,
+      "decay": 0.3,
+      "wave": 1,
+      "accent": 0.6,
+      "scale": 0,
+      "key": 0
+    },
+    "Voodoo Ray Gun": {
+      "cutoff": 0.5,
+      "reso": 0.55,
+      "envmod": 0.5,
+      "decay": 0.35,
+      "wave": 0,
+      "accent": 0.4,
+      "scale": 0,
+      "key": 0
+    },
+    "Energy Flashback": {
+      "cutoff": 0.45,
+      "reso": 0.65,
+      "envmod": 0.8,
+      "decay": 0.25,
+      "wave": 0,
+      "accent": 0.7,
+      "scale": 0,
+      "key": 0
+    },
+    "Mentasm Meltasm": {
+      "cutoff": 0.3,
+      "reso": 0.85,
+      "envmod": 0.75,
+      "decay": 0.5,
+      "wave": 1,
+      "accent": 0.5,
+      "scale": 0,
+      "key": 0
+    },
+    "Acperience Points": {
+      "cutoff": 0.55,
+      "reso": 0.5,
+      "envmod": 0.55,
+      "decay": 0.45,
+      "wave": 0,
+      "accent": 0.2,
+      "scale": 0,
+      "key": 0
+    },
+    "Phuture Shock": {
+      "cutoff": 0.2,
+      "reso": 0.45,
+      "envmod": 0.4,
+      "decay": 0.6,
+      "wave": 0,
+      "accent": 0.1,
+      "scale": 0,
+      "key": 0
+    }
+  },
+  "resources": {
+    "voiceBytes": 32,
+    "voiceAlignment": 4,
+    "voiceCapacity": 128,
+    "sharedBytes": 4,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "kind": "drawing",
+      "stateBytes": 32,
+      "stateAlignment": 4,
+      "paths": 2,
+      "points": 64,
+      "nodes": 11,
+      "palette": 4
+    }
+  }
+}

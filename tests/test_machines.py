@@ -19,9 +19,10 @@ def identity(kind, **changes):
 
 class Identity(unittest.TestCase):
     def test_bundled_machines_declare_valid_identities(self):
-        # Every bundled machine is valid and part of the collection, in its declared order.
+        # Every machine in the collection is bundled and valid, in its declared order. A bundled machine may be left
+        # out of the collection to save module memory.
         listed = json.loads(machines.COLLECTION.read_text(encoding='utf-8'))['machines']
-        self.assertEqual({m.id for m in machines.discovered()}, set(listed))
+        self.assertLessEqual(set(listed), {m.id for m in machines.discovered()})
         self.assertEqual([m.id for m in machines.collection()], listed)
 
     def test_stock_occupied_or_sentinel_ids_are_rejected(self):

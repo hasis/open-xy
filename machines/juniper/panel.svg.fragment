@@ -1,0 +1,98 @@
+<g id="juniper_panel">
+  <rect x="0" y="20" width="480" height="200" fill="#262a33"/>
+  <rect x="14" y="28" width="206" height="86" fill="#2f5fa8"/>
+  <rect x="228" y="28" width="112" height="86" fill="#2c8a5a"/>
+  <rect x="348" y="28" width="118" height="86" fill="#b8741a"/>
+  <rect x="14" y="28" width="206" height="10" fill="#1f4a86"/>
+  <rect x="228" y="28" width="112" height="10" fill="#1f6e45"/>
+  <rect x="348" y="28" width="118" height="10" fill="#8f5710"/>
+  <text transform="matrix(1 0 0 1 18.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
+  <text transform="matrix(1 0 0 1 232.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">DCO</text>
+  <text transform="matrix(1 0 0 1 352.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">KEYS</text>
+  <rect x="38" y="44" width="4" height="56" fill="#0e1015"/>
+  <rect x="34" y="42" width="12" height="2" fill="#e6ebf5"/>
+  <rect x="34" y="100" width="12" height="2" fill="#e6ebf5"/>
+  <line fill="none" x1="31.0" y1="44.0" x2="34.0" y2="44.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="31.0" y1="58.0" x2="34.0" y2="58.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="31.0" y1="72.0" x2="34.0" y2="72.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="31.0" y1="86.0" x2="34.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="31.0" y1="100.0" x2="34.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <text transform="matrix(1 0 0 1 25.6 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">CUTOFF</text>
+  <rect x="78" y="44" width="4" height="56" fill="#0e1015"/>
+  <rect x="74" y="42" width="12" height="2" fill="#e6ebf5"/>
+  <rect x="74" y="100" width="12" height="2" fill="#e6ebf5"/>
+  <line fill="none" x1="71.0" y1="44.0" x2="74.0" y2="44.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="71.0" y1="58.0" x2="74.0" y2="58.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="71.0" y1="72.0" x2="74.0" y2="72.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="71.0" y1="86.0" x2="74.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="71.0" y1="100.0" x2="74.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <text transform="matrix(1 0 0 1 70.4 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">RESO</text>
+  <rect x="118" y="44" width="4" height="56" fill="#0e1015"/>
+  <rect x="114" y="42" width="12" height="2" fill="#e6ebf5"/>
+  <rect x="114" y="100" width="12" height="2" fill="#e6ebf5"/>
+  <line fill="none" x1="111.0" y1="44.0" x2="114.0" y2="44.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="111.0" y1="58.0" x2="114.0" y2="58.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="111.0" y1="72.0" x2="114.0" y2="72.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="111.0" y1="86.0" x2="114.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="111.0" y1="100.0" x2="114.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <text transform="matrix(1 0 0 1 103.2 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">ENV AMT</text>
+  <rect x="168" y="44" width="4" height="56" fill="#0e1015"/>
+  <rect x="164" y="42" width="12" height="2" fill="#e6ebf5"/>
+  <rect x="164" y="100" width="12" height="2" fill="#e6ebf5"/>
+  <line fill="none" x1="161.0" y1="44.0" x2="164.0" y2="44.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="161.0" y1="58.0" x2="164.0" y2="58.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="161.0" y1="72.0" x2="164.0" y2="72.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="161.0" y1="86.0" x2="164.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="161.0" y1="100.0" x2="164.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <text transform="matrix(1 0 0 1 158.0 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">DECAY</text>
+  <rect x="248" y="44" width="4" height="56" fill="#0e1015"/>
+  <rect x="244" y="42" width="12" height="2" fill="#e6ebf5"/>
+  <rect x="244" y="100" width="12" height="2" fill="#e6ebf5"/>
+  <line fill="none" x1="241.0" y1="44.0" x2="244.0" y2="44.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="241.0" y1="58.0" x2="244.0" y2="58.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="241.0" y1="72.0" x2="244.0" y2="72.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="241.0" y1="86.0" x2="244.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="241.0" y1="100.0" x2="244.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <text transform="matrix(1 0 0 1 242.8 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">PWM</text>
+  <rect x="293" y="44" width="4" height="56" fill="#0e1015"/>
+  <rect x="289" y="42" width="12" height="2" fill="#e6ebf5"/>
+  <rect x="289" y="100" width="12" height="2" fill="#e6ebf5"/>
+  <line fill="none" x1="286.0" y1="44.0" x2="289.0" y2="44.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="286.0" y1="58.0" x2="289.0" y2="58.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="286.0" y1="72.0" x2="289.0" y2="72.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="286.0" y1="86.0" x2="289.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <line fill="none" x1="286.0" y1="100.0" x2="289.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
+  <text transform="matrix(1 0 0 1 287.8 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">SUB</text>
+  <circle cx="385" cy="66" r="15" fill="#16100a" stroke="#5a3a12" stroke-width="1.2"/>
+  <circle cx="385" cy="66" r="10.8" fill="#2a1c0c" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="374.5" y1="76.5" x2="370.8" y2="80.2" stroke="#ffe9c0" stroke-width="1"/>
+  <text transform="matrix(1 0 0 1 373.0 91)" fill="#fff1d6" font-family="UniversNextPro-Light" font-size="8px">SCALE</text>
+  <circle cx="440" cy="66" r="15" fill="#16100a" stroke="#5a3a12" stroke-width="1.2"/>
+  <circle cx="440" cy="66" r="10.8" fill="#2a1c0c" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="429.5" y1="76.5" x2="425.8" y2="80.2" stroke="#ffe9c0" stroke-width="1"/>
+  <text transform="matrix(1 0 0 1 432.8 91)" fill="#fff1d6" font-family="UniversNextPro-Light" font-size="8px">KEY</text>
+  <rect x="14" y="124" width="222" height="86" fill="#555a66"/>
+  <rect x="15" y="125" width="220" height="84" fill="#08090c"/>
+  <rect x="244" y="124" width="222" height="86" fill="#555a66"/>
+  <rect x="245" y="125" width="220" height="84" fill="#08090c"/>
+  <text transform="matrix(1 0 0 1 20.0 205)" fill="#8a93a8" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
+  <text transform="matrix(1 0 0 1 250.0 205)" fill="#8a93a8" font-family="UniversNextPro-Light" font-size="8px">DCO</text>
+  <text transform="matrix(1 0 0 1 256.0 146)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="20px">JUNIPER</text>
+  <line fill="none" x1="256.0" y1="150.0" x2="346.0" y2="150.0" stroke="#e6ebf5" stroke-width="1"/>
+  <circle cx="22" cy="131" r="4" fill="#2a0a08" stroke="#555a66" stroke-width="1"/>
+  <path id="juniper_node_0" transform="matrix(1 0 0 1 640 120)" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+  <path id="juniper_node_1" transform="matrix(1 0 0 1 640 120)" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+  <circle id="juniper_node_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_3" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_4" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_5" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_6" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_7" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_8" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_9" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_node_10" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3.5" fill="#ff3b30" stroke="#ff3b30" stroke-width="1"/>
+  <circle id="juniper_palette_0" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="juniper_palette_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff3b30" stroke="#ff3b30" stroke-width="1"/>
+  <circle id="juniper_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffd60a" stroke="#ffd60a" stroke-width="2"/>
+  <circle id="juniper_palette_3" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#5ac8fa" stroke="#5ac8fa" stroke-width="2"/>
+</g>

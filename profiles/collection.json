@@ -2,11 +2,14 @@
   "schema": 1,
   "machines": [
     "fm2op",
-    "macroosc",
     "ringmod",
     "timestretch",
     "lilith",
     "wrenda",
-    "oberon"
+    "oberon",
+    "tabby",
+    "juniper",
+    "mischief",
+    "oracle"
   ]
 }

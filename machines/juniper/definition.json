@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "id": "juniper",
+  "name": "Juniper",
+  "parameters": [
+    {
+      "id": "cutoff",
+      "label": "Cutoff",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "reso",
+      "label": "Reso",
+      "default": 0.2,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "envamt",
+      "label": "Env Amt",
+      "default": 0.35,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent"
+    },
+    {
+      "id": "pwm",
+      "label": "PWM",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 0
+    },
+    {
+      "id": "sub",
+      "label": "Sub",
+      "default": 0.3,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 1
+    },
+    {
+      "id": "scale",
+      "label": "Scale",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "Off",
+          "Major",
+          "Minor",
+          "Pent Major",
+          "Pent Minor",
+          "Dorian",
+          "Mixolydian",
+          "Blues",
+          "Harm Minor",
+          "Whole Tone"
+        ]
+      },
+      "display": "enum",
+      "control": 2
+    },
+    {
+      "id": "key",
+      "label": "Key",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "C",
+          "Db",
+          "D",
+          "Eb",
+          "E",
+          "F",
+          "Gb",
+          "G",
+          "Ab",
+          "A",
+          "Bb",
+          "B"
+        ]
+      },
+      "display": "enum",
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Take On Pad": {
+      "cutoff": 0.55,
+      "reso": 0.15,
+      "envamt": 0.3,
+      "decay": 0.6,
+      "pwm": 0.5,
+      "sub": 0.3,
+      "scale": 0,
+      "key": 0
+    },
+    "Never Gonna Gate You Up": {
+      "cutoff": 0.6,
+      "reso": 0.1,
+      "envamt": 0.2,
+      "decay": 0.7,
+      "pwm": 0.3,
+      "sub": 0.2,
+      "scale": 0,
+      "key": 0
+    },
+    "Pad in Africa": {
+      "cutoff": 0.45,
+      "reso": 0.2,
+      "envamt": 0.35,
+      "decay": 0.8,
+      "pwm": 0.6,
+      "sub": 0.4,
+      "scale": 0,
+      "key": 0
+    },
+    "Dont Forget About Pad": {
+      "cutoff": 0.5,
+      "reso": 0.25,
+      "envamt": 0.4,
+      "decay": 0.55,
+      "pwm": 0.45,
+      "sub": 0.2,
+      "scale": 0,
+      "key": 0
+    },
+    "Blue Mondaze": {
+      "cutoff": 0.35,
+      "reso": 0.45,
+      "envamt": 0.6,
+      "decay": 0.35,
+      "pwm": 0.2,
+      "sub": 0.6,
+      "scale": 0,
+      "key": 0
+    },
+    "Sweet Dreams Are Made of Saws": {
+      "cutoff": 0.6,
+      "reso": 0.2,
+      "envamt": 0.25,
+      "decay": 0.5,
+      "pwm": 0.1,
+      "sub": 0.5,
+      "scale": 0,
+      "key": 0
+    },
+    "Running Up That Sweep": {
+      "cutoff": 0.2,
+      "reso": 0.4,
+      "envamt": 0.85,
+      "decay": 0.8,
+      "pwm": 0.5,
+      "sub": 0.3,
+      "scale": 0,
+      "key": 0
+    },
+    "Axel Fuzz": {
+      "cutoff": 0.65,
+      "reso": 0.3,
+      "envamt": 0.5,
+      "decay": 0.3,
+      "pwm": 0.35,
+      "sub": 0,
+      "scale": 0,
+      "key": 0
+    }
+  },
+  "resources": {
+    "voiceBytes": 40,
+    "voiceAlignment": 4,
+    "voiceCapacity": 128,
+    "sharedBytes": 0,
+    "outputPeakQ31": 167772160,
+    "display": {
+      "kind": "drawing",
+      "stateBytes": 32,
+      "stateAlignment": 4,
+      "paths": 2,
+      "points": 64,
+      "nodes": 11,
+      "palette": 4
+    }
+  }
+}
