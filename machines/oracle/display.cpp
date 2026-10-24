@@ -27,10 +27,8 @@ const Control controls[8] = {
     {0, 452, 66, 9}
 };
 // Which declared parameter feeds each part of the scope (-1: none), and the shapes used when there is no control for them.
-const opxy::i32 slot_cutoff = 0, slot_reso = 1, slot_env = 3, slot_decay = 4;
-const opxy::i32 slot_tune = 2, slot_wave = -1, slot_pwm = -1;
-const opxy::i32 fixed_wave1 = 0, fixed_wave2 = 255;      // 0..255 saw to pulse; fixed_wave2 -1 = same as the first
-const opxy::i32 base_octaves16 = 160, env_octaves16 = 80, slope = 10;   // cutoff range, envelope sweep, px per octave x16
+const opxy::i32 slot_cutoff = 0, slot_env = 3, slot_decay = 4;
+const opxy::i32 base_octaves16 = 160, env_octaves16 = 80, slope = 16;   // cutoff range, envelope sweep, px per octave x16
 const opxy::i32 filter_x = 125, filter_y = 166, wave_x = 355, wave_y = 183, led_x = 22, led_y = 131;
 
 static inline opxy::i32 level(const opxy::draw::Input& input, opxy::i32 slot, opxy::i32 fallback) {   // 0..255
@@ -54,7 +52,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;
-    const i32 cutoff = level(input, slot_cutoff, 128), reso = level(input, slot_reso, 64);
+    const i32 cutoff = level(input, slot_cutoff, 128), reso = level(input, 1, 64);
     const i32 amount = level(input, slot_env, 0), decay = level(input, slot_decay, 128);
 
     // A note start blinks the LED and fires the envelope; a fresh track or reset never fabricates one.
@@ -76,8 +74,9 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 fall = clamp(rate * clamp(elapsed, 0, 4096) / unit, 0, unit);
     state.env -= state.env * fall / unit;
 
-    // Filter curve: cutoff over its range in 1/16 octaves, plus the envelope's sweep.
-    const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * amount * env_octaves16 / (unit * 255), 0, 220);
+    // Filter curve of the 24 dB ladder: cutoff plus the envelope's sweep (which Poly-Mod also feeds).
+    const i32 poly = level(input, 3, 0);
+    const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * (amount + poly / 2) * env_octaves16 / (unit * 255), 0, 220);
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
         for (u32 i = 0; i < Frame::point_count; ++i) {
@@ -91,28 +90,26 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         frame.paths[0].key = state.filter_key = filter_key;
     }
 
-    // Oscilloscope, scrolling. With a tune control the second oscillator runs at 2^(8 d^3) times the first, as in the engine.
-    const bool two = slot_tune >= 0;
-    const i32 wave1 = level(input, slot_wave, fixed_wave1), wave2 = fixed_wave2 < 0 ? wave1 : fixed_wave2;
-    const i32 knob = (slot_tune < 0 ? 512 : clamp(input.slots[slot_tune], 0, 0x7fffffff) >> 21) - 512;   // d, Q10
-    const i32 cubed = knob * knob / unit * knob / unit * 8;             // octaves, Q10: -1024..1024
+    // A (a saw) and B (a pulse) summed. B's pitch is the B Tune knob plus the decaying envelope times Poly-Mod; with Sync on
+    // B restarts with every cycle of A (drawn in red), which is where sync's shapes come from.
+    const bool sync = input.slots[5] > 0x40000000;
+    const i32 knob = static_cast<i32>(clamp(input.slots[2], 0, 0x7fffffff) >> 21) - 512;   // d, Q10
+    const i32 cubed = clamp(knob * knob / unit * knob / unit * 8 + poly * state.env / 255, -unit, unit);   // octaves, Q10
     const i32 ratio = unit + cubed * 710 / unit + cubed * cubed / unit * 246 / unit;
-    const i32 first = 255, second = two ? 255 : 0;
-    const i32 pwm = level(input, slot_pwm, 0);
-    const i32 sweep = static_cast<i32>(state.phase < 2048 ? state.phase : 4095 - state.phase) - 1024;   // +-1024
-    const i32 width = 128 + sweep * pwm * 102 / (1024 * 255);
-    const i32 shift = static_cast<i32>(state.phase >> 4);               // 0..255, one wave period per cycle
+    const i32 shift = static_cast<i32>(state.phase >> 4);
     for (u32 i = 0; i < Frame::point_count; ++i) {
         const i32 x = static_cast<i32>(i) * 8 + shift;
-        const i32 s1 = shape(x & 255, wave1, width), s2 = shape((x * ratio / unit) & 255, wave2, width);
+        const i32 a = x & 255;
+        const i32 b = sync ? (a * ratio / unit) & 255 : (x * ratio / unit) & 255;
+        const i32 mix = ((a * 2 - 256) + (b < 128 ? 256 : -256)) / 2;   // -256..256
         frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-        frame.paths[1].points[i].y = -((s1 * first + s2 * second) * 22 / (256 * (first + second))) * unit;
+        frame.paths[1].points[i].y = -(mix * 22 / 256) * unit;
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[1].key = state.wave_key;
 
     place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, stroke);
-    place(frame, 1, wave_x * unit, wave_y * unit, unit, 3, stroke);
+    place(frame, 1, wave_x * unit, wave_y * unit, unit, sync ? 1 : 3, stroke);
     for (u32 k = 0; k < 8; ++k) {
         const Control& c = controls[k];
         if (c.kind == 0) {

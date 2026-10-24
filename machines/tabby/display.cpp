@@ -27,10 +27,8 @@ const Control controls[8] = {
     {0, 112, 150, 9}
 };
 // Which declared parameter feeds each part of the scope (-1: none), and the shapes used when there is no control for them.
-const opxy::i32 slot_cutoff = 0, slot_reso = 1, slot_env = 2, slot_decay = 3;
-const opxy::i32 slot_tune = -1, slot_wave = 4, slot_pwm = -1;
-const opxy::i32 fixed_wave1 = 0, fixed_wave2 = -1;      // 0..255 saw to pulse; fixed_wave2 -1 = same as the first
-const opxy::i32 base_octaves16 = 144, env_octaves16 = 80, slope = 8;   // cutoff range, envelope sweep, px per octave x16
+const opxy::i32 slot_cutoff = 0, slot_env = 2, slot_decay = 3;
+const opxy::i32 base_octaves16 = 144, env_octaves16 = 80, slope = 12;   // cutoff range, envelope sweep, px per octave x16
 const opxy::i32 filter_x = 250, filter_y = 150, wave_x = 400, wave_y = 172, led_x = 172, led_y = 127;
 
 static inline opxy::i32 level(const opxy::draw::Input& input, opxy::i32 slot, opxy::i32 fallback) {   // 0..255
@@ -54,7 +52,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;
-    const i32 cutoff = level(input, slot_cutoff, 128), reso = level(input, slot_reso, 64);
+    const i32 cutoff = level(input, slot_cutoff, 128), reso = level(input, 1, 64);
     const i32 amount = level(input, slot_env, 0), decay = level(input, slot_decay, 128);
 
     // A note start blinks the LED and fires the envelope; a fresh track or reset never fabricates one.
@@ -76,42 +74,48 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 fall = clamp(rate * clamp(elapsed, 0, 4096) / unit, 0, unit);
     state.env -= state.env * fall / unit;
 
-    // Filter curve: cutoff over its range in 1/16 octaves, plus the envelope's sweep.
-    const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * amount * env_octaves16 / (unit * 255), 0, 220);
+    // Filter curve of the 18 dB ladder: cutoff plus the envelope's sweep, which Accent pushes harder, as in the engine.
+    const i32 accent = level(input, 5, 0);
+    const i32 pushed = amount + accent / 2 > 255 ? 255 : amount + accent / 2;
+    const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * pushed * env_octaves16 / (unit * 255), 0, 220);
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
         for (u32 i = 0; i < Frame::point_count; ++i) {
             const i32 d = static_cast<i32>(i) * 160 / 63 - position;
             const i32 down = d > 0 ? (d * slope / 16 > 22 ? 22 : d * slope / 16) : 0;   // rolloff
             const i32 near = d < 0 ? -d : d;
-            const i32 bump = near < 16 ? (16 - near) * reso * 20 / (16 * 255) : 0;
+            const i32 bump = near < 16 ? (16 - near) * reso * 24 / (16 * 255) : 0;
             frame.paths[0].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
             frame.paths[0].points[i].y = (down - bump) * unit;
         }
         frame.paths[0].key = state.filter_key = filter_key;
     }
 
-    // Oscilloscope, scrolling. With a tune control the second oscillator runs at 2^(8 d^3) times the first, as in the engine.
-    const bool two = slot_tune >= 0;
-    const i32 wave1 = level(input, slot_wave, fixed_wave1), wave2 = fixed_wave2 < 0 ? wave1 : fixed_wave2;
-    const i32 knob = (slot_tune < 0 ? 512 : clamp(input.slots[slot_tune], 0, 0x7fffffff) >> 21) - 512;   // d, Q10
-    const i32 cubed = knob * knob / unit * knob / unit * 8;             // octaves, Q10: -1024..1024
-    const i32 ratio = unit + cubed * 710 / unit + cubed * cubed / unit * 246 / unit;
-    const i32 first = 255, second = two ? 255 : 0;
-    const i32 pwm = level(input, slot_pwm, 0);
-    const i32 sweep = static_cast<i32>(state.phase < 2048 ? state.phase : 4095 - state.phase) - 1024;   // +-1024
-    const i32 width = 128 + sweep * pwm * 102 / (1024 * 255);
+    // The saw or square, filtered the way the ladder filters it: the scope shows the cutoff rounding off the edges,
+    // resonance ringing after them and Accent pushing the whole shape up.
+    const i32 wave = level(input, 4, 0);
     const i32 shift = static_cast<i32>(state.phase >> 4);               // 0..255, one wave period per cycle
-    for (u32 i = 0; i < Frame::point_count; ++i) {
-        const i32 x = static_cast<i32>(i) * 8 + shift;
-        const i32 s1 = shape(x & 255, wave1, width), s2 = shape((x * ratio / unit) & 255, wave2, width);
-        frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-        frame.paths[1].points[i].y = -((s1 * first + s2 * second) * 22 / (256 * (first + second))) * unit;
+    const i32 pole = clamp(40 + position * 4, 40, 1024);                // one-pole coefficient, Q10
+    const i32 feedback = reso * 3072 / 255;                             // Q10, up to 3
+    const i32 makeup = 1024 + (1024 - pole) * 2;                        // a closed filter would otherwise flatten the shape
+    i32 y1 = 0, y2 = 0, y3 = 0;
+    for (i32 j = 0; j < 2 * static_cast<i32>(Frame::point_count); ++j) {   // the first pass only warms the filter up
+        const i32 raw = shape((j * 8 + shift) & 255, wave, 128);
+        const i32 in = clamp(raw - y3 * feedback / unit, -768, 768);
+        y1 += (in - y1) * pole / unit;
+        y2 += (y1 - y2) * pole / unit;
+        y3 += (y2 - y3) * pole / unit;
+        if (j >= static_cast<i32>(Frame::point_count)) {
+            const i32 i = j - static_cast<i32>(Frame::point_count);
+            const i32 px = clamp(y3 * makeup / unit * (256 + accent) / 256 * 22 / 256, -40, 40);
+            frame.paths[1].points[i].x = (i * 2 - 63) * unit;
+            frame.paths[1].points[i].y = -px * unit;
+        }
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[1].key = state.wave_key;
 
-    place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, stroke);
+    place(frame, 0, filter_x * unit, filter_y * unit, unit, state.flash && accent > 100 ? 1 : 2, stroke);   // red on an accented note
     place(frame, 1, wave_x * unit, wave_y * unit, unit, 3, stroke);
     for (u32 k = 0; k < 8; ++k) {
         const Control& c = controls[k];

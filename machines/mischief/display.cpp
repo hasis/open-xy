@@ -27,10 +27,8 @@ const Control controls[8] = {
     {0, 110, 164, 9}
 };
 // Which declared parameter feeds each part of the scope (-1: none), and the shapes used when there is no control for them.
-const opxy::i32 slot_cutoff = 0, slot_reso = 2, slot_env = 3, slot_decay = 4;
-const opxy::i32 slot_tune = -1, slot_wave = 5, slot_pwm = -1;
-const opxy::i32 fixed_wave1 = 0, fixed_wave2 = -1;      // 0..255 saw to pulse; fixed_wave2 -1 = same as the first
-const opxy::i32 base_octaves16 = 160, env_octaves16 = 96, slope = 5;   // cutoff range, envelope sweep, px per octave x16
+const opxy::i32 slot_cutoff = 0, slot_env = 3, slot_decay = 4;
+const opxy::i32 base_octaves16 = 160, env_octaves16 = 96, slope = 9;   // cutoff range, envelope sweep, px per octave x16
 const opxy::i32 filter_x = 268, filter_y = 152, wave_x = 400, wave_y = 177, led_x = 206, led_y = 129;
 
 static inline opxy::i32 level(const opxy::draw::Input& input, opxy::i32 slot, opxy::i32 fallback) {   // 0..255
@@ -54,7 +52,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;
-    const i32 cutoff = level(input, slot_cutoff, 128), reso = level(input, slot_reso, 64);
+    const i32 cutoff = level(input, slot_cutoff, 128);
     const i32 amount = level(input, slot_env, 0), decay = level(input, slot_decay, 128);
 
     // A note start blinks the LED and fires the envelope; a fresh track or reset never fabricates one.
@@ -76,37 +74,36 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 fall = clamp(rate * clamp(elapsed, 0, 4096) / unit, 0, unit);
     state.env -= state.env * fall / unit;
 
-    // Filter curve: cutoff over its range in 1/16 octaves, plus the envelope's sweep.
+    // Band-pass built from the two filters in series: the highpass rolls off the low end, the lowpass (plus the envelope's
+    // sweep) the high end, and Peak lifts both corners.
+    const i32 peak = level(input, 2, 0), high = level(input, 1, 0) * 140 / 255;   // highpass corner, 0..140
     const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * amount * env_octaves16 / (unit * 255), 0, 220);
-    const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
+    const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(high) << 8) + (static_cast<u32>(peak) << 16);
     if (state.filter_key != filter_key) {
         for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 d = static_cast<i32>(i) * 160 / 63 - position;
-            const i32 down = d > 0 ? (d * slope / 16 > 22 ? 22 : d * slope / 16) : 0;   // rolloff
-            const i32 near = d < 0 ? -d : d;
-            const i32 bump = near < 16 ? (16 - near) * reso * 20 / (16 * 255) : 0;
+            const i32 f = static_cast<i32>(i) * 160 / 63;
+            const i32 above = f - position, below = high - f;
+            const i32 down_low = above > 0 ? (above * slope / 16 > 22 ? 22 : above * slope / 16) : 0;
+            const i32 down_high = below > 0 ? (below * slope / 16 > 22 ? 22 : below * slope / 16) : 0;
+            const i32 near_low = above < 0 ? -above : above, near_high = below < 0 ? -below : below;
+            const i32 bump_low = near_low < 16 ? (16 - near_low) * peak * 20 / (16 * 255) : 0;
+            const i32 bump_high = near_high < 16 ? (16 - near_high) * peak * 14 / (16 * 255) : 0;
+            const i32 lift = bump_low > bump_high ? bump_low : bump_high;
             frame.paths[0].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[0].points[i].y = (down - bump) * unit;
+            frame.paths[0].points[i].y = (clamp(down_low + down_high, 0, 22) - lift) * unit;
         }
         frame.paths[0].key = state.filter_key = filter_key;
     }
 
-    // Oscilloscope, scrolling. With a tune control the second oscillator runs at 2^(8 d^3) times the first, as in the engine.
-    const bool two = slot_tune >= 0;
-    const i32 wave1 = level(input, slot_wave, fixed_wave1), wave2 = fixed_wave2 < 0 ? wave1 : fixed_wave2;
-    const i32 knob = (slot_tune < 0 ? 512 : clamp(input.slots[slot_tune], 0, 0x7fffffff) >> 21) - 512;   // d, Q10
-    const i32 cubed = knob * knob / unit * knob / unit * 8;             // octaves, Q10: -1024..1024
-    const i32 ratio = unit + cubed * 710 / unit + cubed * cubed / unit * 246 / unit;
-    const i32 first = 255, second = two ? 255 : 0;
-    const i32 pwm = level(input, slot_pwm, 0);
-    const i32 sweep = static_cast<i32>(state.phase < 2048 ? state.phase : 4095 - state.phase) - 1024;   // +-1024
-    const i32 width = 128 + sweep * pwm * 102 / (1024 * 255);
-    const i32 shift = static_cast<i32>(state.phase >> 4);               // 0..255, one wave period per cycle
+    // The driven oscillator: Peak is also the drive, so the shape clips flat on top as it rises.
+    const i32 wave = level(input, 5, 0);
+    const i32 gain = unit + peak * 3 * unit / 255;                      // 1x..4x, Q10
+    const i32 shift = static_cast<i32>(state.phase >> 4);
     for (u32 i = 0; i < Frame::point_count; ++i) {
-        const i32 x = static_cast<i32>(i) * 8 + shift;
-        const i32 s1 = shape(x & 255, wave1, width), s2 = shape((x * ratio / unit) & 255, wave2, width);
+        const i32 s = shape((static_cast<i32>(i) * 8 + shift) & 255, wave, 128);   // -256..256
+        const i32 driven = clamp(s * 14 / 256 * gain / unit, -22, 22);
         frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-        frame.paths[1].points[i].y = -((s1 * first + s2 * second) * 22 / (256 * (first + second))) * unit;
+        frame.paths[1].points[i].y = -driven * unit;
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[1].key = state.wave_key;
