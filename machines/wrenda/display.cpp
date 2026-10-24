@@ -3,17 +3,28 @@
 namespace wrenda {
 namespace {
 const opxy::i32 slider_left = 20, slider_pitch = 116, slider_length = 96, slider_y = 216;
+const opxy::i32 rest_x = 240, rest_y = 120;
+const opxy::i32 max_speed = 4000 * opxy::draw::unit;   // px/s: keeps every product below inside 32 bits
+
+inline opxy::u32 next(opxy::u32& state) { return state = state * 1664525u + 1013904223u; }
 }
 
 inline void display_reset(DisplayState& state) {
-    state.init = state.track = state.serial = state.key = state.phase = 0;
-    state.bird_x = state.bird_target = 240 * opxy::draw::unit;
+    state.init = state.track = state.serial = state.key = state.phase = state.beat = 0;
     state.flash = 0;
+    state.x = state.target_x = rest_x * opxy::draw::unit;
+    state.y = state.target_y = rest_y * opxy::draw::unit;
+    state.vx = state.vy = 0;
+    state.since = 0;
+    state.interval = opxy::draw::unit / 2;     // 120 bpm until she has heard otherwise
+    state.random = 12345;
 }
 
 // An outrun sunset: a neon W on each side (a wide glow under a bright core, tinted by Hue) whose
-// shape follows Tone, Width and Level and which drift toward the centre as Tone rises, and a wren
-// that hops to a new spot on the branch with every note. Four sliders follow the controls.
+// shape follows Tone, Width and Level, and a wren that flies about on a damped spring. Each note
+// sends her to a new spot with a hop; she times her bobbing to the spacing of your notes (a
+// sequencer's tempo included) and drifts back to the middle when they stop. Four sliders follow
+// the controls.
 inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
     using namespace opxy::draw;
     using opxy::i32;
@@ -23,23 +34,45 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     const i32 level = clamp(input.parameters[2], 0, 0x7fffffff) >> 23;
     const u32 hue = static_cast<u32>(clamp(input.parameters[3], 0, 0x7fffffff)) >> 29;  // 0..3
 
-    // A note start flares the echo; a fresh track or reset never fabricates one.
+    // A note start flares her and sends her off; a fresh track or reset never fabricates one.
     const bool fresh = !state.init || state.track != input.track;
-    const i32 elapsed = clamp(input.elapsed, 0, 8 * unit);
-    if (fresh || input.reduced_motion) state.flash = 0;
-    else if (state.serial != input.note_serial) {
+    const i32 elapsed = clamp(input.elapsed, 0, 64);                     // at most ~62 ms per frame
+    if (fresh) display_reset(state);
+    state.since = clamp(state.since + elapsed, 0, 4 * unit);
+    if (input.reduced_motion) {
+        state.flash = 0;
+    } else if (state.serial != input.note_serial) {
         state.flash = unit;
-        state.bird_target = (70 + static_cast<i32>((input.note_serial * 40503u >> 4) % 340)) * unit;  // a new perch
+        if (state.since < 2 * unit) state.interval = (state.interval * 3 + clamp(state.since, 123, 2 * unit)) / 4;
+        state.since = 0;
+        const u32 r = next(state.random);
+        state.target_x = (80 + static_cast<i32>((r >> 8) % 341)) * unit;
+        state.target_y = (95 + static_cast<i32>((r >> 20) % 96)) * unit;
+        state.vy -= 500 * unit;                                          // the hop
+    } else {
+        state.flash = clamp(state.flash - elapsed * 2, 0, unit);
     }
-    else state.flash = clamp(state.flash - elapsed * 2, 0, unit);
-    if (!input.reduced_motion) state.phase = (state.phase + static_cast<u32>(elapsed) * 3) & 4095u;
-    if (fresh) state.bird_x = state.bird_target = 240 * unit;
-    // Glide toward the perch: about 12% of the way per 17 ms frame, at once without motion.
-    const i32 ease = input.reduced_motion ? unit : clamp(elapsed * 8, 0, unit);
-    state.bird_x += (state.bird_target - state.bird_x) * ease / unit;   // at most 348k * 1024: fits
+    if (state.since > 2 * unit) { state.target_x = rest_x * unit; state.target_y = rest_y * unit; }
+    state.beat = (state.beat + static_cast<u32>(elapsed * 4096 / state.interval)) & 4095u;
+    state.phase = (state.phase + static_cast<u32>(elapsed) * 3) & 4095u;
     state.init = 1;
     state.track = input.track;
     state.serial = input.note_serial;
+
+    // Damped spring, in steps of at most ~16 ms so it stays stable: 9 rad/s, a little under critical.
+    if (input.reduced_motion) {
+        state.x = state.target_x; state.y = state.target_y; state.vx = state.vy = 0;
+    } else {
+        for (i32 left = elapsed; left > 0; left -= 16) {
+            const i32 h = left < 16 ? left : 16;
+            const i32 ax = (state.target_x - state.x) * 81 - state.vx * 14;   // Q10 px/s^2: at most ~90M
+            const i32 ay = (state.target_y - state.y) * 81 - state.vy * 14;
+            state.vx = clamp(state.vx + ax * h / unit, -max_speed, max_speed);
+            state.vy = clamp(state.vy + ay * h / unit, -max_speed, max_speed);
+            state.x = clamp(state.x + state.vx * h / unit, 40 * unit, 440 * unit);
+            state.y = clamp(state.y + state.vy * h / unit, 80 * unit, 200 * unit);
+        }
+    }
 
     // Each W is traced out and back along the same line, so the closing segment has no length.
     const u32 key = 1 + static_cast<u32>(tone) + (static_cast<u32>(width) << 8) + (static_cast<u32>(level) << 16);
@@ -54,11 +87,11 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
             const i32 u = static_cast<i32>(along) * 4 * 1024 / 31;       // 0..4096: vertex index in Q10
             const i32 seg = u >= 4096 ? 3 : u / 1024;
             const i32 f = u - seg * 1024;                                // 0..1024 along the segment
-            const i32 x = vx[seg] * 1024 + (vx[seg + 1] - vx[seg]) * f;
-            const i32 y = vy[seg] * 1024 + (vy[seg + 1] - vy[seg]) * f;
+            const i32 px = vx[seg] * 1024 + (vx[seg + 1] - vx[seg]) * f;
+            const i32 py = vy[seg] * 1024 + (vy[seg + 1] - vy[seg]) * f;
             for (u32 p = 0; p < Frame::path_count; ++p) {
-                frame.paths[p].points[i].x = x;
-                frame.paths[p].points[i].y = y;
+                frame.paths[p].points[i].x = px;
+                frame.paths[p].points[i].y = py;
             }
         }
         for (u32 p = 0; p < Frame::path_count; ++p) frame.paths[p].key = key;
@@ -80,14 +113,15 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         place(frame, 4 + k, (slider_left + slider_pitch * static_cast<i32>(k)) * unit + slider_length * v,
               slider_y * unit, unit, 8, fill_and_stroke);
     }
-    // The wren: each note sends it gliding to a new perch with a hop; the sweep makes it bob.
-    const i32 hop = (state.flash * state.flash / unit) * 14;                  // Q10 pixels, eased
-    const i32 x = state.bird_x + sweep * 3;
-    const i32 y = 113 * unit + sweep * 3 - hop;
-    const i32 size = unit + (state.flash >> 3);
-    place(frame, 8, x, y, size, 4 + hue, stroke);                              // body
-    place(frame, 9, x + 11 * size, y - 21 * size, size, 0, keep);              // eye
-    place(frame, 10, x - 3 * size, y + 2 * size, size, 0, keep);               // legs
-    place(frame, 11, x + 4 * size, y + 2 * size, size, 0, keep);
+
+    // The wren, about twice the size she was: bobs once per beat, swells a little on a note.
+    const i32 wing = static_cast<i32>(state.beat < 2048 ? state.beat : 4095 - state.beat) - 1024;  // +-1024
+    const i32 size = 1880 + (state.flash * 140 >> 10) + wing / 64;                                  // at most 2036
+    const i32 bx = state.x, by = state.y + wing * 4;
+    place(frame, 8, bx - 3 * size, by + 2 * size, size, 0, keep);                 // legs
+    place(frame, 9, bx + 4 * size, by + 2 * size, size, 0, keep);
+    place(frame, 10, bx, by, size, hue, stroke);                                  // neon glow
+    place(frame, 11, bx, by, size, 4 + hue, stroke);                              // bright core
+    place(frame, 12, bx + 11 * size, by - 21 * size, size, 0, keep);              // eye
 }
 }
