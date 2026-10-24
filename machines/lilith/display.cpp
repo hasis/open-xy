@@ -35,6 +35,7 @@ static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = state.env = 0;
     state.heat = 0;
+    state.glow = 0;
 }
 
 // Faceplate with a moving pointer on every knob and an LED that blinks on every note. The scope
@@ -117,9 +118,16 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     if (state.flash) place(frame, 10, 306 * unit, 121 * unit, unit, 1, fill_and_stroke);
     else hide(frame, 10);
 
-    // The phoenix on the scope takes on neon with each note: a glow and a core outline in hotter shades, three steps
-    // down as the note's flash fades. A node is repainted only when its shade changes.
-    const u32 heat = state.flash == 0 ? 0 : state.flash > unit * 2 / 3 ? 3 : state.flash > unit / 3 ? 2 : 1;
+    // The phoenix on the scope takes on neon: a note start lights it fully, it settles to a steady glow while any key is
+    // held, and fades after the last release. Three steps of shade; a node is repainted only when its shade changes.
+    const bool held = input.held_notes != 0 && input.held_notes <= 128;   // 0xffffffff: this host cannot tell
+    const i32 hold_glow = unit * 3 / 5;
+    if (fresh || input.reduced_motion) state.glow = held ? hold_glow : 0;
+    else {
+        if (state.flash == unit) state.glow = unit;                          // a note start this frame
+        state.glow = clamp(state.glow - elapsed * 3 / 2, held ? hold_glow : 0, unit);
+    }
+    const u32 heat = state.glow == 0 ? 0 : state.glow > unit * 2 / 3 ? 3 : state.glow > unit / 3 ? 2 : 1;
     const Paint repaint = fresh || heat != state.heat ? stroke : keep;
     if (heat) {
         place(frame, 11, 385 * unit, 165 * unit, unit * 112 / 100, 3 + heat, repaint);   // the glow is a slightly larger outline

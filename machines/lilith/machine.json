@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk": "1.0",
+  "sdk": "1.1",
   "kind": "synth",
   "description": "Two-oscillator analog-style bass synth with a colour faceplate.",
   "identity": {
