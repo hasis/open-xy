@@ -119,8 +119,8 @@
   <rect x="465" y="114" width="1" height="92" fill="#215fc2"/>
   <text transform="matrix(1 0 0 1 20.0 203)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
   <text transform="matrix(1 0 0 1 250.0 203)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="8px">PULSE</text>
-  <text transform="matrix(1 0 0 1 256.0 138)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="20px">OBERON</text>
-  <line fill="none" x1="256.0" y1="142.0" x2="340.0" y2="142.0" stroke="#e6ebf5" stroke-width="1"/>
+  <text transform="matrix(1 0 0 1 256.0 134)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="20px">OBERON</text>
+  <line fill="none" x1="256.0" y1="138.0" x2="340.0" y2="138.0" stroke="#e6ebf5" stroke-width="1"/>
   <circle cx="22" cy="121" r="4" fill="#2a0a08" stroke="#3a3a44" stroke-width="1"/>
   <rect x="150" y="208" width="14" height="9" fill="#3a3a44"/>
   <rect x="151" y="209" width="12" height="7" fill="#16161b"/>

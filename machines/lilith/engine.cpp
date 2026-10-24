@@ -120,7 +120,7 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
         const i32 target = shared.newest == owner ? one : 0;
         const i32 span = target - v.gain, reach = fade * static_cast<i32>(control_period);
         const i32 travel = span > reach ? reach : span < -reach ? -reach : span;
-        i32 level = multiply(0x60000000, v.gain);                  // |in| <= 2/3: peaks at half scale, the SDK limit
+        i32 level = multiply(0x60000000, v.gain);                  // |in| <= 2/3: 0.5 before the +3 dB below
         const i32 level_step = multiply(0x60000000, travel) >> 3;
         v.gain += travel;
         for (unsigned i = base; i < base + control_period; ++i) {
@@ -147,7 +147,8 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
             v.stage[1] = multiply(v.stage[1], keep) + multiply(saturate(v.stage[0]), g);
             v.stage[2] = multiply(v.stage[2], keep) + multiply(saturate(v.stage[1]), g);
             v.stage[3] = multiply(v.stage[3], keep) + multiply(saturate(v.stage[2]), g);
-            output[i] = multiply(saturate(v.stage[3]), level);
+            const i32 o = multiply(saturate(v.stage[3]), level);
+            output[i] = o + multiply(o, 0x34cccccd);   // +3 dB (x1.4125): a mono voice peaks at 0.71 at most, well inside full scale
         }
     }
 }

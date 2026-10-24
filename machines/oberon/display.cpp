@@ -84,8 +84,8 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         frame.paths[1].key = state.wave_key = wave_key;
     }
 
-    place(frame, 0, 120 * unit, 140 * unit, unit, 2, stroke);
-    place(frame, 1, 355 * unit, 170 * unit, unit, 3, stroke);
+    place(frame, 0, 120 * unit, 164 * unit, unit, 2, stroke);
+    place(frame, 1, 355 * unit, 164 * unit, unit, 3, stroke);
     for (u32 k = 0; k < 8; ++k) {
         const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;  // 0..32
         place(frame, 2 + k, knobs[k].x * unit + knobs[k].radius * arc[step][0],
