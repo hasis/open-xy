@@ -1,43 +1,96 @@
 <g id="oberon_panel">
-  <rect x="0" y="20" width="480" height="200" fill="#12141a"/>
-  <rect x="6" y="26" width="160" height="82" fill="#19b6a8"/>
-  <rect x="170" y="26" width="166" height="82" fill="#ff7a1a"/>
-  <rect x="340" y="26" width="134" height="82" fill="#ff4f8b"/>
-  <rect x="6" y="114" width="228" height="102" fill="#1f2230"/>
-  <rect x="240" y="114" width="234" height="102" fill="#1f2230"/>
-  <rect x="6" y="26" width="30" height="11" fill="#12141a"/>
-  <text transform="matrix(1 0 0 1 9.0 35)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="9px">OSC</text>
-  <rect x="170" y="26" width="44" height="11" fill="#12141a"/>
-  <text transform="matrix(1 0 0 1 173.0 35)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="9px">FILTER</text>
-  <rect x="340" y="26" width="62" height="11" fill="#12141a"/>
-  <text transform="matrix(1 0 0 1 343.0 35)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="9px">ENVELOPE</text>
-  <text transform="matrix(1 0 0 1 22.0 213)" fill="#8c93a8" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
-  <text transform="matrix(1 0 0 1 246.0 213)" fill="#8c93a8" font-family="UniversNextPro-Light" font-size="8px">PULSE</text>
-  <circle cx="206" cy="70" r="24" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="206" cy="70" r="15" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 192.0 105)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">CUTOFF</text>
-  <circle cx="262" cy="72" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="262" cy="72" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 252.6 98)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">RESO</text>
-  <circle cx="36" cy="70" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="36" cy="70" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 26.6 96)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">VCO2</text>
-  <circle cx="308" cy="72" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="308" cy="72" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 294.0 98)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">EG AMT</text>
-  <circle cx="372" cy="72" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="372" cy="72" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 358.0 98)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">ATTACK</text>
-  <circle cx="430" cy="72" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="430" cy="72" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 418.3 98)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">DECAY</text>
-  <circle cx="86" cy="70" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="86" cy="70" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 76.6 96)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">WAVE</text>
-  <circle cx="136" cy="70" r="15" fill="#0c0d11" stroke="#444444" stroke-width="1"/>
-  <circle cx="136" cy="70" r="9" fill="#d4d7dc" stroke="#8a8d92" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 129.0 96)" fill="#111111" font-family="UniversNextPro-Light" font-size="9px">PWM</text>
-  <circle cx="14" cy="121" r="3" fill="#4a1410"/>
+  <rect x="0" y="20" width="480" height="200" fill="#0a0a0e"/>
+  <path fill="none" d="M8 22 L472 22 M8 26 L472 26 M8 30 L472 30 M8 34 L472 34 M8 38 L472 38 M8 42 L472 42 M8 46 L472 46 M8 50 L472 50 M8 54 L472 54 M8 58 L472 58 M8 62 L472 62 M8 66 L472 66 M8 70 L472 70 M8 74 L472 74 M8 78 L472 78 M8 82 L472 82 M8 86 L472 86 M8 90 L472 90 M8 94 L472 94 M8 98 L472 98 M8 102 L472 102 M8 106 L472 106 M8 110 L472 110 M8 114 L472 114 M8 118 L472 118 M8 122 L472 122 M8 126 L472 126 M8 130 L472 130 M8 134 L472 134 M8 138 L472 138 M8 142 L472 142 M8 146 L472 146 M8 150 L472 150 M8 154 L472 154 M8 158 L472 158 M8 162 L472 162 M8 166 L472 166 M8 170 L472 170 M8 174 L472 174 M8 178 L472 178 M8 182 L472 182 M8 186 L472 186 M8 190 L472 190 M8 194 L472 194 M8 198 L472 198 M8 202 L472 202 M8 206 L472 206 M8 210 L472 210 M8 214 L472 214 M8 218 L472 218" stroke="#215fc2" stroke-width="0.7"/>
+  <rect x="0" y="20" width="8" height="200" fill="#6b3a1c"/>
+  <line fill="none" x1="1.5" y1="20.0" x2="1.5" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
+  <line fill="none" x1="4.0" y1="20.0" x2="4.0" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
+  <line fill="none" x1="6.5" y1="20.0" x2="6.5" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
+  <rect x="472" y="20" width="8" height="200" fill="#6b3a1c"/>
+  <line fill="none" x1="473.5" y1="20.0" x2="473.5" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
+  <line fill="none" x1="476.0" y1="20.0" x2="476.0" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
+  <line fill="none" x1="478.5" y1="20.0" x2="478.5" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
+  <rect x="14" y="28" width="66" height="10" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 17.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">OSCILLATORS</text>
+  <line fill="none" x1="14.0" y1="39.0" x2="120.0" y2="39.0" stroke="#e6ebf5" stroke-width="0.6"/>
+  <rect x="172" y="28" width="34" height="10" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 175.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
+  <line fill="none" x1="172.0" y1="39.0" x2="246.0" y2="39.0" stroke="#e6ebf5" stroke-width="0.6"/>
+  <rect x="346" y="28" width="50" height="10" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 349.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">ENVELOPE</text>
+  <line fill="none" x1="346.0" y1="39.0" x2="466.0" y2="39.0" stroke="#e6ebf5" stroke-width="0.6"/>
+  <line fill="none" x1="166.0" y1="28.0" x2="166.0" y2="110.0" stroke="#9aa6c0" stroke-width="0.8"/>
+  <line fill="none" x1="340.0" y1="28.0" x2="340.0" y2="110.0" stroke="#9aa6c0" stroke-width="0.8"/>
+  <circle cx="206" cy="70" r="24" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="206" cy="70" r="17.3" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="189.2" y1="86.8" x2="183.2" y2="92.8" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="192" y="97" width="28" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 192.8 104)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">CUTOFF</text>
+  <circle cx="262" cy="72" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="262" cy="72" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="251.5" y1="82.5" x2="247.8" y2="86.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="252" y="90" width="20" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 253.2 97)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">RESO</text>
+  <circle cx="36" cy="70" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="36" cy="70" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="25.5" y1="80.5" x2="21.8" y2="84.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="26" y="88" width="20" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 27.2 95)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">VCO2</text>
+  <circle cx="308" cy="72" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="308" cy="72" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="297.5" y1="82.5" x2="293.8" y2="86.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="294" y="90" width="28" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 294.8 97)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">EG AMT</text>
+  <circle cx="372" cy="72" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="372" cy="72" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="361.5" y1="82.5" x2="357.8" y2="86.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="358" y="90" width="28" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 358.8 97)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">ATTACK</text>
+  <circle cx="430" cy="72" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="430" cy="72" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="419.5" y1="82.5" x2="415.8" y2="86.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="418" y="90" width="24" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 419.0 97)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">DECAY</text>
+  <circle cx="86" cy="70" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="86" cy="70" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="75.5" y1="80.5" x2="71.8" y2="84.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="76" y="88" width="20" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 77.2 95)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">WAVE</text>
+  <circle cx="136" cy="70" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
+  <circle cx="136" cy="70" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
+  <line fill="none" x1="125.5" y1="80.5" x2="121.8" y2="84.2" stroke="#e6ebf5" stroke-width="1"/>
+  <rect x="128" y="88" width="15" height="9" fill="#0a0a0e"/>
+  <text transform="matrix(1 0 0 1 129.4 95)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="7.5px">PWM</text>
+  <rect x="14" y="114" width="222" height="92" fill="#050507" stroke="#215fc2" stroke-width="1"/>
+  <rect x="244" y="114" width="222" height="92" fill="#050507" stroke="#215fc2" stroke-width="1"/>
+  <text transform="matrix(1 0 0 1 20.0 203)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
+  <text transform="matrix(1 0 0 1 250.0 203)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="8px">PULSE</text>
+  <text transform="matrix(1 0 0 1 256.0 132)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="15px">OBERON</text>
+  <line fill="none" x1="256.0" y1="136.0" x2="330.0" y2="136.0" stroke="#e6ebf5" stroke-width="0.8"/>
+  <circle cx="22" cy="121" r="4" fill="#2a0a08" stroke="#3a3a44" stroke-width="0.8"/>
+  <rect x="150" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="157" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 155.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">1</text>
+  <rect x="172" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="179" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 177.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">2</text>
+  <rect x="194" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="201" cy="206" r="1.4" fill="#d8221d"/>
+  <text transform="matrix(1 0 0 1 199.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">3</text>
+  <rect x="216" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="223" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 221.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">4</text>
+  <rect x="238" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="245" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 243.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">5</text>
+  <rect x="260" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="267" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 265.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">6</text>
+  <rect x="282" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="289" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 287.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">7</text>
+  <rect x="304" y="208" width="14" height="9" fill="#16161b" stroke="#3a3a44" stroke-width="1"/>
+  <circle cx="311" cy="206" r="1.4" fill="#3a1210"/>
+  <text transform="matrix(1 0 0 1 309.0 216)" fill="#8c9ab8" font-family="UniversNextPro-Light" font-size="6px">8</text>
   <path id="oberon_node_0" transform="matrix(1 0 0 1 640 120)" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="2"/>
   <path id="oberon_node_1" transform="matrix(1 0 0 1 640 120)" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="2"/>
   <circle id="oberon_node_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
