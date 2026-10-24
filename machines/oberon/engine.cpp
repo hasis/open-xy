@@ -17,11 +17,11 @@ const u32 half_turn = 0x80000000u;
 // their typical levels; the declared outputPeakQ31 in definition.json is this value.
 const i32 voice_level = 0x0a000000;
 
-inline i32 clamp32(i64 value) { return value > one ? one : value < -one ? -one : static_cast<i32>(value); }
-inline i32 nonnegative(i32 value) { return value < 0 ? 0 : value; }
+static inline i32 clamp32(i64 value) { return value > one ? one : value < -one ? -one : static_cast<i32>(value); }
+static inline i32 nonnegative(i32 value) { return value < 0 ? 0 : value; }
 
 // base * 2^(octaves), octaves in Q26 (0..63); polynomial 2^x on the fraction.
-inline i64 pow2_scale(i32 base, u32 octaves) {
+static inline i64 pow2_scale(i32 base, u32 octaves) {
     const i32 fraction = static_cast<i32>((octaves & 0x3ffffffu) << 5);
     const i32 poly = multiply(fraction, 0x54083127 + multiply(0x2bf7ced9, fraction));
     const u32 shift = octaves >> 26;
@@ -29,20 +29,27 @@ inline i64 pow2_scale(i32 base, u32 octaves) {
 }
 
 // a + b saturating at +-one, in 32-bit arithmetic only (64-bit adds cost several instructions each on the device).
-inline i32 sat_add(i32 a, i32 b) {
+static inline i32 sat_add(i32 a, i32 b) {
     const i32 r = static_cast<i32>(static_cast<u32>(a) + static_cast<u32>(b));
-    return ((a ^ r) & (b ^ r)) < 0 ? (a < 0 ? -one : one) : r;
+    if (((a ^ r) & (b ^ r)) < 0) return a < 0 ? -one : one;
+    return r < -one ? -one : r;   // keep the range symmetric so that negating a result is always defined
+}
+
+// Triangle LFO in -one..one from a free-running phase.
+static inline i32 triangle_wave(u32 phase) {
+    const u32 folded = phase & half_turn ? ~(phase << 1) : phase << 1;
+    return clamp32((static_cast<i64>(folded >> 1) - 0x40000000) * 2);
 }
 
 // Soft clip x - x^3/3: unity slope near 0, flat at +-1.
-inline i32 saturate(i32 x) {
+static inline i32 saturate(i32 x) {
     return x - multiply(multiply(multiply(x, x), x), 0x2aaaaaab);
 }
 
 // PolyBLEP residual for a downward step at phase 0: +(1-u)^2 just after it, -(1-u)^2 just before,
 // u being the distance to the step in samples. Divides only on a step, once per cycle, with the
 // quotient scaled to fit 32 bits.
-inline i32 edge(u32 phase, u32 step) {
+static inline i32 edge(u32 phase, u32 step) {
     u32 distance;
     i32 sign;
     if (phase < step) { distance = phase; sign = 1; }
@@ -59,7 +66,7 @@ inline i32 edge(u32 phase, u32 step) {
 // Saw (wave 0) to pulse (wave 1) with the pulse falling at `width`, band-limited at every step:
 // the saw jumps at half a cycle, the pulse falls at `width` and rises at the wrap. The two waves are
 // weighted separately: their difference does not fit in 32 bits.
-inline i32 shape(u32 phase, u32 step, u32 width, i32 wave) {
+static inline i32 shape(u32 phase, u32 step, u32 width, i32 wave) {
     const i32 saw = static_cast<i32>(phase);
     const i32 pulse = phase < width ? one : -one;
     const i32 naive = multiply(saw, one - wave) + multiply(pulse, wave);
@@ -71,22 +78,23 @@ inline i32 shape(u32 phase, u32 step, u32 width, i32 wave) {
 }
 }
 
-inline void start(Voice& voice, Shared&, u32) { voice.env = 0; voice.rising = 1; }
-inline void initialize(Voice& voice, Shared&, u32 owner) {
+static inline void start(Voice& voice, Shared&, u32) { voice.env = 0; voice.rising = 1; }
+static inline void initialize(Voice& voice, Shared&, u32 owner) {
     voice.env = 0;
     voice.rising = 1;
     voice.low = voice.band = 0;
     voice.cutoff = voice.reso = 0;
     voice.lfo = owner * 0x1c71c71cu;  // spread the voices' width sweeps
+    voice.lfo2 = owner * 0x2f1b6a3du; // and the detune drifts
 }
-inline void destroy(Voice&, Shared&, u32) {}
+static inline void destroy(Voice&, Shared&, u32) {}
 
 // Polyphonic analog-style voice: two band-limited oscillators (saw to pulse, a swept pulse
 // width, VCO 2 tuned from a fine detune to an octave either way), a resonant 12 dB
 // state-variable lowpass and an attack/decay filter envelope. The stock amplitude envelope and
 // mixer follow this callback. Everything that moves slowly (controls, envelope, pulse-width
 // sweep, filter coefficient) is computed once per 8 samples: eight voices share one CPU.
-inline void render(Voice& v, Shared&, u32, opxy::Output output,
+static inline void render(Voice& v, Shared&, u32, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
     static_assert(opxy::block_frames % control_period == 0, "control period must divide the block");
     const i32 env_amount = nonnegative(p[3]);
@@ -94,11 +102,15 @@ inline void render(Voice& v, Shared&, u32, opxy::Output output,
     const i32 attack = clamp32(pow2_scale(24330, attack_octaves) << 3);     // 1 ms .. 2 s, per 8 samples
     const u32 decay_octaves = static_cast<u32>(multiply(one - nonnegative(p[5]), 9 << 26));
     const i32 decay = clamp32(pow2_scale(19479, decay_octaves) << 3);       // 5 ms .. 2.5 s, per 8 samples
-    const i32 wave = nonnegative(p[6]), pwm = nonnegative(p[7]);
+    // Glam stands in for the chorus and shine of a lush poly (there is no delay line to spare): VCO 2 drifts in pitch
+    // by up to 8 cents, the pulse width sweeps wider, and the oscillators are pushed into a soft clip.
+    const i32 glam = nonnegative(p[6]);
+    const i32 wave = 0x40000000;                                   // saw and pulse together
+    const i32 pwm = nonnegative(p[7]) > multiply(glam, 0x50000000) ? nonnegative(p[7]) : multiply(glam, 0x50000000);
+    const i32 drift = multiply(glam, 14300000);                    // 8 cents, in Q31 octaves
     // VCO 2 tuning: 2^(8 d^3) for d = knob - 0.5. step2 = step * ratio, via half the ratio.
     const i32 d = nonnegative(p[2]) - 0x40000000;
-    const i32 octave = clamp32(static_cast<i64>(multiply(multiply(d, d), d)) * 8);
-    const i32 ratio_half = clamp32(pow2_scale(0x20000000, static_cast<u32>((static_cast<i64>(octave) + one) >> 5)));
+    const i32 tune = clamp32(static_cast<i64>(multiply(multiply(d, d), d)) * 8);
     for (unsigned base = 0; base < opxy::block_frames; base += control_period) {
         v.cutoff += multiply(nonnegative(p[0]) - v.cutoff, smooth_rate);
         v.reso += multiply(nonnegative(p[1]) - v.reso, smooth_rate);
@@ -108,6 +120,10 @@ inline void render(Voice& v, Shared&, u32, opxy::Output output,
         } else {
             v.env -= multiply(v.env, decay);
         }
+
+        v.lfo2 += 36000 * control_period;                             // ~0.37 Hz
+        const i32 octave = clamp32(static_cast<i64>(tune) + multiply(triangle_wave(v.lfo2), drift));
+        const i32 ratio_half = clamp32(pow2_scale(0x20000000, static_cast<u32>((static_cast<i64>(octave) + one) >> 5)));
 
         // Pulse width sweeps +-40% of a cycle around 50%, by the PWM amount.
         v.lfo += lfo_step * control_period;
@@ -127,7 +143,10 @@ inline void render(Voice& v, Shared&, u32, opxy::Output output,
         for (unsigned i = base; i < base + control_period; ++i) {
             const u32 step = pitch[i];
             const u32 step2 = static_cast<u32>(multiply(static_cast<i32>(step >> 1), ratio_half)) << 2;
-            const i32 x = shape(v.phase, step, width, wave) / 4 + shape(v.phase2, step2, width, wave) / 4;
+            const i32 plain = shape(v.phase, step, width, wave) / 4 + shape(v.phase2, step2, width, wave) / 4;
+            // Glam's shine: blend toward the oscillators driven twice as hard into the soft clip.
+            const i32 driven = saturate(sat_add(plain, multiply(plain, glam)));
+            const i32 x = sat_add(plain, multiply(sat_add(driven, -plain), glam));
             v.phase += step;
             v.phase2 += step2;
             for (unsigned k = 0; k < 2; ++k) {

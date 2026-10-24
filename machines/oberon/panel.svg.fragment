@@ -1,55 +1,55 @@
 <g id="oberon_panel">
   <rect x="0" y="20" width="480" height="200" fill="#0a0a0e"/>
-  <line fill="none" x1="8.0" y1="22.0" x2="472.0" y2="22.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="26.0" x2="472.0" y2="26.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="30.0" x2="472.0" y2="30.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="34.0" x2="472.0" y2="34.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="38.0" x2="472.0" y2="38.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="42.0" x2="472.0" y2="42.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="46.0" x2="472.0" y2="46.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="50.0" x2="472.0" y2="50.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="54.0" x2="472.0" y2="54.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="58.0" x2="472.0" y2="58.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="62.0" x2="472.0" y2="62.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="66.0" x2="472.0" y2="66.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="70.0" x2="472.0" y2="70.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="74.0" x2="472.0" y2="74.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="78.0" x2="472.0" y2="78.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="82.0" x2="472.0" y2="82.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="86.0" x2="472.0" y2="86.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="90.0" x2="472.0" y2="90.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="94.0" x2="472.0" y2="94.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="98.0" x2="472.0" y2="98.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="102.0" x2="472.0" y2="102.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="106.0" x2="472.0" y2="106.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="110.0" x2="472.0" y2="110.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="114.0" x2="472.0" y2="114.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="118.0" x2="472.0" y2="118.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="122.0" x2="472.0" y2="122.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="126.0" x2="472.0" y2="126.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="130.0" x2="472.0" y2="130.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="134.0" x2="472.0" y2="134.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="138.0" x2="472.0" y2="138.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="142.0" x2="472.0" y2="142.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="146.0" x2="472.0" y2="146.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="150.0" x2="472.0" y2="150.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="154.0" x2="472.0" y2="154.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="158.0" x2="472.0" y2="158.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="162.0" x2="472.0" y2="162.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="166.0" x2="472.0" y2="166.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="170.0" x2="472.0" y2="170.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="174.0" x2="472.0" y2="174.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="178.0" x2="472.0" y2="178.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="182.0" x2="472.0" y2="182.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="186.0" x2="472.0" y2="186.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="190.0" x2="472.0" y2="190.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="194.0" x2="472.0" y2="194.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="198.0" x2="472.0" y2="198.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="202.0" x2="472.0" y2="202.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="206.0" x2="472.0" y2="206.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="210.0" x2="472.0" y2="210.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="214.0" x2="472.0" y2="214.0" stroke="#215fc2" stroke-width="0.8"/>
-  <line fill="none" x1="8.0" y1="218.0" x2="472.0" y2="218.0" stroke="#215fc2" stroke-width="0.8"/>
+  <path id="oberon_node_11" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_12" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_13" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_14" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_15" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_16" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_17" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_18" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_19" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_20" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_21" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_22" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_23" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_24" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_25" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_26" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_27" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_28" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_29" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_30" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_31" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_32" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_33" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_34" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_35" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_36" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_37" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_38" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_39" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_40" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_41" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_42" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_43" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_44" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_45" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_46" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_47" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_48" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_49" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_50" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_51" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_52" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_53" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_54" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_55" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_56" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_57" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_58" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_59" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
+  <path id="oberon_node_60" transform="matrix(1 0 0 1 640 120)" d="M-232 0 L232 0" fill="none" stroke="#215fc2" stroke-width="1.2"/>
   <rect x="0" y="20" width="8" height="200" fill="#6b3a1c"/>
   <line fill="none" x1="2.0" y1="20.0" x2="2.0" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
   <line fill="none" x1="4.0" y1="20.0" x2="4.0" y2="220.0" stroke="#8a4f28" stroke-width="0.8"/>
@@ -103,7 +103,7 @@
   <circle cx="86" cy="70" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
   <line fill="none" x1="75.5" y1="80.5" x2="71.8" y2="84.2" stroke="#e6ebf5" stroke-width="1"/>
   <rect x="76" y="88" width="20" height="9" fill="#0a0a0e"/>
-  <text transform="matrix(1 0 0 1 76.4 96)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">WAVE</text>
+  <text transform="matrix(1 0 0 1 76.4 96)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">GLAM</text>
   <circle cx="136" cy="70" r="15" fill="#050507" stroke="#3a3a44" stroke-width="1.2"/>
   <circle cx="136" cy="70" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
   <line fill="none" x1="125.5" y1="80.5" x2="121.8" y2="84.2" stroke="#e6ebf5" stroke-width="1"/>
@@ -165,4 +165,9 @@
   <circle id="oberon_palette_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff3b30" stroke="#ff3b30" stroke-width="1"/>
   <circle id="oberon_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffd60a" stroke="#ffd60a" stroke-width="2"/>
   <circle id="oberon_palette_3" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#5ac8fa" stroke="#5ac8fa" stroke-width="2"/>
+  <circle id="oberon_palette_4" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#215fc2" stroke="#215fc2" stroke-width="1"/>
+  <circle id="oberon_palette_5" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#6a4fe0" stroke="#6a4fe0" stroke-width="1"/>
+  <circle id="oberon_palette_6" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#c43bd6" stroke="#c43bd6" stroke-width="1"/>
+  <circle id="oberon_palette_7" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff2f9e" stroke="#ff2f9e" stroke-width="1"/>
+  <circle id="oberon_palette_8" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff8ad8" stroke="#ff8ad8" stroke-width="1"/>
 </g>

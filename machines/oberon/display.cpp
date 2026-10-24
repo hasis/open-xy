@@ -22,20 +22,21 @@ const Knob knobs[8] = {
 };
 }
 
-inline void display_reset(DisplayState& state) {
+static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = 0;
 }
 
-// Faceplate with a moving pointer on every knob, a scope showing the filter response and a pulse
+// Glam tints the faceplate toward neon. Faceplate with a moving pointer on every knob, a scope showing the filter response and a pulse
 // whose width sweeps with the PWM knob, and an LED that blinks on every note.
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+static inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;
     const i32 cutoff = clamp(input.slots[0], 0, 0x7fffffff) >> 23;   // 0..255
     const i32 reso = clamp(input.slots[1], 0, 0x7fffffff) >> 23;
-    const i32 wave = clamp(input.slots[6], 0, 0x7fffffff) >> 23;
+    const i32 glam = clamp(input.slots[6], 0, 0x7fffffff) >> 23;      // 0..255
+    const i32 wave = 128;                                              // the voice mixes saw and pulse equally
     const i32 pwm = clamp(input.slots[7], 0, 0x7fffffff) >> 23;
 
     // A note start blinks the LED; a fresh track or reset never fabricates one.
@@ -83,6 +84,12 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;  // 0..32
         place(frame, 2 + k, knobs[k].x * unit + knobs[k].radius * arc[step][0],
               knobs[k].y * unit - knobs[k].radius * arc[step][1], unit, 0, fill_and_stroke);
+    }
+    // Glam tints the pinstripes: blue, violet, magenta, hot pink, neon, with a bright band running down them when it is high.
+    const i32 tint = glam * 5 / 256;                                   // 0..4
+    for (u32 i = 0; i < 50; ++i) {
+        const i32 lit = glam > 40 && ((i + (state.phase >> 7)) & 15) < 2 ? 1 : 0;
+        place(frame, 11 + i, 240 * unit, (22 + 4 * static_cast<i32>(i)) * unit, unit, 4 + (tint + lit > 4 ? 4 : tint + lit), stroke);
     }
     if (state.flash) place(frame, 10, 14 * unit, 121 * unit, unit, 1, fill_and_stroke);
     else hide(frame, 10);

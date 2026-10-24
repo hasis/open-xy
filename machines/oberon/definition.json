@@ -72,8 +72,8 @@
       "control": 1
     },
     {
-      "id": "wave",
-      "label": "Wave",
+      "id": "glam",
+      "label": "Glam",
       "default": 0.0,
       "mapping": {
         "kind": "linear",
@@ -97,89 +97,99 @@
     }
   ],
   "presets": {
-    "Brass Stab": {
+    "Jump Scare": {
       "cutoff": 0.45,
       "reso": 0.15,
       "vco2": 0.5,
       "egamt": 0.65,
       "attack": 0.12,
       "decay": 0.5,
-      "wave": 0,
+      "glam": 0.2,
       "pwm": 0
     },
-    "Octave Brass": {
+    "Hot for Octave": {
       "cutoff": 0.5,
       "reso": 0.15,
       "vco2": 1.0,
       "egamt": 0.6,
       "attack": 0.15,
       "decay": 0.5,
-      "wave": 0.1,
+      "glam": 0.2,
       "pwm": 0
     },
-    "Wide Pad": {
+    "Purple Reign": {
       "cutoff": 0.55,
       "reso": 0.1,
       "vco2": 0.58,
       "egamt": 0.3,
       "attack": 0.6,
       "decay": 0.85,
-      "wave": 0.4,
+      "glam": 0.85,
       "pwm": 0.6
     },
-    "PWM Strings": {
+    "When Doves Chorus": {
       "cutoff": 0.6,
       "reso": 0.1,
       "vco2": 0.55,
       "egamt": 0.2,
       "attack": 0.45,
       "decay": 0.9,
-      "wave": 0.8,
+      "glam": 0.9,
       "pwm": 0.8
     },
-    "Funk Stab": {
+    "Kiss Me Stab": {
       "cutoff": 0.4,
       "reso": 0.35,
       "vco2": 0.5,
       "egamt": 0.8,
       "attack": 0,
       "decay": 0.25,
-      "wave": 0.3,
+      "glam": 0.3,
       "pwm": 0.2
     },
-    "Poly Bass": {
+    "Little Red Bass-vette": {
       "cutoff": 0.3,
       "reso": 0.25,
       "vco2": 0.5,
       "egamt": 0.6,
       "attack": 0,
       "decay": 0.4,
-      "wave": 0.2,
+      "glam": 0.15,
       "pwm": 0.1
     },
-    "Poly Lead": {
+    "Raspberry Lead": {
       "cutoff": 0.62,
       "reso": 0.3,
       "vco2": 0.5,
       "egamt": 0.4,
       "attack": 0,
       "decay": 0.6,
-      "wave": 0.6,
+      "glam": 0.5,
       "pwm": 0.3
     },
-    "Sweep Pad": {
+    "Sign o the Sweeps": {
       "cutoff": 0.2,
       "reso": 0.4,
       "vco2": 0.6,
       "egamt": 0.9,
       "attack": 0.7,
       "decay": 0.9,
-      "wave": 0.5,
+      "glam": 0.7,
       "pwm": 0.5
+    },
+    "Party Like Its 1999": {
+      "cutoff": 0.5,
+      "reso": 0.2,
+      "vco2": 0.56,
+      "egamt": 0.45,
+      "attack": 0.1,
+      "decay": 0.7,
+      "glam": 1.0,
+      "pwm": 0.7
     }
   },
   "resources": {
-    "voiceBytes": 36,
+    "voiceBytes": 40,
     "voiceAlignment": 4,
     "voiceCapacity": 128,
     "sharedBytes": 0,
@@ -190,8 +200,8 @@
       "stateAlignment": 4,
       "paths": 2,
       "points": 64,
-      "nodes": 11,
-      "palette": 4
+      "nodes": 61,
+      "palette": 9
     }
   }
 }

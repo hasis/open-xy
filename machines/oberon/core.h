@@ -4,6 +4,7 @@
 namespace oberon {
 struct Voice {
     opxy::u32 phase, phase2, lfo;  // VCO 1, VCO 2 and the pulse-width LFO
+    opxy::u32 lfo2;                // slow drift of VCO 2 for Glam
     opxy::i32 low, band;           // state-variable filter
     opxy::i32 env;                 // filter envelope, Q31
     opxy::u32 rising;              // 1 while the envelope's attack is still climbing
