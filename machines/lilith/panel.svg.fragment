@@ -240,8 +240,8 @@
   <path id="lilith_node_12" transform="matrix(1 0 0 1 640 120)" d="M0.0 -29.6 L2.2 -23.7 L5.2 -25.9 L4.4 -20.0 L7.4 -16.3 L5.2 -11.8 L3.7 -7.4 L5.9 -5.9 L11.8 -13.3 L19.2 -19.2 L28.1 -28.1 L26.6 -19.2 L33.3 -19.2 L28.1 -11.8 L34.8 -7.4 L27.4 -4.4 L33.3 1.5 L24.4 3.0 L29.6 9.6 L20.0 8.1 L23.7 15.5 L14.1 11.8 L16.3 19.2 L7.4 13.3 L4.4 11.8 L6.7 22.2 L3.0 19.2 L3.0 31.1 L0.0 23.7 L-3.0 31.1 L-3.0 19.2 L-6.7 22.2 L-4.4 11.8 L-7.4 13.3 L-16.3 19.2 L-14.1 11.8 L-23.7 15.5 L-20.0 8.1 L-29.6 9.6 L-24.4 3.0 L-33.3 1.5 L-27.4 -4.4 L-34.8 -7.4 L-28.1 -11.8 L-33.3 -19.2 L-26.6 -19.2 L-28.1 -28.1 L-19.2 -19.2 L-11.8 -13.3 L-5.9 -5.9 L-3.7 -7.4 L-5.2 -11.8 L-7.4 -16.3 L-4.4 -20.0 L-5.2 -25.9 L-2.2 -23.7 Z" fill="none" stroke="#ffffff" stroke-width="2"/>
   <circle id="lilith_palette_0" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="lilith_palette_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff3b30" stroke="#ff3b30" stroke-width="1"/>
-  <circle id="lilith_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffd60a" stroke="#ffd60a" stroke-width="2"/>
-  <circle id="lilith_palette_3" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#5ac8fa" stroke="#5ac8fa" stroke-width="2"/>
+  <circle id="lilith_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#988214" stroke="#988214" stroke-width="2"/>
+  <circle id="lilith_palette_3" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#3d7b98" stroke="#3d7b98" stroke-width="2"/>
   <circle id="lilith_palette_4" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#7a3a10" stroke="#7a3a10" stroke-width="2"/>
   <circle id="lilith_palette_5" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#c8561a" stroke="#c8561a" stroke-width="2"/>
   <circle id="lilith_palette_6" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff7a1a" stroke="#ff7a1a" stroke-width="2"/>
