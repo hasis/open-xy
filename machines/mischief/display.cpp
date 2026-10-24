@@ -101,7 +101,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(high) << 8) + (static_cast<u32>(peak) << 16);
     if (state.filter_key != filter_key) {
         for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
-            const i32 y = band_response(i, position, high, peak, slope) * unit;
+            const i32 y = (i / 32 + band_response(i, position, high, peak, slope)) * unit;   // the tilt keeps a flat curve from being a zero-height line
             frame.paths[0].points[i].x = frame.paths[1].points[i].x = plot_x(i);
             frame.paths[0].points[i].y = frame.paths[1].points[i].y = y;
         }

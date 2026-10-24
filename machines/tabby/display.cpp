@@ -92,7 +92,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
         for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
-            const i32 y = low_response(i, position, reso, 24, slope) * unit;
+            const i32 y = (i / 32 + low_response(i, position, reso, 24, slope)) * unit;   // the tilt keeps a flat curve from being a zero-height line
             frame.paths[0].points[i].x = frame.paths[1].points[i].x = plot_x(i);
             frame.paths[0].points[i].y = frame.paths[1].points[i].y = y;
         }
@@ -118,7 +118,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
             const i32 px = slew(clamp(y3 * makeup / unit * (256 + accent) / 256 * 22 / 256, -40, 40), previous, 9);
             previous = px;
             frame.paths[2].points[i].x = frame.paths[3].points[i].x = plot_x(i);
-            frame.paths[2].points[i].y = frame.paths[3].points[i].y = -px * unit;
+            frame.paths[2].points[i].y = frame.paths[3].points[i].y = (i / 32 - px) * unit;
         }
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame

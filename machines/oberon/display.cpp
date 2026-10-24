@@ -58,7 +58,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
             const i32 near = d < 0 ? -d : d;
             const i32 bump = near < 16 ? (16 - near) * reso * 20 / (16 * 255) : 0;
             frame.paths[0].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[0].points[i].y = (down - bump) * unit;
+            frame.paths[0].points[i].y = (down - bump + static_cast<i32>(i) / 32) * unit;   // the tilt keeps a flat curve from being a zero-height line
         }
         frame.paths[0].key = state.filter_key = filter_key;
     }
