@@ -22,7 +22,7 @@ const Knob knobs[8] = {
 };
 }
 
-inline void display_reset(DisplayState& state) {
+static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = state.env = 0;
 }
@@ -30,7 +30,7 @@ inline void display_reset(DisplayState& state) {
 // Faceplate with a moving pointer on every knob and an LED that blinks on every note. The scope
 // follows the sound: the filter curve opens on each note and falls back at the Decay rate (the
 // engine's own envelope, run here), and the two oscillators' sum scrolls, so a detuned VCO 2 beats.
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+static inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;

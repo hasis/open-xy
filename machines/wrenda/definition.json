@@ -95,7 +95,7 @@
     }
   ],
   "presets": {
-    "Aurora": {
+    "A Real Wren-o": {
       "tone": 0.2,
       "width": 0.5,
       "level": 0.65,
@@ -103,7 +103,7 @@
       "scale": 0,
       "key": 0
     },
-    "Ember": {
+    "Light My Fire-wren": {
       "tone": 0.9,
       "width": 0.3,
       "level": 0.55,
@@ -111,7 +111,7 @@
       "scale": 0,
       "key": 0
     },
-    "Lagoon": {
+    "Smooth Wrenminal": {
       "tone": 0.0,
       "width": 0.5,
       "level": 0.7,
@@ -119,7 +119,7 @@
       "scale": 0,
       "key": 0
     },
-    "Neon": {
+    "Blinding Wrens": {
       "tone": 1.0,
       "width": 0.5,
       "level": 0.5,
@@ -127,7 +127,7 @@
       "scale": 0,
       "key": 0
     },
-    "Outrun": {
+    "Wren Like the Wind": {
       "tone": 0.15,
       "width": 0.5,
       "level": 0.65,
@@ -135,7 +135,7 @@
       "scale": 0,
       "key": 0
     },
-    "Neon Drive": {
+    "Wren Up That Hill": {
       "tone": 0.85,
       "width": 0.35,
       "level": 0.55,
@@ -143,7 +143,7 @@
       "scale": 0,
       "key": 0
     },
-    "Sunset": {
+    "Sunset Boul-wren-vard": {
       "tone": 0.4,
       "width": 0.6,
       "level": 0.6,
@@ -151,7 +151,7 @@
       "scale": 0,
       "key": 0
     },
-    "Midnight": {
+    "Night Wren-call": {
       "tone": 0,
       "width": 0.5,
       "level": 0.7,
@@ -159,7 +159,7 @@
       "scale": 0,
       "key": 0
     },
-    "Laser": {
+    "Wrenegade Laser": {
       "tone": 1,
       "width": 0.15,
       "level": 0.45,
@@ -167,7 +167,7 @@
       "scale": 0,
       "key": 0
     },
-    "Glass Pad": {
+    "Heart of Glass Wren": {
       "tone": 0.5,
       "width": 0.8,
       "level": 0.55,

@@ -97,7 +97,7 @@
     }
   ],
   "presets": {
-    "Taurus": {
+    "Roundabout Bass": {
       "cutoff": 0.3,
       "reso": 0.2,
       "egamt": 0.3,
@@ -107,7 +107,7 @@
       "wave": 0,
       "drive": 0.2
     },
-    "Acid": {
+    "Another One Bites the Bass": {
       "cutoff": 0.35,
       "reso": 0.75,
       "egamt": 0.8,
@@ -117,7 +117,7 @@
       "wave": 0,
       "drive": 0.5
     },
-    "Fat Brass": {
+    "Jumpin Jack Brass": {
       "cutoff": 0.45,
       "reso": 0.2,
       "egamt": 0.6,
@@ -127,7 +127,7 @@
       "wave": 0.1,
       "drive": 0.3
     },
-    "Pulse Lead": {
+    "Pulse Pulse Baby": {
       "cutoff": 0.6,
       "reso": 0.35,
       "egamt": 0.4,
@@ -137,7 +137,7 @@
       "wave": 1,
       "drive": 0.25
     },
-    "Sub Octave": {
+    "Under Sub-Pressure": {
       "cutoff": 0.32,
       "reso": 0.25,
       "egamt": 0.35,
@@ -147,7 +147,7 @@
       "wave": 0,
       "drive": 0.15
     },
-    "Robot Seq": {
+    "Mr Roboto-Seq": {
       "cutoff": 0.42,
       "reso": 0.5,
       "egamt": 0.55,
@@ -157,7 +157,7 @@
       "wave": 0,
       "drive": 0.15
     },
-    "Numbers": {
+    "99 Luft-bass-ons": {
       "cutoff": 0.5,
       "reso": 0.62,
       "egamt": 0.6,
@@ -167,7 +167,7 @@
       "wave": 1,
       "drive": 0.1
     },
-    "Euro Bass": {
+    "Trans-Europe Bass-press": {
       "cutoff": 0.38,
       "reso": 0.3,
       "egamt": 0.45,
@@ -177,7 +177,7 @@
       "wave": 0,
       "drive": 0.2
     },
-    "Moog Bass": {
+    "Super-Moogstition": {
       "cutoff": 0.28,
       "reso": 0.25,
       "egamt": 0.5,
@@ -187,7 +187,7 @@
       "wave": 0,
       "drive": 0.25
     },
-    "Rubber Bass": {
+    "Rubberband Bass-man": {
       "cutoff": 0.2,
       "reso": 0.35,
       "egamt": 0.85,
@@ -197,7 +197,7 @@
       "wave": 0,
       "drive": 0.3
     },
-    "Sub Pulse": {
+    "Billie Bass": {
       "cutoff": 0.3,
       "reso": 0.2,
       "egamt": 0.3,

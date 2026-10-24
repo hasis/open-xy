@@ -12,11 +12,11 @@ const i32 one = opxy::q31::maximum;
 const i32 fade = 24000000;  // gain step per sample
 const i32 smooth_rate = 8000000;  // ~0.4% per sample: removes encoder zipper
 
-inline i32 clamp32(i64 value) { return value > one ? one : value < -one ? -one : static_cast<i32>(value); }
-inline i32 nonnegative(i32 value) { return value < 0 ? 0 : value; }
+static inline i32 clamp32(i64 value) { return value > one ? one : value < -one ? -one : static_cast<i32>(value); }
+static inline i32 nonnegative(i32 value) { return value < 0 ? 0 : value; }
 
 // base * 2^(octaves), octaves in Q26 (0..63); polynomial 2^x on the fraction.
-inline i64 pow2_scale(i32 base, u32 octaves) {
+static inline i64 pow2_scale(i32 base, u32 octaves) {
     const i32 fraction = static_cast<i32>((octaves & 0x3ffffffu) << 5);
     const i32 poly = multiply(fraction, 0x54083127 + multiply(0x2bf7ced9, fraction));
     const u32 shift = octaves >> 26;
@@ -26,7 +26,7 @@ inline i64 pow2_scale(i32 base, u32 octaves) {
 // PolyBLEP residual at the phase wrap (a downward step of the saw): +(1-u)^2 just after it,
 // -(1-u)^2 just before it, u being the distance to the edge in samples. Divides only on an
 // edge, once per cycle, with the quotient scaled to fit 32 bits.
-inline i32 edge(u32 phase, u32 step) {
+static inline i32 edge(u32 phase, u32 step) {
     u32 distance;
     i32 sign;
     if (phase < step) { distance = phase; sign = 1; }
@@ -42,7 +42,7 @@ inline i32 edge(u32 phase, u32 step) {
 
 // Saw (wave 0) to square (wave 1), band-limited at its steps. Both fall at half a cycle (the saw
 // jumps there, from its peak to its trough); the square also rises at the wrap.
-inline i32 shape(u32 phase, u32 step, i32 wave) {
+static inline i32 shape(u32 phase, u32 step, i32 wave) {
     const i32 saw = static_cast<i32>(phase);
     const i32 pulse = phase & 0x80000000u ? -one : one;
     const i64 correction = static_cast<i64>(edge(phase + 0x80000000u, step)) - multiply(edge(phase, step), wave);
@@ -50,23 +50,23 @@ inline i32 shape(u32 phase, u32 step, i32 wave) {
 }
 
 // Soft clip x - x^3/3: unity slope near 0, flat at +-1 (output at most 2/3).
-inline i32 saturate(i32 x) {
+static inline i32 saturate(i32 x) {
     return x - multiply(multiply(multiply(x, x), x), 0x2aaaaaab);
 }
 }
 
-inline void start(Voice& voice, Shared& shared, u32 owner) { voice.env = one; shared.newest = owner; }
-inline void initialize(Voice& voice, Shared&, u32) {
+static inline void start(Voice& voice, Shared& shared, u32 owner) { voice.env = one; shared.newest = owner; }
+static inline void initialize(Voice& voice, Shared&, u32) {
     voice.env = 0;
     voice.cutoff = voice.reso = voice.gain = 0;
 }
-inline void destroy(Voice&, Shared&, u32) {}
+static inline void destroy(Voice&, Shared&, u32) {}
 
 // Two-oscillator bass synth: saw/square VCO 1 and a tunable VCO 2, four-pole ladder
 // lowpass with drive, resonance and a built-in decay envelope on the cutoff.
 // Pitch is never limited; stock amplitude envelope and mixer follow this callback.
 // Oscillator steps are band-limited with polyBLEP.
-inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
+static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
     // Mono: a voice that has faded out behind the newest note has nothing left to play.
     if (shared.newest != owner && v.gain == 0) {

@@ -4,13 +4,13 @@
 
 namespace wrenda {
 // Callbacks run serially per voice; owner is a stable nonzero voice ID.
-inline void initialize(Voice& voice, Shared&, opxy::u32) { voice.phase = 0; }
-inline void start(Voice& voice, Shared&, opxy::u32) { voice.phase = 0; }
-inline void destroy(Voice&, Shared&, opxy::u32) {}
+static inline void initialize(Voice& voice, Shared&, opxy::u32) { voice.phase = 0; }
+static inline void start(Voice& voice, Shared&, opxy::u32) { voice.phase = 0; }
+static inline void destroy(Voice&, Shared&, opxy::u32) {}
 
 // Learning oscillator: triangle/pulse blend. Add band-limiting and sound tests
 // before treating a modified oscillator as a production instrument.
-inline void render(Voice& voice, Shared&, opxy::u32, opxy::Output output,
+static inline void render(Voice& voice, Shared&, opxy::u32, opxy::Output output,
                    opxy::Parameters parameters, opxy::Pitch pitch) {
     const opxy::i32 half = 0x40000000;  // 0.5 in Q31: half-scale output
     const opxy::i32 blend = parameters[0];

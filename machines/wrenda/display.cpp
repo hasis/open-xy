@@ -6,10 +6,10 @@ const opxy::i32 slider_left = 20, slider_pitch = 116, slider_length = 96, slider
 const opxy::i32 rest_x = 240, rest_y = 120;
 const opxy::i32 max_speed = 4000 * opxy::draw::unit;   // px/s: keeps every product below inside 32 bits
 
-inline opxy::u32 next(opxy::u32& state) { return state = state * 1664525u + 1013904223u; }
+static inline opxy::u32 next(opxy::u32& state) { return state = state * 1664525u + 1013904223u; }
 }
 
-inline void display_reset(DisplayState& state) {
+static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.key = state.phase = state.beat = 0;
     state.flash = 0;
     state.x = state.target_x = rest_x * opxy::draw::unit;
@@ -25,7 +25,7 @@ inline void display_reset(DisplayState& state) {
 // sends her to a new spot with a hop; she times her bobbing to the spacing of your notes (a
 // sequencer's tempo included) and drifts back to the middle when they stop. Four sliders follow
 // the controls.
-inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
+static inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;

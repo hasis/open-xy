@@ -17,7 +17,7 @@ const opxy::u32 ratio_half[5] = {0x39047c0fu, 0x3c686fceu, 0x40000000u, 0x43ce3e
 
 // Half the ratio by which to multiply the block's pitch to land on a scale note (unity_half when off or in scale).
 // Apply it as: step = multiply(i32(step >> 1), ratio) << 2.
-inline opxy::u32 snap(opxy::u32 step, opxy::i32 scale_q31, opxy::i32 key_q31) {
+static inline opxy::u32 snap(opxy::u32 step, opxy::i32 scale_q31, opxy::i32 key_q31) {
     const opxy::u32 scale = ((static_cast<opxy::u32>(scale_q31 < 0 ? 0 : scale_q31) >> 16) * 10u) >> 15;
     if (scale == 0 || step == 0) return unity_half;
     const opxy::u32 key = ((static_cast<opxy::u32>(key_q31 < 0 ? 0 : key_q31) >> 16) * 12u) >> 15;
