@@ -144,10 +144,15 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
         for (unsigned i = base; i < base + control_period; ++i) {
             const u32 step = pitch[i];
             const u32 step2 = static_cast<u32>(multiply(static_cast<i32>(step >> 1), ratio_half)) << 2;
-            const i32 plain = shape(v.phase, step, width, wave) / 4 + shape(v.phase2, step2, width, wave) / 4;
-            // Glam's shine: blend toward the oscillators driven twice as hard into the soft clip.
-            const i32 driven = saturate(sat_add(plain, multiply(plain, glam)));
-            const i32 x = sat_add(plain, multiply(sat_add(driven, -plain), glam));
+            const i32 plain = shape(v.phase, step, width, wave) / 4 + shape(v.phase2, step2, width, wave) / 4;   // |plain| <= 0.5
+            // Glam's shine: blend toward the oscillators driven twice as hard into the soft clip. None of these sums
+            // can overflow (|plain| <= 0.5 and the soft clip keeps its sign, so |driven - plain| <= 0.67), and with
+            // Glam at zero the blend is the plain sound.
+            i32 x = plain;
+            if (glam) {
+                const i32 driven = saturate(plain + multiply(plain, glam));
+                x = plain + multiply(driven - plain, glam);
+            }
             v.phase += step;
             v.phase2 += step2;
             for (unsigned k = 0; k < 2; ++k) {
