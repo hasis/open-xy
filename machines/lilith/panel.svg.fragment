@@ -135,8 +135,6 @@
   <circle cx="314.8" cy="143.8" r="0.9" fill="#0b0c0e"/>
   <circle cx="318.6" cy="154.0" r="0.8" fill="#0b0c0e"/>
   <circle cx="379.9" cy="181.8" r="1.0" fill="#0b0c0e"/>
-  <line fill="none" x1="358.6" y1="136.1" x2="370.8" y2="132.5" stroke="#f4ecd2" stroke-width="0.9"/>
-  <line fill="none" x1="395.3" y1="142.3" x2="403.2" y2="137.7" stroke="#f4ecd2" stroke-width="0.9"/>
   <circle cx="301" cy="119" r="2.2" fill="#3b3b3b"/>
   <line fill="none" x1="299.5" y1="117.5" x2="302.5" y2="120.5" stroke="#0b0b0b" stroke-width="0.8"/>
   <circle cx="469" cy="119" r="2.2" fill="#3b3b3b"/>
