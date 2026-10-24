@@ -55,22 +55,6 @@
   <circle id="tabby_node_9" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="tabby_node_10" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3.5" fill="#ff3b30" stroke="#ff3b30" stroke-width="1"/>
   <circle id="tabby_node_11" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_12" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_13" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_14" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_15" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_16" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_17" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_18" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_19" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_20" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_21" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_22" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_23" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_24" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_25" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_26" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <circle id="tabby_node_27" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="2.5" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="tabby_palette_0" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="tabby_palette_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff3b30" stroke="#ff3b30" stroke-width="1"/>
   <circle id="tabby_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#b86a00" stroke="#b86a00" stroke-width="6"/>
@@ -79,6 +63,4 @@
   <circle id="tabby_palette_5" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#7fe3ff" stroke="#7fe3ff" stroke-width="2"/>
   <circle id="tabby_palette_6" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#8f1a14" stroke="#8f1a14" stroke-width="6"/>
   <circle id="tabby_palette_7" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff6b5a" stroke="#ff6b5a" stroke-width="2"/>
-  <circle id="tabby_palette_8" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#3a3a42" stroke="#3a3a42" stroke-width="1"/>
-  <circle id="tabby_palette_9" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffd24a" stroke="#ffd24a" stroke-width="1"/>
 </g>

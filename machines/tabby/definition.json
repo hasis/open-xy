@@ -146,12 +146,12 @@
     "outputPeakQ31": 1073741824,
     "display": {
       "kind": "drawing",
-      "stateBytes": 40,
+      "stateBytes": 36,
       "stateAlignment": 4,
       "paths": 4,
       "points": 64,
-      "nodes": 28,
-      "palette": 10
+      "nodes": 12,
+      "palette": 8
     }
   }
 }

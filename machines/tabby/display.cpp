@@ -24,6 +24,20 @@ const Control controls[6] = {
     {0, 40, 66, 12},
     {0, 440, 66, 12}
 };
+// Divisions are slow on the Blackfin, so the per-point ones are tables: column[i] = i * 160 / 63, and lane[j] is the
+// sample (0..63) a point of a curve traced out along 32 points and back along the same line plots.
+const opxy::i16 column[64] = {
+    0, 2, 5, 7, 10, 12, 15, 17, 20, 22, 25, 27, 30, 33, 35, 38,
+    40, 43, 45, 48, 50, 53, 55, 58, 60, 63, 66, 68, 71, 73, 76, 78,
+    81, 83, 86, 88, 91, 93, 96, 99, 101, 104, 106, 109, 111, 114, 116, 119,
+    121, 124, 126, 129, 132, 134, 137, 139, 142, 144, 147, 149, 152, 154, 157, 160
+};
+const opxy::u8 lane[64] = {
+    0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30,
+    32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 63,
+    63, 60, 58, 56, 54, 52, 50, 48, 46, 44, 42, 40, 38, 36, 34, 32,
+    30, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2, 0
+};
 // Which declared parameter feeds each part of the scope (-1: none), and the shapes used when there is no control for them.
 const opxy::i32 slot_cutoff = 0, slot_env = 2, slot_decay = 3;
 const opxy::i32 base_octaves16 = 144, env_octaves16 = 80, slope = 12;   // cutoff range, envelope sweep, px per octave x16
@@ -34,7 +48,7 @@ static inline opxy::i32 level(const opxy::draw::Input& input, opxy::i32 slot, op
 }
 static inline opxy::i32 shape(opxy::i32 phase, opxy::i32 wave, opxy::i32 width) {                      // -256..256
     const opxy::i32 saw = phase * 2 - 256, pulse = phase < width ? 256 : -256;
-    return (saw * (255 - wave) + pulse * wave) / 255;
+    return (saw * (256 - wave) + pulse * wave) / 256;
 }
 }
 
@@ -42,22 +56,23 @@ static inline opxy::i32 slew(opxy::i32 target, opxy::i32 previous, opxy::i32 lim
     return target > previous + limit ? previous + limit : target < previous - limit ? previous - limit : target;
 }
 // One point of a lowpass response: rolloff below the curve, a resonant bump at the corner (heights in px).
-static inline opxy::i32 low_response(opxy::i32 i, opxy::i32 position, opxy::i32 reso, opxy::i32 bump_gain, opxy::i32 slope) {
-    const opxy::i32 d = i * 160 / 63 - position;
+// column[i] is i * 160 / 63; bump is the resonance height at the corner in px (reso * 24 / 255).
+static inline opxy::i32 low_response(opxy::i32 i, opxy::i32 position, opxy::i32 bump, opxy::i32 slope) {
+    const opxy::i32 d = column[i] - position;
     const opxy::i32 down = d > 0 ? (d * slope / 16 > 22 ? 22 : d * slope / 16) : 0;
     const opxy::i32 near = d < 0 ? -d : d;
-    return down - (near < 16 ? (16 - near) * reso * bump_gain / (16 * 255) : 0);
+    return down - (near < 16 ? (16 - near) * bump / 16 : 0);
 }
 static inline opxy::i32 plot_x(opxy::i32 i) { return (i * 2 - 63) * opxy::draw::unit; }
 // The stock closes every path (M, L..., Z), so a curve is traced out along 32 samples and back along the same line:
 // the closing segment then has no length, instead of a diagonal from the last point to the first.
 static inline opxy::i32 fold(opxy::i32 j) { return j < 32 ? j : 63 - j; }
-static inline opxy::i32 sample(opxy::i32 j) { return fold(j) * 63 / 31; }                 // 0..63 across the curve
+static inline opxy::i32 sample(opxy::i32 j) { return lane[j]; }                           // 0..63 across the curve
 
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = state.env = 0;
-    state.last_lit = state.last_accent = 0;
+    state.last_accent = 0;
 }
 
 // Faceplate with a moving pointer on every control and an LED that blinks on every note. The scope follows the sound:
@@ -68,6 +83,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     using opxy::i32;
     using opxy::u32;
     const i32 cutoff = level(input, slot_cutoff, 128), reso = level(input, 1, 64);
+    const i32 bump = reso * 24 / 255;                                   // resonance height at the corner, px
     const i32 amount = level(input, slot_env, 0), decay = level(input, slot_decay, 128);
 
     // A note start blinks the LED and fires the envelope; a fresh track or reset never fabricates one.
@@ -98,7 +114,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     if (state.filter_key != filter_key) {
         for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
             const i32 i = sample(j);
-            const i32 y = (i / 32 + low_response(i, position, reso, 24, slope)) * unit;   // the tilt keeps a flat curve from being a zero-height line
+            const i32 y = (i / 32 + low_response(i, position, bump, slope)) * unit;   // the tilt keeps a flat curve from being a zero-height line
             frame.paths[0].points[j].x = frame.paths[1].points[j].x = plot_x(i);
             frame.paths[0].points[j].y = frame.paths[1].points[j].y = y;
         }
@@ -133,10 +149,8 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     frame.paths[2].key = frame.paths[3].key = state.wave_key;
 
     // Painting a node is the stock renderer's costliest call, so paint only what changed: everything on a fresh screen, the
-    // step lights and the accent colours when a note moves the step or flips the accent.
-    const u32 lit = input.note_serial & 15u;
-    const bool restyle = fresh || lit != state.last_lit || (accented ? 1u : 0u) != state.last_accent;
-    state.last_lit = lit;
+    // accent colours when a note flips the accent.
+    const bool restyle = fresh || (accented ? 1u : 0u) != state.last_accent;
     state.last_accent = accented ? 1u : 0u;
     place(frame, 0, filter_x * unit, filter_y * unit, unit, accented ? 6 : 2, restyle ? stroke : keep);
     place(frame, 1, filter_x * unit, filter_y * unit, unit, accented ? 7 : 3, restyle ? stroke : keep);
@@ -155,12 +169,9 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     if (state.flash) place(frame, 10, led_x * unit, led_y * unit, unit, 1, fill_and_stroke);
     else hide(frame, 10);
 
-    // A dot rides the filter curve at the cutoff and swells on each note; sixteen step lights follow the notes.
+    // A dot rides the filter curve at the cutoff and swells on each note.
     const i32 at = clamp(position * 63 / 160, 0, 63);
-    place(frame, 11, filter_x * unit + plot_x(at), (filter_y + low_response(at, position, reso, 24, slope)) * unit,
+    place(frame, 11, filter_x * unit + plot_x(at), (filter_y + low_response(at, position, bump, slope)) * unit,
           unit + state.flash / 2 + reso * unit / 510, accented ? 1 : 0, restyle ? fill_and_stroke : keep);
-    for (u32 s = 0; s < 16; ++s)
-        place(frame, 12 + s, (190 + 17 * static_cast<i32>(s)) * unit, 127 * unit, s == lit ? unit * 3 / 2 : unit * 3 / 4,
-              s == lit ? (accented ? 1 : 9) : 8, restyle ? fill_and_stroke : keep);
 }
 }
