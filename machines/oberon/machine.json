@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "sdk": "1.0",
   "kind": "synth",
   "description": "Eight-voice analog-style poly synth: PWM, detune and a resonant filter.",
   "identity": {

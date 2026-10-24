@@ -3,7 +3,7 @@
 
 namespace wrenda {
 // Matches resources.display in definition.json: paths, points, nodes, palette.
-using Frame = opxy::draw::Frame<4, 64, 13, 9>;
+using Frame = opxy::draw::Frame<4, 64, 13, 0, 9>;
 struct DisplayState {
     opxy::u32 init, track, serial;
     opxy::i32 flash;

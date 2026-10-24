@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "kind": "synth",
-  "description": "Two-oscillator poly in the manner of a five-voice classic: poly-mod, hard sync and a 24 dB ladder.",
-  "identity": {
-    "engine": 39,
-    "page": 90
-  }
-}

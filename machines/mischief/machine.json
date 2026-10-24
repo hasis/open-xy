@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "kind": "synth",
-  "description": "Screamer in the manner of a semi-modular: a highpass and lowpass in series with a driven shared peak.",
-  "identity": {
-    "engine": 38,
-    "page": 89
-  }
-}

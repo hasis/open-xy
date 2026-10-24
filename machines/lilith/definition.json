@@ -217,12 +217,12 @@
     "sharedBytes": 4,
     "outputPeakQ31": 1073741824,
     "display": {
-      "kind": "drawing",
       "stateBytes": 32,
       "stateAlignment": 4,
       "paths": 2,
       "points": 64,
       "nodes": 11,
+      "texts": 0,
       "palette": 4
     }
   }

@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "kind": "synth",
-  "description": "Acid bass: saw/square into a resonant 18 dB ladder, with accent.",
-  "identity": {
-    "engine": 36,
-    "page": 87
-  }
-}

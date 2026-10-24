@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "sdk": "1.0",
   "kind": "synth",
   "description": "Triangle-to-pulse tone with neon hanger-shaped waveforms and a wren on the sunset.",
   "identity": {

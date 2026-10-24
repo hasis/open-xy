@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "kind": "synth",
-  "description": "Poly pad and string synth in the manner of a DCO classic: saw, swept pulse, sub and a 24 dB ladder.",
-  "identity": {
-    "engine": 37,
-    "page": 88
-  }
-}
