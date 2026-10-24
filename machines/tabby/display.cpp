@@ -57,6 +57,7 @@ static inline opxy::i32 sample(opxy::i32 j) { return fold(j) * 63 / 31; }       
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = state.env = 0;
+    state.last_lit = state.last_accent = 0;
 }
 
 // Faceplate with a moving pointer on every control and an LED that blinks on every note. The scope follows the sound:
@@ -131,18 +132,24 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[2].key = frame.paths[3].key = state.wave_key;
 
-    place(frame, 0, filter_x * unit, filter_y * unit, unit, accented ? 6 : 2, stroke);
-    place(frame, 1, filter_x * unit, filter_y * unit, unit, accented ? 7 : 3, stroke);
-    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, stroke);
-    place(frame, 3, wave_x * unit, wave_y * unit, unit, 5, stroke);
+    // Painting a node is the stock renderer's costliest call, so paint only what changed: everything on a fresh screen, the
+    // step lights and the accent colours when a note moves the step or flips the accent.
+    const u32 lit = input.note_serial & 15u;
+    const bool restyle = fresh || lit != state.last_lit || (accented ? 1u : 0u) != state.last_accent;
+    state.last_lit = lit;
+    state.last_accent = accented ? 1u : 0u;
+    place(frame, 0, filter_x * unit, filter_y * unit, unit, accented ? 6 : 2, restyle ? stroke : keep);
+    place(frame, 1, filter_x * unit, filter_y * unit, unit, accented ? 7 : 3, restyle ? stroke : keep);
+    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, fresh ? stroke : keep);
+    place(frame, 3, wave_x * unit, wave_y * unit, unit, 5, fresh ? stroke : keep);
     for (u32 k = 0; k < 6; ++k) {
         const Control& c = controls[k];
         if (c.kind == 0) {
             const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;   // 0..32
-            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fresh ? fill_and_stroke : keep);
         } else {
             const i32 v = clamp(input.slots[k], 0, 0x7fffffff) >> 21;                   // 0..1023
-            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fresh ? fill_and_stroke : keep);
         }
     }
     if (state.flash) place(frame, 10, led_x * unit, led_y * unit, unit, 1, fill_and_stroke);
@@ -151,10 +158,9 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // A dot rides the filter curve at the cutoff and swells on each note; sixteen step lights follow the notes.
     const i32 at = clamp(position * 63 / 160, 0, 63);
     place(frame, 11, filter_x * unit + plot_x(at), (filter_y + low_response(at, position, reso, 24, slope)) * unit,
-          unit + state.flash / 2 + reso * unit / 510, accented ? 1 : 0, fill_and_stroke);
-    const u32 lit = state.init ? input.note_serial & 15u : 99u;
+          unit + state.flash / 2 + reso * unit / 510, accented ? 1 : 0, restyle ? fill_and_stroke : keep);
     for (u32 s = 0; s < 16; ++s)
         place(frame, 12 + s, (190 + 17 * static_cast<i32>(s)) * unit, 127 * unit, s == lit ? unit * 3 / 2 : unit * 3 / 4,
-              s == lit ? (accented ? 1 : 9) : 8, fill_and_stroke);
+              s == lit ? (accented ? 1 : 9) : 8, restyle ? fill_and_stroke : keep);
 }
 }

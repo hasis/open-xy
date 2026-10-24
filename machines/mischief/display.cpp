@@ -133,18 +133,19 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[2].key = frame.paths[3].key = state.wave_key;
 
-    place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, stroke);
-    place(frame, 1, filter_x * unit, filter_y * unit, unit, 3, stroke);
-    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, stroke);
-    place(frame, 3, wave_x * unit, wave_y * unit, unit, 5, stroke);
+    // Painting a node is the stock renderer's costliest call, and nothing here changes colour: paint on a fresh screen only.
+    place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, fresh ? stroke : keep);
+    place(frame, 1, filter_x * unit, filter_y * unit, unit, 3, fresh ? stroke : keep);
+    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, fresh ? stroke : keep);
+    place(frame, 3, wave_x * unit, wave_y * unit, unit, 5, fresh ? stroke : keep);
     for (u32 k = 0; k < 6; ++k) {
         const Control& c = controls[k];
         if (c.kind == 0) {
             const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;   // 0..32
-            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fresh ? fill_and_stroke : keep);
         } else {
             const i32 v = clamp(input.slots[k], 0, 0x7fffffff) >> 21;                   // 0..1023
-            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fresh ? fill_and_stroke : keep);
         }
     }
     if (state.flash) place(frame, 10, led_x * unit, led_y * unit, unit, 1, fill_and_stroke);
@@ -153,7 +154,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Dots sit on the two corners of the band-pass and swell with Peak and on each note.
     const i32 low_at = clamp(position * 63 / 160, 0, 63), high_at = clamp(high * 63 / 160, 0, 63);
     const i32 swell = unit + state.flash / 4 + peak * unit / 510;      // at most 1.75x: node scale is limited to 2
-    place(frame, 11, filter_x * unit + plot_x(low_at), (filter_y + band_response(low_at, position, high, peak, slope)) * unit, swell, 6, fill_and_stroke);
-    place(frame, 12, filter_x * unit + plot_x(high_at), (filter_y + band_response(high_at, position, high, peak, slope)) * unit, swell, 6, fill_and_stroke);
+    place(frame, 11, filter_x * unit + plot_x(low_at), (filter_y + band_response(low_at, position, high, peak, slope)) * unit, swell, 6, fresh ? fill_and_stroke : keep);
+    place(frame, 12, filter_x * unit + plot_x(high_at), (filter_y + band_response(high_at, position, high, peak, slope)) * unit, swell, 6, fresh ? fill_and_stroke : keep);
 }
 }

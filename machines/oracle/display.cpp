@@ -57,6 +57,7 @@ static inline opxy::i32 sample(opxy::i32 j) { return fold(j) * 63 / 31; }       
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = state.env = 0;
+    state.last_style = 0;
 }
 
 // Faceplate with a moving pointer on every control and an LED that blinks on every note. The scope follows the sound:
@@ -126,18 +127,22 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[2].key = frame.paths[3].key = state.wave_key;
 
-    place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, stroke);
-    place(frame, 1, filter_x * unit, filter_y * unit, unit, 3, stroke);
-    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, stroke);
-    place(frame, 3, wave_x * unit, wave_y * unit, unit, sync ? 6 : 5, stroke);
+    // Painting a node is the stock renderer's costliest call: paint on a fresh screen, and again when Sync flips B's colour.
+    const u32 style = sync ? 1u : 0u;
+    const bool restyle = fresh || style != state.last_style;
+    state.last_style = style;
+    place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, fresh ? stroke : keep);
+    place(frame, 1, filter_x * unit, filter_y * unit, unit, 3, fresh ? stroke : keep);
+    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, fresh ? stroke : keep);
+    place(frame, 3, wave_x * unit, wave_y * unit, unit, sync ? 6 : 5, restyle ? stroke : keep);
     for (u32 k = 0; k < 6; ++k) {
         const Control& c = controls[k];
         if (c.kind == 0) {
             const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;   // 0..32
-            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fresh ? fill_and_stroke : keep);
         } else {
             const i32 v = clamp(input.slots[k], 0, 0x7fffffff) >> 21;                   // 0..1023
-            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fresh ? fill_and_stroke : keep);
         }
     }
     if (state.flash) place(frame, 10, led_x * unit, led_y * unit, unit, 1, fill_and_stroke);
@@ -146,6 +151,6 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // A dot rides the filter curve at the cutoff and swells on each note.
     const i32 at = clamp(position * 63 / 160, 0, 63);
     place(frame, 11, filter_x * unit + plot_x(at), (filter_y + low_response(at, position, reso, 20, slope)) * unit,
-          unit + state.flash / 2 + reso * unit / 510, 0, fill_and_stroke);
+          unit + state.flash / 2 + reso * unit / 510, 0, fresh ? fill_and_stroke : keep);
 }
 }
