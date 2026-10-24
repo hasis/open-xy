@@ -23,34 +23,50 @@ const Knob knobs[8] = {
 }
 
 inline void display_reset(DisplayState& state) {
-    state.init = state.track = state.serial = state.filter_key = state.wave_key = 0;
-    state.flash = 0;
+    state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
+    state.flash = state.env = 0;
 }
 
-// Faceplate with a moving pointer on every knob, a scope showing the filter response and
-// oscillator shape, and an LED that blinks on every note.
+// Faceplate with a moving pointer on every knob and an LED that blinks on every note. The scope
+// follows the sound: the filter curve opens on each note and falls back at the Decay rate (the
+// engine's own envelope, run here), and the two oscillators' sum scrolls, so a detuned VCO 2 beats.
 inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;
     const i32 cutoff = clamp(input.slots[0], 0, 0x7fffffff) >> 23;   // 0..255
     const i32 reso = clamp(input.slots[1], 0, 0x7fffffff) >> 23;
+    const i32 amount = clamp(input.slots[2], 0, 0x7fffffff) >> 23;
+    const i32 decay = clamp(input.slots[3], 0, 0x7fffffff) >> 23;
+    const i32 tune = clamp(input.slots[4], 0, 0x7fffffff) >> 21;     // 0..1023
+    const i32 mix = clamp(input.slots[5], 0, 0x7fffffff) >> 23;
     const i32 wave = clamp(input.slots[6], 0, 0x7fffffff) >> 23;
 
-    // A note start blinks the LED; a fresh track or reset never fabricates one.
+    // A note start blinks the LED and fires the envelope; a fresh track or reset never fabricates one.
     const bool fresh = !state.init || state.track != input.track;
-    if (fresh || input.reduced_motion) state.flash = 0;
-    else if (state.serial != input.note_serial) state.flash = unit;
-    else state.flash = clamp(state.flash - clamp(input.elapsed, 0, 8 * unit) * 3, 0, unit);
+    const i32 elapsed = clamp(input.elapsed, 0, 8 * unit);
+    if (fresh || input.reduced_motion) { state.flash = 0; state.env = 0; }
+    else if (state.serial != input.note_serial) { state.flash = unit; state.env = unit; }
+    else state.flash = clamp(state.flash - elapsed * 3, 0, unit);
+    if (!input.reduced_motion) state.phase = (state.phase + static_cast<u32>(elapsed) * 3) & 4095u;
     state.init = 1;
     state.track = input.track;
     state.serial = input.note_serial;
 
-    const u32 filter_key = 1 + static_cast<u32>(cutoff) + (static_cast<u32>(reso) << 8);
+    // The engine's envelope falls at 0.4 * 2^(9 (1 - decay)) per second: shorter as Decay drops.
+    const i32 octaves = (255 - decay) * 9;                              // in 1/255 octaves
+    const i32 whole = octaves / 255, part = (octaves % 255) * unit / 255;
+    const i32 curve = unit + part * (672 + 352 * part / unit) / unit;   // 2^part, Q10
+    const i32 rate = (410 << whole) * curve / unit;                     // Q10 per second, at most 420k
+    const i32 fall = clamp(rate * clamp(elapsed, 0, 4096) / unit, 0, unit);  // 420k * 4096 fits
+    state.env -= state.env * fall / unit;
+
+    // Filter curve: cutoff in 1/16 octaves over 10 octaves, plus the envelope's sweep of up to 6 octaves.
+    const i32 position = clamp(cutoff * 160 / 255 + state.env * amount * 96 / (unit * 255), 0, 220);
+    const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
-        const i32 cutoff16 = cutoff * 160 / 255;  // cutoff position in 1/16 octaves over 10 octaves
         for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 d = static_cast<i32>(i) * 160 / 63 - cutoff16;
+            const i32 d = static_cast<i32>(i) * 160 / 63 - position;
             const i32 down = d > 0 ? (d * 10 / 16 > 22 ? 22 : d * 10 / 16) : 0;  // 24 dB/oct rolloff
             const i32 near = d < 0 ? -d : d;
             const i32 bump = near < 16 ? (16 - near) * reso * 20 / (16 * 255) : 0;
@@ -59,18 +75,25 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
         }
         frame.paths[0].key = state.filter_key = filter_key;
     }
-    const u32 wave_key = 1 + static_cast<u32>(wave);
-    if (state.wave_key != wave_key) {
-        for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 ph = static_cast<i32>(i) * 4;
-            const i32 saw = ph * 2 - 256;
-            const i32 pulse = ph < 128 ? 256 : -256;
-            const i32 mixed = saw + (pulse - saw) * wave / 255;
-            frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[1].points[i].y = -(mixed * 20 * unit) / 256;
-        }
-        frame.paths[1].key = state.wave_key = wave_key;
+
+    // Oscilloscope: VCO 1 plus VCO 2 (tuned 2^(8 d^3) from VCO1, as the engine does), scrolling.
+    const i32 knob = tune - 512;                                        // d, Q10
+    const i32 cubed = knob * knob / unit * knob / unit * 8;             // octaves, Q10: -1024..1024
+    const i32 ratio = unit + cubed * 710 / unit + cubed * cubed / unit * 246 / unit;
+    const i32 first = mix <= 128 ? 255 : 255 - (mix - 128) * 2;
+    const i32 second = mix >= 128 ? 255 : mix * 2;
+    const i32 shift = static_cast<i32>(state.phase >> 4);               // 0..255, one wave period per cycle
+    for (u32 i = 0; i < Frame::point_count; ++i) {
+        const i32 x = static_cast<i32>(i) * 8 + shift;
+        const i32 ph1 = x & 255, ph2 = (x * ratio / unit) & 255;
+        const i32 saw1 = ph1 * 2 - 256, saw2 = ph2 * 2 - 256;
+        const i32 s1 = (saw1 * (255 - wave) + (ph1 < 128 ? 256 : -256) * wave) / 255;
+        const i32 s2 = (saw2 * (255 - wave) + (ph2 < 128 ? 256 : -256) * wave) / 255;
+        frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
+        frame.paths[1].points[i].y = -((s1 * first + s2 * second) * 22 / 130560) * unit;
     }
+    state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
+    frame.paths[1].key = state.wave_key;
 
     place(frame, 0, 385 * unit, 140 * unit, unit, 2, stroke);
     place(frame, 1, 385 * unit, 192 * unit, unit, 3, stroke);

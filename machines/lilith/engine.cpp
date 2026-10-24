@@ -68,6 +68,11 @@ inline void destroy(Voice&, Shared&, u32) {}
 // Oscillator steps are band-limited with polyBLEP.
 inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
+    // Mono: a voice that has faded out behind the newest note has nothing left to play.
+    if (shared.newest != owner && v.gain == 0) {
+        for (unsigned i = 0; i < opxy::block_frames; ++i) output[i] = 0;
+        return;
+    }
     const i32 env_amount = nonnegative(p[2]);
     const u32 decay_octaves = static_cast<u32>(multiply(one - nonnegative(p[3]), 9 << 26));
     const i32 mix = nonnegative(p[5]), wave = nonnegative(p[6]), drive_amount = nonnegative(p[7]);
@@ -75,7 +80,7 @@ inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
     // detune and the ends are an octave down/up. step2 = step * ratio, via half the ratio.
     const i32 d = nonnegative(p[4]) - 0x40000000;
     const i32 cube = multiply(multiply(d, d), d);
-    const i32 octave = clamp32(static_cast<i64>(cube) << 3);
+    const i32 octave = clamp32(static_cast<i64>(cube) * 8);
     const i32 ratio_half = clamp32(pow2_scale(0x20000000, static_cast<u32>((static_cast<i64>(octave) + one) >> 5)));
     const i32 level1 = mix <= 0x40000000 ? one : one - 2 * (mix - 0x40000000);
     const i32 level2 = mix >= 0x40000000 ? one : 2 * mix;
@@ -98,7 +103,7 @@ inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
         const i32 mixed = multiply(osc1, level1) / 4 + multiply(osc2, level2) / 4;
         const i64 boost = multiply(mixed, drive_amount);
         // Soft clip, not a hard one: two aligned oscillators plus drive can exceed full scale.
-        i32 x = saturate(clamp32(mixed + (boost << 3) - boost));
+        i32 x = saturate(clamp32(mixed + boost * 8 - boost));
 
         // Cutoff: 20 Hz * 2^(10 * cutoff + 6 * env * amount) plus key tracking (about 60% of the note's pitch).
         const u32 octaves = static_cast<u32>(multiply(v.cutoff, 10 << 26))
@@ -109,13 +114,13 @@ inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output output,
 
         // Resonance up to 4x feedback, eased at high cutoff where the unit delay would destabilise it.
         const i32 feedback = clamp32(static_cast<i64>(
-            multiply(multiply(v.stage[3], v.reso), one - g / 2)) << 2);
+            multiply(multiply(v.stage[3], v.reso), one - g / 2)) * 4);
         i32 in = saturate(clamp32(static_cast<i64>(x) - feedback));
         for (unsigned s = 0; s < 4; ++s) {
-            v.stage[s] += multiply(in - v.stage[s], g);
+            v.stage[s] += multiply(clamp32(static_cast<i64>(in) - v.stage[s]), g);   // in - stage can exceed 32 bits
             in = saturate(v.stage[s]);
         }
-        output[i] = multiply(in / 2, v.gain);  // |in| <= 2/3, so output peaks at 1/3 of full scale
+        output[i] = multiply(multiply(in, 0x60000000), v.gain);  // |in| <= 2/3: peaks at half scale, the SDK limit
     }
 }
 }
