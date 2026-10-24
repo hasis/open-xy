@@ -49,6 +49,10 @@ static inline opxy::i32 low_response(opxy::i32 i, opxy::i32 position, opxy::i32 
     return down - (near < 16 ? (16 - near) * reso * bump_gain / (16 * 255) : 0);
 }
 static inline opxy::i32 plot_x(opxy::i32 i) { return (i * 2 - 63) * opxy::draw::unit; }
+// The stock closes every path (M, L..., Z), so a curve is traced out along 32 samples and back along the same line:
+// the closing segment then has no length, instead of a diagonal from the last point to the first.
+static inline opxy::i32 fold(opxy::i32 j) { return j < 32 ? j : 63 - j; }
+static inline opxy::i32 sample(opxy::i32 j) { return fold(j) * 63 / 31; }                 // 0..63 across the curve
 
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
@@ -91,10 +95,11 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const bool accented = state.flash && accent > 100;
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
-        for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
+        for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
+            const i32 i = sample(j);
             const i32 y = (i / 32 + low_response(i, position, reso, 24, slope)) * unit;   // the tilt keeps a flat curve from being a zero-height line
-            frame.paths[0].points[i].x = frame.paths[1].points[i].x = plot_x(i);
-            frame.paths[0].points[i].y = frame.paths[1].points[i].y = y;
+            frame.paths[0].points[j].x = frame.paths[1].points[j].x = plot_x(i);
+            frame.paths[0].points[j].y = frame.paths[1].points[j].y = y;
         }
         frame.paths[0].key = frame.paths[1].key = state.filter_key = filter_key;
     }
@@ -106,20 +111,22 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 pole = clamp(40 + position * 4, 40, 1024);                // one-pole coefficient, Q10
     const i32 feedback = reso * 3072 / 255;                             // Q10, up to 3
     const i32 makeup = 1024 + (1024 - pole) * 2;                        // a closed filter would otherwise flatten the shape
-    i32 y1 = 0, y2 = 0, y3 = 0, previous = 0;
+    i32 y1 = 0, y2 = 0, y3 = 0, previous = 0, plot[32];
     for (i32 j = 0; j < 2 * static_cast<i32>(Frame::point_count); ++j) {   // the first pass only warms the filter up
         const i32 raw = shape((j * 8 + shift) & 255, wave, 128);
         const i32 in = clamp(raw - y3 * feedback / unit, -768, 768);
         y1 += (in - y1) * pole / unit;
         y2 += (y1 - y2) * pole / unit;
         y3 += (y2 - y3) * pole / unit;
-        if (j >= static_cast<i32>(Frame::point_count)) {
-            const i32 i = j - static_cast<i32>(Frame::point_count);
-            const i32 px = slew(clamp(y3 * makeup / unit * (256 + accent) / 256 * 22 / 256, -40, 40), previous, 9);
-            previous = px;
-            frame.paths[2].points[i].x = frame.paths[3].points[i].x = plot_x(i);
-            frame.paths[2].points[i].y = frame.paths[3].points[i].y = (i / 32 - px) * unit;
+        if (j >= static_cast<i32>(Frame::point_count) && !(j & 1)) {   // every other step is drawn
+            const i32 k = (j - static_cast<i32>(Frame::point_count)) / 2;
+            previous = slew(clamp(y3 * makeup / unit * (256 + accent) / 256 * 22 / 256, -40, 40), previous, 12);
+            plot[k] = previous;
         }
+    }
+    for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
+        frame.paths[2].points[j].x = frame.paths[3].points[j].x = plot_x(sample(j));
+        frame.paths[2].points[j].y = frame.paths[3].points[j].y = (sample(j) / 32 - plot[fold(j)]) * unit;
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[2].key = frame.paths[3].key = state.wave_key;

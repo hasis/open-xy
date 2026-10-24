@@ -49,6 +49,10 @@ static inline opxy::i32 low_response(opxy::i32 i, opxy::i32 position, opxy::i32 
     return down - (near < 16 ? (16 - near) * reso * bump_gain / (16 * 255) : 0);
 }
 static inline opxy::i32 plot_x(opxy::i32 i) { return (i * 2 - 63) * opxy::draw::unit; }
+// The stock closes every path (M, L..., Z), so a curve is traced out along 32 samples and back along the same line:
+// the closing segment then has no length, instead of a diagonal from the last point to the first.
+static inline opxy::i32 fold(opxy::i32 j) { return j < 32 ? j : 63 - j; }
+static inline opxy::i32 sample(opxy::i32 j) { return fold(j) * 63 / 31; }                 // 0..63 across the curve
 
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
@@ -89,10 +93,11 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * (amount + poly / 2) * env_octaves16 / (unit * 255), 0, 220);
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
-        for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
+        for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
+            const i32 i = sample(j);
             const i32 y = (i / 32 + low_response(i, position, reso, 20, slope)) * unit;   // the tilt keeps a flat curve from being a zero-height line
-            frame.paths[0].points[i].x = frame.paths[1].points[i].x = plot_x(i);
-            frame.paths[0].points[i].y = frame.paths[1].points[i].y = y;
+            frame.paths[0].points[j].x = frame.paths[1].points[j].x = plot_x(i);
+            frame.paths[0].points[j].y = frame.paths[1].points[j].y = y;
         }
         frame.paths[0].key = frame.paths[1].key = state.filter_key = filter_key;
     }
@@ -104,17 +109,19 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 cubed = clamp(knob * knob / unit * knob / unit * 8 + poly * state.env / 255, -unit, unit);   // octaves, Q10
     const i32 ratio = unit + cubed * 710 / unit + cubed * cubed / unit * 246 / unit;
     const i32 shift = static_cast<i32>(state.phase >> 4);
-    i32 before_a = 0, before_b = 0;
-    for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
-        const i32 x = i * 8 + shift;
+    i32 before_a = 0, before_b = 0, plot_a[32], plot_b[32];
+    for (i32 k = 0; k < 32; ++k) {
+        const i32 x = k * 63 / 31 * 8 + shift;
         const i32 a = x & 255;
         const i32 b = sync ? (a * ratio / unit) & 255 : (x * ratio / unit) & 255;
-        const i32 pa = slew((a * 2 - 256) * 22 / 256, before_a, 9);
-        const i32 pb = slew((b < 128 ? 256 : -256) * 16 / 256, before_b, 9);
-        before_a = pa; before_b = pb;
-        frame.paths[2].points[i].x = frame.paths[3].points[i].x = plot_x(i);
-        frame.paths[2].points[i].y = -pa * unit;
-        frame.paths[3].points[i].y = -pb * unit;
+        before_a = slew((a * 2 - 256) * 22 / 256, before_a, 12);
+        before_b = slew((b < 128 ? 256 : -256) * 16 / 256, before_b, 12);
+        plot_a[k] = before_a; plot_b[k] = before_b;
+    }
+    for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
+        frame.paths[2].points[j].x = frame.paths[3].points[j].x = plot_x(sample(j));
+        frame.paths[2].points[j].y = -plot_a[fold(j)] * unit;
+        frame.paths[3].points[j].y = -plot_b[fold(j)] * unit;
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
     frame.paths[2].key = frame.paths[3].key = state.wave_key;

@@ -22,6 +22,10 @@ const Knob knobs[8] = {
 };
 }
 
+// The stock closes every path (M, L..., Z), so a curve is traced out along 32 samples and back along the same line:
+// the closing segment then has no length, instead of a diagonal from the last point to the first.
+static inline opxy::i32 fold(opxy::i32 j) { return j < 32 ? j : 63 - j; }
+
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = 0;
@@ -52,13 +56,14 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 filter_key = 1 + static_cast<u32>(cutoff) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
         const i32 cutoff16 = cutoff * 160 / 255;  // cutoff position in 1/16 octaves over 10 octaves
-        for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 d = static_cast<i32>(i) * 160 / 63 - cutoff16;
+        for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
+            const i32 i = fold(j) * 63 / 31;                          // out along 32 samples and back: the stock closes the path
+            const i32 d = i * 160 / 63 - cutoff16;
             const i32 down = d > 0 ? (d * 5 / 16 > 22 ? 22 : d * 5 / 16) : 0;  // 12 dB/oct rolloff
             const i32 near = d < 0 ? -d : d;
             const i32 bump = near < 16 ? (16 - near) * reso * 20 / (16 * 255) : 0;
-            frame.paths[0].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[0].points[i].y = (down - bump + static_cast<i32>(i) / 32) * unit;   // the tilt keeps a flat curve from being a zero-height line
+            frame.paths[0].points[j].x = (i * 2 - 63) * unit;
+            frame.paths[0].points[j].y = (down - bump + i / 32) * unit;   // the tilt keeps a flat curve from being a zero-height line
         }
         frame.paths[0].key = state.filter_key = filter_key;
     }
@@ -67,13 +72,14 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 threshold = 128 + triangle * pwm * 102 / (1024 * 255);
     const u32 wave_key = 1 + static_cast<u32>(wave) + (static_cast<u32>(threshold) << 8);
     if (state.wave_key != wave_key) {
-        for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 ph = static_cast<i32>(i) * 4;
+        for (i32 j = 0; j < static_cast<i32>(Frame::point_count); ++j) {
+            const i32 i = fold(j) * 63 / 31;
+            const i32 ph = i * 4;
             const i32 saw = ph * 2 - 256;
             const i32 pulse = ph < threshold ? 256 : -256;
             const i32 mixed = saw + (pulse - saw) * wave / 255;
-            frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[1].points[i].y = -(mixed * 20 * unit) / 256;
+            frame.paths[1].points[j].x = (i * 2 - 63) * unit;
+            frame.paths[1].points[j].y = -(mixed * 20 * unit) / 256;
         }
         frame.paths[1].key = state.wave_key = wave_key;
     }
