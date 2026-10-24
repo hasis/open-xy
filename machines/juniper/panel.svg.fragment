@@ -1,14 +1,18 @@
 <g id="juniper_panel">
-  <rect x="0" y="20" width="480" height="200" fill="#262a33"/>
-  <rect x="14" y="28" width="206" height="86" fill="#2f5fa8"/>
-  <rect x="228" y="28" width="112" height="86" fill="#2c8a5a"/>
-  <rect x="348" y="28" width="118" height="86" fill="#b8741a"/>
-  <rect x="14" y="28" width="206" height="10" fill="#1f4a86"/>
-  <rect x="228" y="28" width="112" height="10" fill="#1f6e45"/>
-  <rect x="348" y="28" width="118" height="10" fill="#8f5710"/>
+  <rect x="0" y="20" width="480" height="200" fill="#34363b"/>
+  <rect x="14" y="28" width="206" height="86" fill="#cfcfc8"/>
+  <rect x="15" y="29" width="204" height="84" fill="#26282c"/>
+  <rect x="228" y="28" width="112" height="86" fill="#cfcfc8"/>
+  <rect x="229" y="29" width="110" height="84" fill="#26282c"/>
+  <rect x="15" y="38" width="204" height="1" fill="#e8651a"/>
+  <rect x="229" y="38" width="110" height="1" fill="#e8b81a"/>
   <text transform="matrix(1 0 0 1 18.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
   <text transform="matrix(1 0 0 1 232.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">DCO</text>
-  <text transform="matrix(1 0 0 1 352.0 36)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">KEYS</text>
+  <text transform="matrix(1 0 0 1 352.0 56)" fill="#efe9d8" font-family="UniversNextPro-Light" font-size="20px">JUNIPER</text>
+  <rect x="352" y="66" width="108" height="4" fill="#c8281e"/>
+  <rect x="352" y="72" width="108" height="4" fill="#e8651a"/>
+  <rect x="352" y="78" width="108" height="4" fill="#e8b81a"/>
+  <text transform="matrix(1 0 0 1 352.0 96)" fill="#8a8e96" font-family="UniversNextPro-Light" font-size="8px">POLY PAD</text>
   <rect x="38" y="44" width="4" height="56" fill="#0e1015"/>
   <rect x="34" y="42" width="12" height="2" fill="#e6ebf5"/>
   <rect x="34" y="100" width="12" height="2" fill="#e6ebf5"/>
@@ -69,8 +73,6 @@
   <rect x="245" y="125" width="220" height="84" fill="#08090c"/>
   <text transform="matrix(1 0 0 1 20.0 205)" fill="#8a93a8" font-family="UniversNextPro-Light" font-size="8px">FILTER</text>
   <text transform="matrix(1 0 0 1 250.0 205)" fill="#8a93a8" font-family="UniversNextPro-Light" font-size="8px">DCO</text>
-  <text transform="matrix(1 0 0 1 256.0 146)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="20px">JUNIPER</text>
-  <line fill="none" x1="256.0" y1="150.0" x2="346.0" y2="150.0" stroke="#e6ebf5" stroke-width="1"/>
   <circle cx="22" cy="131" r="4" fill="#2a0a08" stroke="#555a66" stroke-width="1"/>
   <path id="juniper_node_0" transform="matrix(1 0 0 1 640 120)" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
   <path id="juniper_node_1" transform="matrix(1 0 0 1 640 120)" d="M-32 -32 L-28 -32 L-24 -32 L-20 -32 L-16 -32 L-12 -32 L-8 -32 L-4 -32 L0 -32 L4 -32 L8 -32 L12 -32 L16 -32 L20 -32 L24 -32 L28 -32 L32 -32 L32 -28 L32 -24 L32 -20 L32 -16 L32 -12 L32 -8 L32 -4 L32 0 L32 4 L32 8 L32 12 L32 16 L32 20 L32 24 L32 28 L32 32 L28 32 L24 32 L20 32 L16 32 L12 32 L8 32 L4 32 L0 32 L-4 32 L-8 32 L-12 32 L-16 32 L-20 32 L-24 32 L-28 32 L-32 32 L-32 28 L-32 24 L-32 20 L-32 16 L-32 12 L-32 8 L-32 4 L-32 0 L-32 -4 L-32 -8 L-32 -12 L-32 -16 L-32 -20 L-32 -24 L-32 -28 Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
