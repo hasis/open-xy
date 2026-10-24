@@ -5,8 +5,8 @@ namespace oracle {
 namespace {
 using namespace opxy_dsp;
 const i32 smooth_rate = 63000000;   // ~3% per control update
-// Per-voice output ceiling: eight voices at typical levels stay under half scale. The declared outputPeakQ31 is this value.
-const i32 voice_level = 0x0a000000;
+// Per-voice output ceiling: eight spread-out voices peak below 0.8 of full scale. The declared outputPeakQ31 is this value.
+const i32 voice_level = 0x11c00000;
 }
 
 static inline void start(Voice& voice, Shared&, opxy::u32) { voice.env = one; }

@@ -13,9 +13,9 @@ const unsigned control_period = 8;            // samples per control update
 const i32 smooth_rate = 63000000;             // ~3% per control update (0.4% per sample): removes encoder zipper
 const u32 lfo_step = 68176;       // ~0.7 Hz at 44.1 kHz
 const u32 half_turn = 0x80000000u;
-// Per-voice output ceiling. Quiet enough that a chord of eight sums below half scale when voices are at
-// their typical levels; the declared outputPeakQ31 in definition.json is this value.
-const i32 voice_level = 0x0a000000;
+// Per-voice output ceiling. Quiet enough that a spread chord of eight peaks below 0.9 of full scale at
+// typical levels; the declared outputPeakQ31 in definition.json is this value.
+const i32 voice_level = 0x11c00000;
 
 static inline i32 clamp32(i64 value) { return value > one ? one : value < -one ? -one : static_cast<i32>(value); }
 static inline i32 nonnegative(i32 value) { return value < 0 ? 0 : value; }

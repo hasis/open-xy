@@ -6,8 +6,8 @@ namespace {
 using namespace opxy_dsp;
 const i32 smooth_rate = 63000000;           // ~3% per control update
 const u32 lfo_step = 68176 * control_period;  // ~0.7 Hz at 44.1 kHz, per control update
-// Per-voice output ceiling: eight voices at typical levels stay under half scale. The declared outputPeakQ31 is this value.
-const i32 voice_level = 0x0a000000;
+// Per-voice output ceiling: eight spread-out voices peak below 0.8 of full scale. The declared outputPeakQ31 is this value.
+const i32 voice_level = 0x11c00000;
 // Chorus: a short delay swept by a triangle, mixed against the dry voice (at most half wet, like the real unit's).
 const u32 line_mask = 511;
 const i32 chorus_center = 192 << 16, chorus_swing = 96 << 16;    // delay of 4.4 ms, plus or minus 2.2 ms
