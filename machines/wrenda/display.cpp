@@ -29,10 +29,10 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     using namespace opxy::draw;
     using opxy::i32;
     using opxy::u32;
-    const i32 tone = clamp(input.parameters[0], 0, 0x7fffffff) >> 23;   // 0..255
-    const i32 width = clamp(input.parameters[1], 0, 0x7fffffff) >> 23;
-    const i32 level = clamp(input.parameters[2], 0, 0x7fffffff) >> 23;
-    const u32 hue = static_cast<u32>(clamp(input.parameters[3], 0, 0x7fffffff)) >> 29;  // 0..3
+    const i32 tone = clamp(input.slots[0], 0, 0x7fffffff) >> 23;   // 0..255
+    const i32 width = clamp(input.slots[1], 0, 0x7fffffff) >> 23;
+    const i32 level = clamp(input.slots[2], 0, 0x7fffffff) >> 23;
+    const u32 hue = static_cast<u32>(clamp(input.slots[3], 0, 0x7fffffff)) >> 29;  // 0..3
 
     // A note start flares her and sends her off; a fresh track or reset never fabricates one.
     const bool fresh = !state.init || state.track != input.track;
@@ -109,14 +109,14 @@ inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& 
     place(frame, 2, left, above, flare, 4 + hue, stroke);
     place(frame, 3, right, above, flare, 4 + ((hue + 2) & 3), stroke);
     for (u32 k = 0; k < 4; ++k) {
-        const i32 v = clamp(input.parameters[k], 0, 0x7fffffff) >> 21;  // 0..1023
+        const i32 v = clamp(input.slots[k], 0, 0x7fffffff) >> 21;  // 0..1023
         place(frame, 4 + k, (slider_left + slider_pitch * static_cast<i32>(k)) * unit + slider_length * v,
               slider_y * unit, unit, 8, fill_and_stroke);
     }
 
-    // The wren, about twice the size she was: bobs once per beat, swells a little on a note.
+    // The wren, about 1.7 times the size she was: bobs once per beat, swells a little on a note.
     const i32 wing = static_cast<i32>(state.beat < 2048 ? state.beat : 4095 - state.beat) - 1024;  // +-1024
-    const i32 size = 1880 + (state.flash * 140 >> 10) + wing / 64;                                  // at most 2036
+    const i32 size = 1600 + (state.flash * 120 >> 10) + wing / 64;                                  // about 15% under before; at most 1736
     const i32 bx = state.x, by = state.y + wing * 4;
     place(frame, 8, bx - 3 * size, by + 2 * size, size, 0, keep);                 // legs
     place(frame, 9, bx + 4 * size, by + 2 * size, size, 0, keep);
