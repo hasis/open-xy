@@ -150,10 +150,10 @@
       "kind": "drawing",
       "stateBytes": 32,
       "stateAlignment": 4,
-      "paths": 2,
+      "paths": 4,
       "points": 64,
-      "nodes": 11,
-      "palette": 4
+      "nodes": 12,
+      "palette": 7
     }
   }
 }

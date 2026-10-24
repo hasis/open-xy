@@ -98,14 +98,14 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         state.key = key;
     }
 
-    // Paths 0, 1: wide glows of the left and right W; paths 2, 3: their bright cores. Tone moves
+    // Paths 0, 1 (the wide glows) are parked; paths 2, 3 are the bright cores of the left and right W. Tone moves
     // them toward each other; the sweep bobs them.
     const i32 sweep = static_cast<i32>(state.phase < 2048 ? state.phase : 4095 - state.phase) - 1024;  // +-1024
     const i32 reach = tone * 70 / 255;
     const i32 left = (70 + reach) * unit, right = (410 - reach) * unit;
     const i32 above = 62 * unit + sweep * 2, flare = 1500 + (state.flash >> 1);
-    place(frame, 0, left, above, flare, hue, stroke);
-    place(frame, 1, right, above, flare, (hue + 2) & 3, stroke);
+    hide(frame, 0);                                                      // no glow under the Ws: the bird carries the neon
+    hide(frame, 1);
     place(frame, 2, left, above, flare, 4 + hue, stroke);
     place(frame, 3, right, above, flare, 4 + ((hue + 2) & 3), stroke);
     for (u32 k = 0; k < 4; ++k) {

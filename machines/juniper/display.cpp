@@ -16,15 +16,13 @@ const opxy::i16 arc[33][2] = {
 };
 // Each control on the faceplate: kind 0 is a knob (size = pointer radius), kind 1 a vertical slider (size = travel, y = bottom).
 struct Control { opxy::i32 kind, x, y, size; };
-const Control controls[8] = {
+const Control controls[6] = {
     {1, 40, 100, 56},
     {1, 80, 100, 56},
     {1, 120, 100, 56},
     {1, 170, 100, 56},
     {1, 250, 100, 56},
-    {1, 295, 100, 56},
-    {0, 385, 66, 12},
-    {0, 440, 66, 12}
+    {1, 295, 100, 56}
 };
 // Which declared parameter feeds each part of the scope (-1: none), and the shapes used when there is no control for them.
 const opxy::i32 slot_cutoff = 0, slot_env = 2, slot_decay = 3;
@@ -39,6 +37,18 @@ static inline opxy::i32 shape(opxy::i32 phase, opxy::i32 wave, opxy::i32 width) 
     return (saw * (255 - wave) + pulse * wave) / 255;
 }
 }
+
+static inline opxy::i32 slew(opxy::i32 target, opxy::i32 previous, opxy::i32 limit) {   // no segment steeper than limit px
+    return target > previous + limit ? previous + limit : target < previous - limit ? previous - limit : target;
+}
+// One point of a lowpass response: rolloff below the curve, a resonant bump at the corner (heights in px).
+static inline opxy::i32 low_response(opxy::i32 i, opxy::i32 position, opxy::i32 reso, opxy::i32 bump_gain, opxy::i32 slope) {
+    const opxy::i32 d = i * 160 / 63 - position;
+    const opxy::i32 down = d > 0 ? (d * slope / 16 > 22 ? 22 : d * slope / 16) : 0;
+    const opxy::i32 near = d < 0 ? -d : d;
+    return down - (near < 16 ? (16 - near) * reso * bump_gain / (16 * 255) : 0);
+}
+static inline opxy::i32 plot_x(opxy::i32 i) { return (i * 2 - 63) * opxy::draw::unit; }
 
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
@@ -78,45 +88,57 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * amount * env_octaves16 / (unit * 255), 0, 220);
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(reso) << 8);
     if (state.filter_key != filter_key) {
-        for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 d = static_cast<i32>(i) * 160 / 63 - position;
-            const i32 down = d > 0 ? (d * slope / 16 > 22 ? 22 : d * slope / 16) : 0;   // rolloff
-            const i32 near = d < 0 ? -d : d;
-            const i32 bump = near < 16 ? (16 - near) * reso * 14 / (16 * 255) : 0;
-            frame.paths[0].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[0].points[i].y = (down - bump) * unit;
+        for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
+            const i32 y = low_response(i, position, reso, 14, slope) * unit;
+            frame.paths[0].points[i].x = frame.paths[1].points[i].x = plot_x(i);
+            frame.paths[0].points[i].y = frame.paths[1].points[i].y = y;
         }
-        frame.paths[0].key = state.filter_key = filter_key;
+        frame.paths[0].key = frame.paths[1].key = state.filter_key = filter_key;
     }
 
-    // The DCO: a saw, a pulse whose width PWM sweeps, and a square an octave down at the Sub level, summed as the voice sums them.
+    // Two chorus layers of the DCO (a saw, a pulse whose width PWM sweeps, a square an octave down at the Sub level): the
+    // second drifts in phase on a slow sweep, as an ensemble effect would. Steep edges are drawn as short ramps.
     const i32 pwm = level(input, 4, 0), sub = level(input, 5, 0);
     const i32 sweep = static_cast<i32>(state.phase < 2048 ? state.phase : 4095 - state.phase) - 1024;   // +-1024
     const i32 width = 128 + sweep * pwm * 110 / (1024 * 255);           // 18..238
     const i32 shift = static_cast<i32>(state.phase >> 4);
-    for (u32 i = 0; i < Frame::point_count; ++i) {
-        const i32 x = static_cast<i32>(i) * 8 + shift;
-        const i32 saw = (x & 255) * 2 - 256, pulse = (x & 255) < width ? 256 : -256, square = ((x >> 1) & 255) < 128 ? 256 : -256;
-        const i32 mix = (saw * 255 + pulse * 255 + square * sub) / (510 + sub);   // -256..256
-        frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-        frame.paths[1].points[i].y = -(mix * 22 / 256) * unit;
+    const i32 chorus = sweep / 32;                                      // +-32 phase units: about 8 px either way
+    i32 before_a = 0, before_b = 0;
+    for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
+        for (i32 layer = 0; layer < 2; ++layer) {
+            const i32 x = i * 8 + shift + (layer ? chorus : 0);
+            const i32 saw = (x & 255) * 2 - 256, pulse = (x & 255) < width ? 256 : -256, square = ((x >> 1) & 255) < 128 ? 256 : -256;
+            const i32 mix = (saw * 255 + pulse * 255 + square * sub) / (510 + sub);   // -256..256
+            i32& before = layer ? before_b : before_a;
+            const i32 px = slew(mix * 22 / 256, before, 9);
+            before = px;
+            frame.paths[2 + layer].points[i].x = plot_x(i);
+            frame.paths[2 + layer].points[i].y = -px * unit;
+        }
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
-    frame.paths[1].key = state.wave_key;
+    frame.paths[2].key = frame.paths[3].key = state.wave_key;
 
     place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, stroke);
-    place(frame, 1, wave_x * unit, wave_y * unit, unit, 3, stroke);
-    for (u32 k = 0; k < 8; ++k) {
+    place(frame, 1, filter_x * unit, filter_y * unit, unit, 3, stroke);
+    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, stroke);
+    place(frame, 3, wave_x * unit, wave_y * unit, unit, 5, stroke);
+    for (u32 k = 0; k < 6; ++k) {
         const Control& c = controls[k];
         if (c.kind == 0) {
             const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;   // 0..32
-            place(frame, 2 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
         } else {
             const i32 v = clamp(input.slots[k], 0, 0x7fffffff) >> 21;                   // 0..1023
-            place(frame, 2 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
         }
     }
     if (state.flash) place(frame, 10, led_x * unit, led_y * unit, unit, 1, fill_and_stroke);
     else hide(frame, 10);
+
+    // A dot rides the filter curve at the cutoff and swells on each note.
+    const i32 at = clamp(position * 63 / 160, 0, 63);
+    place(frame, 11, filter_x * unit + plot_x(at), (filter_y + low_response(at, position, reso, 14, slope)) * unit,
+          unit + state.flash / 2 + reso * unit / 510, 0, fill_and_stroke);
 }
 }

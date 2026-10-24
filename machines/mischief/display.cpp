@@ -16,15 +16,13 @@ const opxy::i16 arc[33][2] = {
 };
 // Each control on the faceplate: kind 0 is a knob (size = pointer radius), kind 1 a vertical slider (size = travel, y = bottom).
 struct Control { opxy::i32 kind, x, y, size; };
-const Control controls[8] = {
+const Control controls[6] = {
     {0, 60, 64, 21},
     {0, 150, 64, 21},
     {0, 235, 64, 12},
     {0, 300, 64, 12},
     {0, 365, 64, 12},
-    {0, 430, 64, 12},
-    {0, 50, 164, 9},
-    {0, 110, 164, 9}
+    {0, 430, 64, 12}
 };
 // Which declared parameter feeds each part of the scope (-1: none), and the shapes used when there is no control for them.
 const opxy::i32 slot_cutoff = 0, slot_env = 3, slot_decay = 4;
@@ -40,6 +38,28 @@ static inline opxy::i32 shape(opxy::i32 phase, opxy::i32 wave, opxy::i32 width) 
 }
 }
 
+static inline opxy::i32 slew(opxy::i32 target, opxy::i32 previous, opxy::i32 limit) {   // no segment steeper than limit px
+    return target > previous + limit ? previous + limit : target < previous - limit ? previous - limit : target;
+}
+// One point of a lowpass response: rolloff below the curve, a resonant bump at the corner (heights in px).
+static inline opxy::i32 low_response(opxy::i32 i, opxy::i32 position, opxy::i32 reso, opxy::i32 bump_gain, opxy::i32 slope) {
+    const opxy::i32 d = i * 160 / 63 - position;
+    const opxy::i32 down = d > 0 ? (d * slope / 16 > 22 ? 22 : d * slope / 16) : 0;
+    const opxy::i32 near = d < 0 ? -d : d;
+    return down - (near < 16 ? (16 - near) * reso * bump_gain / (16 * 255) : 0);
+}
+static inline opxy::i32 plot_x(opxy::i32 i) { return (i * 2 - 63) * opxy::draw::unit; }
+
+// A band-pass from two corners: the highpass rolls off below `high`, the lowpass above `position`; Peak lifts both.
+static inline opxy::i32 band_response(opxy::i32 i, opxy::i32 position, opxy::i32 high, opxy::i32 peak, opxy::i32 slope) {
+    const opxy::i32 f = i * 160 / 63, above = f - position, below = high - f;
+    const opxy::i32 down_low = above > 0 ? (above * slope / 16 > 22 ? 22 : above * slope / 16) : 0;
+    const opxy::i32 down_high = below > 0 ? (below * slope / 16 > 22 ? 22 : below * slope / 16) : 0;
+    const opxy::i32 near_low = above < 0 ? -above : above, near_high = below < 0 ? -below : below;
+    const opxy::i32 bump_low = near_low < 16 ? (16 - near_low) * peak * 20 / (16 * 255) : 0;
+    const opxy::i32 bump_high = near_high < 16 ? (16 - near_high) * peak * 14 / (16 * 255) : 0;
+    return (down_low + down_high > 22 ? 22 : down_low + down_high) - (bump_low > bump_high ? bump_low : bump_high);
+}
 static inline void display_reset(DisplayState& state) {
     state.init = state.track = state.serial = state.filter_key = state.wave_key = state.phase = 0;
     state.flash = state.env = 0;
@@ -80,47 +100,53 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const i32 position = clamp(cutoff * base_octaves16 / 255 + state.env * amount * env_octaves16 / (unit * 255), 0, 220);
     const u32 filter_key = 1 + static_cast<u32>(position) + (static_cast<u32>(high) << 8) + (static_cast<u32>(peak) << 16);
     if (state.filter_key != filter_key) {
-        for (u32 i = 0; i < Frame::point_count; ++i) {
-            const i32 f = static_cast<i32>(i) * 160 / 63;
-            const i32 above = f - position, below = high - f;
-            const i32 down_low = above > 0 ? (above * slope / 16 > 22 ? 22 : above * slope / 16) : 0;
-            const i32 down_high = below > 0 ? (below * slope / 16 > 22 ? 22 : below * slope / 16) : 0;
-            const i32 near_low = above < 0 ? -above : above, near_high = below < 0 ? -below : below;
-            const i32 bump_low = near_low < 16 ? (16 - near_low) * peak * 20 / (16 * 255) : 0;
-            const i32 bump_high = near_high < 16 ? (16 - near_high) * peak * 14 / (16 * 255) : 0;
-            const i32 lift = bump_low > bump_high ? bump_low : bump_high;
-            frame.paths[0].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-            frame.paths[0].points[i].y = (clamp(down_low + down_high, 0, 22) - lift) * unit;
+        for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
+            const i32 y = band_response(i, position, high, peak, slope) * unit;
+            frame.paths[0].points[i].x = frame.paths[1].points[i].x = plot_x(i);
+            frame.paths[0].points[i].y = frame.paths[1].points[i].y = y;
         }
-        frame.paths[0].key = state.filter_key = filter_key;
+        frame.paths[0].key = frame.paths[1].key = state.filter_key = filter_key;
     }
 
-    // The driven oscillator: Peak is also the drive, so the shape clips flat on top as it rises.
+    // The oscillator before and after the driver: Peak is also the drive, so the bright line clips flat on top as it
+    // rises, against a dim copy of the clean shape. Steep edges are drawn as short ramps.
     const i32 wave = level(input, 5, 0);
     const i32 gain = unit + peak * 3 * unit / 255;                      // 1x..4x, Q10
     const i32 shift = static_cast<i32>(state.phase >> 4);
-    for (u32 i = 0; i < Frame::point_count; ++i) {
-        const i32 s = shape((static_cast<i32>(i) * 8 + shift) & 255, wave, 128);   // -256..256
-        const i32 driven = clamp(s * 14 / 256 * gain / unit, -22, 22);
-        frame.paths[1].points[i].x = (static_cast<i32>(i) * 2 - 63) * unit;
-        frame.paths[1].points[i].y = -driven * unit;
+    i32 before_raw = 0, before_driven = 0;
+    for (i32 i = 0; i < static_cast<i32>(Frame::point_count); ++i) {
+        const i32 s = shape((i * 8 + shift) & 255, wave, 128);          // -256..256
+        const i32 raw = slew(s * 14 / 256, before_raw, 8);
+        const i32 driven = slew(clamp(s * 14 / 256 * gain / unit, -22, 22), before_driven, 8);
+        before_raw = raw; before_driven = driven;
+        frame.paths[2].points[i].x = frame.paths[3].points[i].x = plot_x(i);
+        frame.paths[2].points[i].y = -raw * unit;
+        frame.paths[3].points[i].y = -driven * unit;
     }
     state.wave_key = state.wave_key % 0xfffffu + 1;                     // changes every frame
-    frame.paths[1].key = state.wave_key;
+    frame.paths[2].key = frame.paths[3].key = state.wave_key;
 
     place(frame, 0, filter_x * unit, filter_y * unit, unit, 2, stroke);
-    place(frame, 1, wave_x * unit, wave_y * unit, unit, 3, stroke);
-    for (u32 k = 0; k < 8; ++k) {
+    place(frame, 1, filter_x * unit, filter_y * unit, unit, 3, stroke);
+    place(frame, 2, wave_x * unit, wave_y * unit, unit, 4, stroke);
+    place(frame, 3, wave_x * unit, wave_y * unit, unit, 5, stroke);
+    for (u32 k = 0; k < 6; ++k) {
         const Control& c = controls[k];
         if (c.kind == 0) {
             const i32 step = ((clamp(input.slots[k], 0, 0x7fffffff) >> 25) + 1) >> 1;   // 0..32
-            place(frame, 2 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit + c.size * arc[step][0], c.y * unit - c.size * arc[step][1], unit, 0, fill_and_stroke);
         } else {
             const i32 v = clamp(input.slots[k], 0, 0x7fffffff) >> 21;                   // 0..1023
-            place(frame, 2 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
+            place(frame, 4 + k, c.x * unit, c.y * unit - c.size * v, unit, 0, fill_and_stroke);
         }
     }
     if (state.flash) place(frame, 10, led_x * unit, led_y * unit, unit, 1, fill_and_stroke);
     else hide(frame, 10);
+
+    // Dots sit on the two corners of the band-pass and swell with Peak and on each note.
+    const i32 low_at = clamp(position * 63 / 160, 0, 63), high_at = clamp(high * 63 / 160, 0, 63);
+    const i32 swell = unit + state.flash / 4 + peak * unit / 510;      // at most 1.75x: node scale is limited to 2
+    place(frame, 11, filter_x * unit + plot_x(low_at), (filter_y + band_response(low_at, position, high, peak, slope)) * unit, swell, 6, fill_and_stroke);
+    place(frame, 12, filter_x * unit + plot_x(high_at), (filter_y + band_response(high_at, position, high, peak, slope)) * unit, swell, 6, fill_and_stroke);
 }
 }
