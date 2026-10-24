@@ -1,9 +1,0 @@
-{
-  "schema": 1,
-  "kind": "synth",
-  "description": "Chord instrument: one key plays a chord in a chosen scale and key, stacked on the nearest scale degree, through a 24 dB ladder.",
-  "identity": {
-    "engine": 41,
-    "page": 92
-  }
-}
