@@ -24,11 +24,10 @@ static inline i64 pow2_scale(i32 base, u32 octaves) {
     return (static_cast<i64>(base) + multiply(base, poly)) << (shift > 30 ? 30 : shift);
 }
 
-// a + b saturating at +-one, in 32-bit arithmetic only (64-bit adds cost several instructions each on the device).
+// a + b saturating at +-(2^31 - 2), in 32 bits: halve the operands so the sum cannot overflow, clamp, and double.
 static inline i32 sat_add(i32 a, i32 b) {
-    const i32 r = static_cast<i32>(static_cast<u32>(a) + static_cast<u32>(b));
-    if (((a ^ r) & (b ^ r)) < 0) return a < 0 ? -one : one;
-    return r < -one ? -one : r;   // keep the range symmetric so that negating a result is always defined
+    const i32 half_sum = (a >> 1) + (b >> 1);
+    return half_sum > 0x3fffffff ? 0x7ffffffe : half_sum < -0x3fffffff ? -0x7ffffffe : half_sum + half_sum;
 }
 
 // PolyBLEP residual at the phase wrap (a downward step of the saw): +(1-u)^2 just after it,
@@ -48,6 +47,10 @@ static inline i32 edge(u32 phase, u32 step) {
     return sign * (square >= 0x40000000u ? one : static_cast<i32>(square << 1));
 }
 
+// True when the phase is within one sample of a step: the wrap (phase 0) or half a cycle. One add, mask and compare
+// cover both; a false positive only costs the exact test below, never a missed step.
+static inline bool near_step(u32 phase, u32 step) { return ((phase + step - 1u) & 0x7fffffffu) < 2u * step - 1u; }
+
 // Saw (wave 0) to square (wave 1), band-limited at its steps. Both fall at half a cycle (the saw
 // jumps there, from its peak to its trough); the square also rises at the wrap. Away from a step, which is
 // nearly always, only the naive wave is computed.
@@ -55,6 +58,7 @@ static inline i32 shape(u32 phase, u32 step, i32 wave) {
     const i32 saw = static_cast<i32>(phase);
     const i32 pulse = phase & 0x80000000u ? -one : one;
     const i32 naive = multiply(saw, one - wave) + multiply(pulse, wave);
+    if (!near_step(phase, step)) return naive;
     const i32 jump = edge(phase + 0x80000000u, step), rise = edge(phase, step);
     if (!(jump | rise)) return naive;
     return sat_add(sat_add(naive, jump), -multiply(rise, wave));
@@ -97,6 +101,7 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
     const i32 level1 = mix <= 0x40000000 ? one : one - 2 * (mix - 0x40000000);
     const i32 level2 = mix >= 0x40000000 ? one : 2 * mix;
     const i32 decay = clamp32(pow2_scale(19479, decay_octaves) << 3);       // per 8 samples
+    const u32 sync_mask = sync ? 0xffffffffu : 0u;
     for (unsigned base = 0; base < opxy::block_frames; base += control_period) {
         // Everything that moves slowly is computed once per 8 samples: eight voices share one CPU.
         v.cutoff += multiply(nonnegative(p[0]) - v.cutoff, smooth_rate);
@@ -108,32 +113,41 @@ static inline void render(Voice& v, Shared& shared, u32 owner, opxy::Output outp
         i64 omega = pow2_scale(6119291, octaves) + 2 * static_cast<i64>(pitch[base]);
         if (omega > one) omega = one;
         const i32 g = clamp32(omega - multiply(static_cast<i32>(omega), static_cast<i32>(omega / 2)));
+        const i32 keep = one - g;                                  // a pole is keep * stage + g * input
         // Resonance up to 4x feedback, eased at high cutoff where the unit delay would destabilise it.
         const i32 reso_gain = multiply(v.reso, one - g / 2);
+        // Mono: only the newest note sounds; older voices fade out in about 2 ms (a ramp of `fade` a sample).
+        const i32 target = shared.newest == owner ? one : 0;
+        const i32 span = target - v.gain, reach = fade * static_cast<i32>(control_period);
+        const i32 travel = span > reach ? reach : span < -reach ? -reach : span;
+        i32 level = multiply(0x60000000, v.gain);                  // |in| <= 2/3: peaks at half scale, the SDK limit
+        const i32 level_step = multiply(0x60000000, travel) >> 3;
+        v.gain += travel;
         for (unsigned i = base; i < base + control_period; ++i) {
-            // Mono: only the newest note sounds; older voices fade out in about 2 ms.
-            const i32 target = shared.newest == owner ? one : 0;
-            v.gain += v.gain < target ? (target - v.gain < fade ? target - v.gain : fade)
-                                      : -(v.gain - target < fade ? v.gain - target : fade);
-
+            level += level_step;
             const u32 step = pitch[i];
             const u32 step2 = static_cast<u32>(multiply(static_cast<i32>(step >> 1), ratio_half)) << 2;
             const i32 osc1 = shape(v.phase, step, wave), osc2 = shape(v.phase2, step2, wave);
             const u32 before = v.phase;
             v.phase += step;
-            v.phase2 = sync && v.phase < before ? 0 : v.phase2 + step2;   // hard sync
+            const u32 wrapped = v.phase < before ? sync_mask : 0u;
+            v.phase2 = (v.phase2 + step2) & ~wrapped;              // hard sync
             // A fixed 2.5x into the soft clip keeps the level the old Drive settings gave, without a Drive stage.
-            const i32 mixed = multiply(osc1, level1) / 4 + multiply(osc2, level2) / 4;
-            const i32 x = saturate(sat_add(sat_add(mixed, mixed), mixed / 2));   // x2.5, in 32 bits
+            // m is twice the mix; 1.25 m reaches full scale at 0.8, so clamp there.
+            const i32 m = (multiply(osc1, level1) >> 1) + (multiply(osc2, level2) >> 1);
+            const i32 x = saturate(m > 0x66666666 ? one : m < -0x66666666 ? -one : m + (m >> 2));
 
+            // x - feedback in halves, so the clamp needs no wider arithmetic: |x/2| <= 1/3, |feedback/2| <= 1/2.
             const i32 fed = multiply(v.stage[3], reso_gain);
-            const i32 feedback = fed > 0x1fffffff ? one : fed < -0x1fffffff ? -one : fed * 4;
-            i32 in = saturate(sat_add(x, -feedback));
-            for (unsigned s = 0; s < 4; ++s) {
-                v.stage[s] += multiply(sat_add(in, -v.stage[s]), g);   // in - stage can exceed 32 bits
-                in = saturate(v.stage[s]);
-            }
-            output[i] = multiply(multiply(in, 0x60000000), v.gain);  // |in| <= 2/3: peaks at half scale, the SDK limit
+            const i32 half_back = fed > 0x1fffffff ? 0x3fffffff : fed < -0x1fffffff ? -0x3fffffff : fed * 2;
+            i32 t = (x >> 1) - half_back;
+            t = t > 0x3fffffff ? 0x3fffffff : t < -0x3fffffff ? -0x3fffffff : t;
+            // Each pole stays within 2/3 (a mix of values that are), so none of this can overflow.
+            v.stage[0] = multiply(v.stage[0], keep) + multiply(saturate(t + t), g);
+            v.stage[1] = multiply(v.stage[1], keep) + multiply(saturate(v.stage[0]), g);
+            v.stage[2] = multiply(v.stage[2], keep) + multiply(saturate(v.stage[1]), g);
+            v.stage[3] = multiply(v.stage[3], keep) + multiply(saturate(v.stage[2]), g);
+            output[i] = multiply(saturate(v.stage[3]), level);
         }
     }
 }

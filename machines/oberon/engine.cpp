@@ -35,6 +35,14 @@ static inline i32 sat_add(i32 a, i32 b) {
     return r < -one ? -one : r;   // keep the range symmetric so that negating a result is always defined
 }
 
+// x limited to +-limit (a MIN and a MAX on the device).
+static inline i32 clamp_to(i32 x, i32 limit) { return x > limit ? limit : x < -limit ? -limit : x; }
+// a + b limited to full scale, with a value that is already within it: halve both so the sum cannot overflow.
+static inline i32 add_limited(i32 a, i32 b) {
+    const i32 half_sum = clamp_to((a >> 1) + (b >> 1), 0x3fffffff);
+    return half_sum + half_sum;
+}
+
 // Triangle LFO in -one..one from a free-running phase.
 static inline i32 triangle_wave(u32 phase) {
     const u32 folded = phase & half_turn ? ~(phase << 1) : phase << 1;
@@ -155,25 +163,26 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
             }
             v.phase += step;
             v.phase2 += step2;
+            // The high-pass sum is formed at a quarter of the scale, where three terms cannot overflow, and clamped once.
             for (unsigned k = 0; k < 2; ++k) {
-                v.low = sat_add(v.low, multiply(v.band, f));
+                v.low = add_limited(v.low, multiply(v.band, f));
                 const i32 damped = multiply(damping, saturate(v.band));
-                const i32 high = sat_add(sat_add(x, -v.low), -sat_add(damped, damped));
-                v.band = sat_add(v.band, multiply(high, f));
+                const i32 high = clamp_to((x >> 2) - (v.low >> 2) - (damped >> 1), 0x1fffffff);
+                v.band = add_limited(v.band, multiply(high, f) * 4);
             }
             // Makeup gain as the filter closes (x1 open .. x2.5 closed), then a soft ceiling: a hard clip here
             // is audible even on one voice. saturate() tops out at 2/3, so scale by 1.5 to reach voice_level.
             i32 filtered = v.low;
             if (four_pole) {   // a second 12 dB stage, lightly damped, behind the resonant one
                 for (unsigned k = 0; k < 2; ++k) {
-                    v.low2 = sat_add(v.low2, multiply(v.band2, f));
-                    const i32 high2 = sat_add(sat_add(v.low, -v.low2), -multiply(0x5a000000, saturate(v.band2)) * 2);
-                    v.band2 = sat_add(v.band2, multiply(high2, f));
+                    v.low2 = add_limited(v.low2, multiply(v.band2, f));
+                    const i32 high2 = clamp_to((v.low >> 2) - (v.low2 >> 2) - (multiply(0x5a000000, saturate(v.band2)) >> 1), 0x1fffffff);
+                    v.band2 = add_limited(v.band2, multiply(high2, f) * 4);
                 }
                 filtered = v.low2;
             }
             const i32 lift = multiply(filtered, makeup);
-            const i32 lifted = sat_add(filtered, sat_add(lift, lift));
+            const i32 lifted = clamp_to((filtered >> 2) + (lift >> 1), 0x1fffffff) * 4;
             output[i] = multiply(saturate(lifted), voice_level + voice_level / 2);
         }
     }
