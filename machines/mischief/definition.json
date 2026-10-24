@@ -70,52 +70,6 @@
       },
       "display": "percent",
       "control": 1
-    },
-    {
-      "id": "scale",
-      "label": "Scale",
-      "default": 0,
-      "mapping": {
-        "kind": "enum",
-        "labels": [
-          "Off",
-          "Major",
-          "Minor",
-          "Pent Major",
-          "Pent Minor",
-          "Dorian",
-          "Mixolydian",
-          "Blues",
-          "Harm Minor",
-          "Whole Tone"
-        ]
-      },
-      "display": "enum",
-      "control": 2
-    },
-    {
-      "id": "key",
-      "label": "Key",
-      "default": 0,
-      "mapping": {
-        "kind": "enum",
-        "labels": [
-          "C",
-          "Db",
-          "D",
-          "Eb",
-          "E",
-          "F",
-          "Gb",
-          "G",
-          "Ab",
-          "A",
-          "Bb",
-          "B"
-        ]
-      },
-      "display": "enum",
-      "control": 3
     }
   ],
   "presets": {
@@ -125,9 +79,7 @@
       "peak": 0.7,
       "envamt": 0.6,
       "decay": 0.3,
-      "wave": 0.2,
-      "scale": 0,
-      "key": 0
+      "wave": 0.2
     },
     "Smack My Pitch Up": {
       "lp": 0.5,
@@ -135,9 +87,7 @@
       "peak": 0.8,
       "envamt": 0.8,
       "decay": 0.25,
-      "wave": 0.5,
-      "scale": 0,
-      "key": 0
+      "wave": 0.5
     },
     "Voodoo Peak-ple": {
       "lp": 0.45,
@@ -145,9 +95,7 @@
       "peak": 0.85,
       "envamt": 0.5,
       "decay": 0.4,
-      "wave": 0,
-      "scale": 0,
-      "key": 0
+      "wave": 0
     },
     "Da Funk-y Filter": {
       "lp": 0.4,
@@ -155,9 +103,7 @@
       "peak": 0.7,
       "envamt": 0.7,
       "decay": 0.35,
-      "wave": 0,
-      "scale": 0,
-      "key": 0
+      "wave": 0
     },
     "Harder Better Filter Stronger": {
       "lp": 0.7,
@@ -165,9 +111,7 @@
       "peak": 0.6,
       "envamt": 0.4,
       "decay": 0.3,
-      "wave": 0.8,
-      "scale": 0,
-      "key": 0
+      "wave": 0.8
     },
     "Around the Squeal": {
       "lp": 0.55,
@@ -175,9 +119,7 @@
       "peak": 0.65,
       "envamt": 0.45,
       "decay": 0.5,
-      "wave": 0.3,
-      "scale": 0,
-      "key": 0
+      "wave": 0.3
     },
     "Digital Love Notes": {
       "lp": 0.6,
@@ -185,9 +127,7 @@
       "peak": 0.4,
       "envamt": 0.3,
       "decay": 0.6,
-      "wave": 0.4,
-      "scale": 0,
-      "key": 0
+      "wave": 0.4
     },
     "Sabotage the Cutoff": {
       "lp": 0.35,
@@ -195,9 +135,7 @@
       "peak": 0.9,
       "envamt": 0.9,
       "decay": 0.2,
-      "wave": 1,
-      "scale": 0,
-      "key": 0
+      "wave": 1
     }
   },
   "resources": {

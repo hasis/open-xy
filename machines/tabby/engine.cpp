@@ -1,6 +1,5 @@
 #include "core.h"
 #include "dsp.hpp"
-#include "scale.hpp"
 
 namespace tabby {
 namespace {
@@ -19,15 +18,13 @@ static inline void destroy(Voice&, Shared&, opxy::u32) {}
 
 // Acid bass: one saw/square oscillator into a resonant three-pole (18 dB) ladder lowpass, a fast attack and an
 // exponential decay on the cutoff, and Accent to push the envelope harder. Monophonic: only the newest note sounds
-// (slides are the firmware's portamento). Controls: 0 cutoff, 1 reso, 2 env mod, 3 decay, 4 wave, 5 accent,
-// 6 scale, 7 key.
+// (slides are the firmware's portamento). Controls: 0 cutoff, 1 reso, 2 env mod, 3 decay, 4 wave, 5 accent.
 static inline void render(Voice& v, Shared& shared, opxy::u32 owner, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
     if (shared.newest != owner && v.gain == 0) {   // faded out behind a newer note: nothing left to play
         for (unsigned i = 0; i < opxy::block_frames; ++i) output[i] = 0;
         return;
     }
-    const opxy::u32 snap = opxy_scale::snap(pitch[0], p[6], p[7]);
     const i32 decay = decay_rate(p[3]);
     const i32 amount = sat_add(nonnegative(p[2]), multiply(nonnegative(p[5]), 0x40000000));
     const i32 wave = nonnegative(p[4]);
@@ -37,10 +34,10 @@ static inline void render(Voice& v, Shared& shared, opxy::u32 owner, opxy::Outpu
         v.env -= multiply(v.env, decay);
         const u32 octaves = static_cast<u32>(multiply(v.cutoff, 9 << 26))
                           + static_cast<u32>(multiply(multiply(v.env, amount), 5 << 26));
-        const i32 g = ladder_g(octaves, snap == opxy_scale::unity_half ? pitch[base] : retuned(pitch[base], snap));
+        const i32 g = ladder_g(octaves, pitch[base]);
         const i32 target = shared.newest == owner ? one : 0;
         for (unsigned i = base; i < base + control_period; ++i) {
-            const u32 step = snap == opxy_scale::unity_half ? pitch[i] : retuned(pitch[i], snap);
+            const u32 step = pitch[i];
             const i32 osc = shape(v.phase, step, half_turn, wave) / 2;
             v.phase += step;
             v.gain = v.gain < target ? (target - v.gain < fade ? target : v.gain + fade)

@@ -63,14 +63,6 @@
   <line fill="none" x1="286.0" y1="86.0" x2="289.0" y2="86.0" stroke="#c8d0e0" stroke-width="0.8"/>
   <line fill="none" x1="286.0" y1="100.0" x2="289.0" y2="100.0" stroke="#c8d0e0" stroke-width="0.8"/>
   <text transform="matrix(1 0 0 1 287.8 111)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">SUB</text>
-  <circle cx="385" cy="66" r="15" fill="#16100a" stroke="#5a3a12" stroke-width="1.2"/>
-  <circle cx="385" cy="66" r="10.8" fill="#2a1c0c" stroke="#26262e" stroke-width="1"/>
-  <line fill="none" x1="374.5" y1="76.5" x2="370.8" y2="80.2" stroke="#ffe9c0" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 373.0 91)" fill="#fff1d6" font-family="UniversNextPro-Light" font-size="8px">SCALE</text>
-  <circle cx="440" cy="66" r="15" fill="#16100a" stroke="#5a3a12" stroke-width="1.2"/>
-  <circle cx="440" cy="66" r="10.8" fill="#2a1c0c" stroke="#26262e" stroke-width="1"/>
-  <line fill="none" x1="429.5" y1="76.5" x2="425.8" y2="80.2" stroke="#ffe9c0" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 432.8 91)" fill="#fff1d6" font-family="UniversNextPro-Light" font-size="8px">KEY</text>
   <rect x="14" y="124" width="222" height="86" fill="#555a66"/>
   <rect x="15" y="125" width="220" height="84" fill="#08090c"/>
   <rect x="244" y="124" width="222" height="86" fill="#555a66"/>

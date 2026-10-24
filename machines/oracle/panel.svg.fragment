@@ -34,14 +34,6 @@
   <circle cx="346" cy="66" r="10.8" fill="#16161b" stroke="#26262e" stroke-width="1"/>
   <line fill="none" x1="335.5" y1="76.5" x2="331.8" y2="80.2" stroke="#ffffff" stroke-width="1"/>
   <text transform="matrix(1 0 0 1 336.4 91)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">SYNC</text>
-  <circle cx="406" cy="66" r="12" fill="#050507" stroke="#4a4a52" stroke-width="1.2"/>
-  <circle cx="406" cy="66" r="8.6" fill="#16161b" stroke="#26262e" stroke-width="1"/>
-  <line fill="none" x1="397.6" y1="74.4" x2="394.6" y2="77.4" stroke="#ffffff" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 394.0 88)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">SCALE</text>
-  <circle cx="452" cy="66" r="12" fill="#050507" stroke="#4a4a52" stroke-width="1.2"/>
-  <circle cx="452" cy="66" r="8.6" fill="#16161b" stroke="#26262e" stroke-width="1"/>
-  <line fill="none" x1="443.6" y1="74.4" x2="440.6" y2="77.4" stroke="#ffffff" stroke-width="1"/>
-  <text transform="matrix(1 0 0 1 444.8 88)" fill="#e6ebf5" font-family="UniversNextPro-Light" font-size="8px">KEY</text>
   <rect x="40" y="100" width="14" height="8" fill="#1c1c22"/>
   <rect x="41" y="101" width="12" height="3" fill="#d8221d"/>
   <rect x="110" y="100" width="14" height="8" fill="#1c1c22"/>

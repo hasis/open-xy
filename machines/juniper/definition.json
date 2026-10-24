@@ -70,52 +70,6 @@
       },
       "display": "percent",
       "control": 1
-    },
-    {
-      "id": "scale",
-      "label": "Scale",
-      "default": 0,
-      "mapping": {
-        "kind": "enum",
-        "labels": [
-          "Off",
-          "Major",
-          "Minor",
-          "Pent Major",
-          "Pent Minor",
-          "Dorian",
-          "Mixolydian",
-          "Blues",
-          "Harm Minor",
-          "Whole Tone"
-        ]
-      },
-      "display": "enum",
-      "control": 2
-    },
-    {
-      "id": "key",
-      "label": "Key",
-      "default": 0,
-      "mapping": {
-        "kind": "enum",
-        "labels": [
-          "C",
-          "Db",
-          "D",
-          "Eb",
-          "E",
-          "F",
-          "Gb",
-          "G",
-          "Ab",
-          "A",
-          "Bb",
-          "B"
-        ]
-      },
-      "display": "enum",
-      "control": 3
     }
   ],
   "presets": {
@@ -125,9 +79,7 @@
       "envamt": 0.3,
       "decay": 0.6,
       "pwm": 0.5,
-      "sub": 0.3,
-      "scale": 0,
-      "key": 0
+      "sub": 0.3
     },
     "Never Gonna Gate You Up": {
       "cutoff": 0.6,
@@ -135,9 +87,7 @@
       "envamt": 0.2,
       "decay": 0.7,
       "pwm": 0.3,
-      "sub": 0.2,
-      "scale": 0,
-      "key": 0
+      "sub": 0.2
     },
     "Pad in Africa": {
       "cutoff": 0.45,
@@ -145,9 +95,7 @@
       "envamt": 0.35,
       "decay": 0.8,
       "pwm": 0.6,
-      "sub": 0.4,
-      "scale": 0,
-      "key": 0
+      "sub": 0.4
     },
     "Dont Forget About Pad": {
       "cutoff": 0.5,
@@ -155,9 +103,7 @@
       "envamt": 0.4,
       "decay": 0.55,
       "pwm": 0.45,
-      "sub": 0.2,
-      "scale": 0,
-      "key": 0
+      "sub": 0.2
     },
     "Blue Mondaze": {
       "cutoff": 0.35,
@@ -165,9 +111,7 @@
       "envamt": 0.6,
       "decay": 0.35,
       "pwm": 0.2,
-      "sub": 0.6,
-      "scale": 0,
-      "key": 0
+      "sub": 0.6
     },
     "Sweet Dreams Are Made of Saws": {
       "cutoff": 0.6,
@@ -175,9 +119,7 @@
       "envamt": 0.25,
       "decay": 0.5,
       "pwm": 0.1,
-      "sub": 0.5,
-      "scale": 0,
-      "key": 0
+      "sub": 0.5
     },
     "Running Up That Sweep": {
       "cutoff": 0.2,
@@ -185,9 +127,7 @@
       "envamt": 0.85,
       "decay": 0.8,
       "pwm": 0.5,
-      "sub": 0.3,
-      "scale": 0,
-      "key": 0
+      "sub": 0.3
     },
     "Axel Fuzz": {
       "cutoff": 0.65,
@@ -195,9 +135,7 @@
       "envamt": 0.5,
       "decay": 0.3,
       "pwm": 0.35,
-      "sub": 0,
-      "scale": 0,
-      "key": 0
+      "sub": 0
     }
   },
   "resources": {

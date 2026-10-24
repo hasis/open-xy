@@ -1,6 +1,5 @@
 #include "core.h"
 #include "dsp.hpp"
-#include "scale.hpp"
 
 namespace juniper {
 namespace {
@@ -22,10 +21,9 @@ static inline void destroy(Voice&, Shared&, opxy::u32) {}
 
 // Polyphonic chorus-less string/pad voice in the manner of a DCO synth: a saw plus a swept-width pulse, a square
 // sub-oscillator one octave down, a resonant four-pole (24 dB) ladder lowpass and a decay envelope on the cutoff.
-// Controls: 0 cutoff, 1 reso, 2 env amount, 3 decay, 4 pwm depth, 5 sub level, 6 scale, 7 key.
+// Controls: 0 cutoff, 1 reso, 2 env amount, 3 decay, 4 pwm depth, 5 sub level.
 static inline void render(Voice& v, Shared&, opxy::u32, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
-    const opxy::u32 snap = opxy_scale::snap(pitch[0], p[6], p[7]);
     const i32 decay = decay_rate(p[3]);
     const i32 amount = nonnegative(p[2]), pwm = nonnegative(p[4]), sub = nonnegative(p[5]);
     for (unsigned base = 0; base < opxy::block_frames; base += control_period) {
@@ -36,10 +34,10 @@ static inline void render(Voice& v, Shared&, opxy::u32, opxy::Output output,
         const u32 width = half_turn + static_cast<u32>(multiply(multiply(triangle(v.lfo), pwm), 0x66666666));
         const u32 octaves = static_cast<u32>(multiply(v.cutoff, 10 << 26))
                           + static_cast<u32>(multiply(multiply(v.env, amount), 6 << 26));
-        const i32 g = ladder_g(octaves, snap == opxy_scale::unity_half ? pitch[base] : retuned(pitch[base], snap));
+        const i32 g = ladder_g(octaves, pitch[base]);
         const i32 makeup = multiply(one - v.cutoff, 0x60000000);   // dark patches are much quieter otherwise
         for (unsigned i = base; i < base + control_period; ++i) {
-            const u32 step = snap == opxy_scale::unity_half ? pitch[i] : retuned(pitch[i], snap);
+            const u32 step = pitch[i];
             const i32 dco = shape(v.phase, step, width, 0x40000000) / 2;            // saw and pulse together
             const i32 square = v.sub_phase & half_turn ? -one : one;
             const i32 x = sat_add(dco, multiply(square, sub) / 4);

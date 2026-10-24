@@ -1,6 +1,5 @@
 #include "core.h"
 #include "dsp.hpp"
-#include "scale.hpp"
 
 namespace mischief {
 namespace {
@@ -20,10 +19,9 @@ static inline void destroy(Voice&, Shared&, opxy::u32) {}
 
 // Screamer in the manner of a semi-modular: a saw/pulse oscillator through a highpass and then a lowpass, one shared
 // resonant "peak" that is driven hard into a soft clip, and one envelope that opens both filters.
-// Controls: 0 lowpass cutoff, 1 highpass cutoff, 2 peak, 3 env amount, 4 decay, 5 wave, 6 scale, 7 key.
+// Controls: 0 lowpass cutoff, 1 highpass cutoff, 2 peak, 3 env amount, 4 decay, 5 wave.
 static inline void render(Voice& v, Shared&, opxy::u32, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
-    const opxy::u32 snap = opxy_scale::snap(pitch[0], p[6], p[7]);
     const i32 decay = decay_rate(p[4]);
     const i32 amount = nonnegative(p[3]), wave = nonnegative(p[5]);
     for (unsigned base = 0; base < opxy::block_frames; base += control_period) {
@@ -33,12 +31,12 @@ static inline void render(Voice& v, Shared&, opxy::u32, opxy::Output output,
         v.env -= multiply(v.env, decay);
         const i32 swing = multiply(v.env, amount);
         const i32 f_lp = svf_f(static_cast<u32>(multiply(v.lp, 10 << 26)) + static_cast<u32>(multiply(swing, 6 << 26)),
-                               snap == opxy_scale::unity_half ? pitch[base] : retuned(pitch[base], snap));
+                               pitch[base]);
         const i32 f_hp = svf_f(static_cast<u32>(multiply(v.hp, 8 << 26)) + static_cast<u32>(multiply(swing, 3 << 26)), 0);
         const i32 damping = one - multiply(v.peak, 0x7c000000);   // half the damping: 1.0 .. 0.03
         const i32 makeup = multiply(one - v.lp, 0x60000000);
         for (unsigned i = base; i < base + control_period; ++i) {
-            const u32 step = snap == opxy_scale::unity_half ? pitch[i] : retuned(pitch[i], snap);
+            const u32 step = pitch[i];
             const i32 x = shape(v.phase, step, half_turn, wave) / 2;
             v.phase += step;
             // Highpass: one step per sample.

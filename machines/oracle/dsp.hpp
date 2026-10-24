@@ -95,8 +95,4 @@ static inline i32 triangle(u32 phase) {
     return clamp32((static_cast<i64>(folded >> 1) - 0x40000000) * 2);
 }
 
-// Pitch after scale mode: step * ratio, given opxy_scale::snap's half ratio.
-static inline u32 retuned(u32 step, u32 half_ratio) {
-    return static_cast<u32>(multiply(static_cast<i32>(step >> 1), static_cast<i32>(half_ratio))) << 2;
-}
 }

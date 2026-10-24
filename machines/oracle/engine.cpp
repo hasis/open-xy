@@ -1,6 +1,5 @@
 #include "core.h"
 #include "dsp.hpp"
-#include "scale.hpp"
 
 namespace oracle {
 namespace {
@@ -21,10 +20,9 @@ static inline void destroy(Voice&, Shared&, opxy::u32) {}
 // Two-oscillator poly in the manner of a five-voice classic: oscillator A is a saw, B a pulse tuned from a fine
 // detune to an octave either way; Poly-Mod sends the decaying envelope to B's pitch and to the filter (bells and
 // sweeps), Sync restarts B with every cycle of A, and a four-pole (24 dB) ladder lowpass follows.
-// Controls: 0 cutoff, 1 reso, 2 B tune, 3 poly-mod, 4 decay, 5 sync (past halfway), 6 scale, 7 key.
+// Controls: 0 cutoff, 1 reso, 2 B tune, 3 poly-mod, 4 decay, 5 sync (past halfway).
 static inline void render(Voice& v, Shared&, opxy::u32, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
-    const opxy::u32 snap = opxy_scale::snap(pitch[0], p[6], p[7]);
     const i32 decay = decay_rate(p[4]);
     const i32 polymod = nonnegative(p[3]);
     const bool sync = p[5] > 0x40000000;
@@ -40,10 +38,10 @@ static inline void render(Voice& v, Shared&, opxy::u32, opxy::Output output,
         const u32 steps = static_cast<u32>((static_cast<i64>(tune) + one + swing) >> 5);   // octaves + 1, Q26 (0..3)
         const i32 quarter = clamp32(pow2_scale(0x10000000, steps));                       // ratio / 4
         const u32 octaves = static_cast<u32>(multiply(v.cutoff, 10 << 26)) + static_cast<u32>(multiply(swing, 5 << 26));
-        const i32 g = ladder_g(octaves, snap == opxy_scale::unity_half ? pitch[base] : retuned(pitch[base], snap));
+        const i32 g = ladder_g(octaves, pitch[base]);
         const i32 makeup = multiply(one - v.cutoff, 0x60000000);
         for (unsigned i = base; i < base + control_period; ++i) {
-            const u32 step = snap == opxy_scale::unity_half ? pitch[i] : retuned(pitch[i], snap);
+            const u32 step = pitch[i];
             const u32 step2 = static_cast<u32>(multiply(static_cast<i32>(step >> 1), quarter)) << 3;
             const i32 x = shape(v.phase, step, half_turn, 0) / 4 + shape(v.phase2, step2, half_turn, one) / 4;
             const u32 before = v.phase;
