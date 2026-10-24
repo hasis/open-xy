@@ -70,6 +70,18 @@
       },
       "display": "percent",
       "control": 1
+    },
+    {
+      "id": "chorus",
+      "label": "Chorus",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "display": "percent",
+      "control": 3
     }
   ],
   "presets": {
@@ -79,7 +91,8 @@
       "envamt": 0.3,
       "decay": 0.6,
       "pwm": 0.5,
-      "sub": 0.3
+      "sub": 0.3,
+      "chorus": 0.5
     },
     "Never Gonna Gate You Up": {
       "cutoff": 0.6,
@@ -87,7 +100,8 @@
       "envamt": 0.2,
       "decay": 0.7,
       "pwm": 0.3,
-      "sub": 0.2
+      "sub": 0.2,
+      "chorus": 0.5
     },
     "Pad in Africa": {
       "cutoff": 0.45,
@@ -95,7 +109,8 @@
       "envamt": 0.35,
       "decay": 0.8,
       "pwm": 0.6,
-      "sub": 0.4
+      "sub": 0.4,
+      "chorus": 0.5
     },
     "Dont Forget About Pad": {
       "cutoff": 0.5,
@@ -103,7 +118,8 @@
       "envamt": 0.4,
       "decay": 0.55,
       "pwm": 0.45,
-      "sub": 0.2
+      "sub": 0.2,
+      "chorus": 0.5
     },
     "Blue Mondaze": {
       "cutoff": 0.35,
@@ -111,7 +127,8 @@
       "envamt": 0.6,
       "decay": 0.35,
       "pwm": 0.2,
-      "sub": 0.6
+      "sub": 0.6,
+      "chorus": 0.35
     },
     "Sweet Dreams Are Made of Saws": {
       "cutoff": 0.6,
@@ -119,7 +136,8 @@
       "envamt": 0.25,
       "decay": 0.5,
       "pwm": 0.1,
-      "sub": 0.5
+      "sub": 0.5,
+      "chorus": 0.35
     },
     "Running Up That Sweep": {
       "cutoff": 0.2,
@@ -127,7 +145,8 @@
       "envamt": 0.85,
       "decay": 0.8,
       "pwm": 0.5,
-      "sub": 0.3
+      "sub": 0.3,
+      "chorus": 0.5
     },
     "Axel Fuzz": {
       "cutoff": 0.65,
@@ -135,11 +154,12 @@
       "envamt": 0.5,
       "decay": 0.3,
       "pwm": 0.35,
-      "sub": 0
+      "sub": 0,
+      "chorus": 0.5
     }
   },
   "resources": {
-    "voiceBytes": 40,
+    "voiceBytes": 2100,
     "voiceAlignment": 4,
     "voiceCapacity": 128,
     "sharedBytes": 0,
