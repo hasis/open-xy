@@ -2,6 +2,46 @@
   "schema": 1,
   "machines": [
     {
+      "id": "fm2op",
+      "kind": "synth",
+      "maintainer": "etcetc000",
+      "status": "published",
+      "repository": "https://github.com/etcetc000/open-xy-core-machines",
+      "tag": "v1.1.0",
+      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "path": "machines/fm2op"
+    },
+    {
+      "id": "macroosc",
+      "kind": "synth",
+      "maintainer": "etcetc000",
+      "status": "published",
+      "repository": "https://github.com/etcetc000/open-xy-core-machines",
+      "tag": "v1.1.0",
+      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "path": "machines/macroosc"
+    },
+    {
+      "id": "timestretch",
+      "kind": "sample",
+      "maintainer": "etcetc000",
+      "status": "published",
+      "repository": "https://github.com/etcetc000/open-xy-core-machines",
+      "tag": "v1.1.0",
+      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "path": "machines/timestretch"
+    },
+    {
+      "id": "ringmod",
+      "kind": "effect",
+      "maintainer": "etcetc000",
+      "status": "published",
+      "repository": "https://github.com/etcetc000/open-xy-core-machines",
+      "tag": "v1.1.0",
+      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "path": "machines/ringmod"
+    },
+    {
       "id": "pluck",
       "kind": "synth",
       "maintainer": "etcetc000",
@@ -16,16 +56,16 @@
       "kind": "synth",
       "maintainer": "etcetc000",
       "status": "published",
-      "repository": "https://github.com/etcetc000/open-xy-karplus",
-      "tag": "v1.3.1",
-      "commit": "02684ff84cf77b9c0aa5fde938688f38c1d5025e",
-      "path": "."
+      "repository": "https://github.com/etcetc000/open-xy-core-machines",
+      "tag": "v1.1.0",
+      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "path": "machines/karplus"
     },
     {
       "id": "drone",
       "kind": "synth",
       "maintainer": "Gokux",
-      "status": "published",
+      "status": "draft",
       "repository": "https://github.com/Gokux/opxy-machines",
       "tag": "v1.0.0",
       "commit": "35aefa7235b71032fd858e58112a15e0560754f8",
@@ -35,7 +75,7 @@
       "id": "solar",
       "kind": "synth",
       "maintainer": "Gokux",
-      "status": "published",
+      "status": "draft",
       "repository": "https://github.com/Gokux/opxy-machines",
       "tag": "v1.0.0",
       "commit": "35aefa7235b71032fd858e58112a15e0560754f8",
@@ -45,7 +85,7 @@
       "id": "papasrapa",
       "kind": "synth",
       "maintainer": "Gokux",
-      "status": "published",
+      "status": "draft",
       "repository": "https://github.com/Gokux/opxy-machines",
       "tag": "v1.0.0",
       "commit": "35aefa7235b71032fd858e58112a15e0560754f8",
@@ -55,11 +95,21 @@
       "id": "hurdygurdy",
       "kind": "synth",
       "maintainer": "SammiBabe666",
-      "status": "published",
+      "status": "draft",
       "repository": "https://github.com/etcetc000/open-xy-hurdygurdy",
       "tag": "v1.0.0",
       "commit": "43df28f2cde2dd44b0bcadae57c30a1408b3bd73",
       "path": "."
+    },
+    {
+      "id": "pingpong",
+      "kind": "effect",
+      "maintainer": "etcetc000",
+      "status": "published",
+      "repository": "https://github.com/etcetc000/open-xy-core-machines",
+      "tag": "v1.1.0",
+      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "path": "machines/pingpong"
     }
   ]
 }

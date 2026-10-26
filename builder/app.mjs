@@ -11,6 +11,7 @@ document.querySelectorAll('[data-icon]').forEach(el => el.append(Visuals.icon(el
 document.querySelectorAll('[data-device-art]').forEach(el => el.append(Visuals.device()));
 // Preview links can show the guide immediately; using the builder still needs acknowledgement.
 let acknowledged = false;
+let machinePreview = false, loadCollection;
 const browserAllowed = supportsDeviceApis();
 $('browser-blocked').hidden = browserAllowed;
 $('risk-acknowledgement').checked = false;
@@ -46,6 +47,12 @@ function invalidate() {
 }
 function navigate(step) {
   stopAudio();
+  if (machinePreview && step !== 2) {
+    machinePreview = false;
+    history.replaceState(null, '', location.pathname + location.search);
+    ready();
+    if (!acknowledged) { showEntryGate(); return; }
+  }
   wizard.navigate(step);
   document.querySelectorAll('[data-page]').forEach(p => p.hidden = Number(p.dataset.page) !== step);
   document.querySelectorAll('.steps button').forEach(b => {
@@ -56,8 +63,8 @@ function navigate(step) {
 }
 function ready() {
   $('choose').disabled = !(kit && stock);
-  document.querySelector('.steps [data-step="2"]').disabled = $('choose').disabled;
-  $('build').disabled = !(stock && linked);
+  document.querySelector('.steps [data-step="2"]').disabled = !(kit && (stock || machinePreview));
+  $('build').disabled = machinePreview || !(stock && linked);
 }
 
 const wizard = Wizard.createWizard({getKit: () => kit, getSelected: () => selected, hasDownload: () => !!downloadUrl, getFiles: () => built,
@@ -68,6 +75,8 @@ const wizard = Wizard.createWizard({getKit: () => kit, getSelected: () => select
   },
 });
 function showEntryGate() {
+  stopPreview();
+  ++previewRevision;
   wizard.navigate(1);
   $('browser-gate').hidden = browserAllowed;
   $('risk-gate').hidden = !browserAllowed;
@@ -76,20 +85,38 @@ function showEntryGate() {
   $('builder-workspace').inert = true;
 }
 function openPreviewLink() {
-  if (wizard.previewLink(location.hash)) {
+  const match = /^#preview\/machines(?:\/([a-z0-9_-]+))?$/.exec(location.hash);
+  const leavingMachines = machinePreview && !match;
+  machinePreview = !!match;
+  if (machinePreview || wizard.previewLink(location.hash)) {
     $('browser-gate').hidden = true;
     $('risk-gate').hidden = true;
     $('builder-workspace').hidden = false;
     $('builder-workspace').inert = false;
     if (!acknowledged) $('status').textContent = '';
-    navigate(wizard.previewPage());
+    if (machinePreview) {
+      loadCollection?.();
+      $('phase-nav').hidden = false;
+      navigate(2);
+      if (kit) {
+        inspect(kit.machines.find(m => m.id === match[1])?.id ?? kit.machines[0].id);
+        recalculate();
+      }
+    } else {
+      $('phase-nav').hidden = !acknowledged;
+      navigate(wizard.previewPage());
+    }
   } else if (!acknowledged) showEntryGate();
+  else if (leavingMachines) navigate(1);
+  if (machinePreview || leavingMachines) ready();
 }
 window.addEventListener('hashchange', openPreviewLink);
 openPreviewLink();
-// Keep the full builder paused while browsing preview links. Leaving a preview
-// returns to this unchecked notice instead of treating the preview as consent.
+// Machine previews may load the collection without acknowledging the notice.
+// Leaving a preview still returns to the gate; installing requires acknowledgement.
 await new Promise(resolve => {
+  loadCollection = resolve;
+  if (machinePreview) resolve();
   $('risk-acknowledgement').onchange = () => {
     $('risk-continue').disabled = !browserAllowed || !$('risk-acknowledgement').checked;
   };
@@ -171,7 +198,7 @@ function describeMachine(target, m) {
     field('detail-source').replaceChildren(...sourceLinks(m.source));
   } else if (m.origin === 'official') {
     field('detail-source').replaceChildren('Open-XY machine', ...sourceLinks(m.source).slice(2));
-  } else field('detail-source').textContent = m.origin === 'bundled' ? 'Bundled with Open-XY' : 'Your machine, from this kit';
+  } else field('detail-source').textContent = 'Your machine, from this kit';
 }
 function sizeMachineSummary() {
   // Overlapping, inert copies let CSS reserve the tallest summary in this kit,
@@ -310,7 +337,11 @@ async function inspect(id) {
 function renderMachines(filter = 'all') {
   $('machines').style.setProperty('--machine-count', kit.machines.length);
   $('machines').replaceChildren();
-  kit.machines.forEach((m, index) => {
+  const priority = m => m.origin === 'bundled' || m.origin === 'official' ? 0 : 1;
+  // Preserve collection order within each group and the memory-map color indexes.
+  const rows = kit.machines.map((m, index) => ({m, index}))
+    .sort((a, b) => priority(a.m) - priority(b.m));
+  rows.forEach(({m, index}) => {
     if (filter !== 'all' && m.kind !== filter) return;
     const row = node('article', undefined, 'machine' + (selected.includes(m.id) ? ' selected' : ''));
     row.dataset.origin = m.origin;
@@ -326,8 +357,8 @@ function renderMachines(filter = 'all') {
     const memory = node('span', kib(ownBytes), 'machine-memory');
     memory.title = 'Code, data and working memory. Shared code is counted separately below.';
     meta.append(memory);
-    if (m.origin === 'catalog' || m.origin === 'personal')
-      meta.append(node('span', m.origin === 'catalog' ? 'Community' : 'Yours', 'machine-origin'));
+    const originLabel = {bundled: 'Core', official: 'Core', catalog: 'Community', personal: 'Yours'}[m.origin];
+    meta.append(node('span', originLabel, 'machine-origin'));
     button.append(meta); button.onclick = () => inspect(m.id);
     input.onchange = () => {
       selected = input.checked ? [...selected, m.id] : selected.filter(id => id !== m.id);
@@ -364,11 +395,12 @@ function recalculate() {
   ready();
 }
 async function build() {
+  if (machinePreview || !acknowledged) return;
   const ticket = revision; $('build').disabled = true; status('Linking and checking your build…');
   try {
     const selection = [...selected], result = Core.linkKit(kit, selection, numbers);
     const files = await Core.buildAssets(kit, selection, catalog, result.numbers);
-    files['os.ldr'] = await Core.patchFirmware(kit, result, stock);
+    files['os.ldr'] = await Core.patchFirmware(kit, result, stock, {profiling: false});
     const hashes = {};
     for (const [name, bytes] of Object.entries(files)) hashes[name] = await Core.sha256(bytes);
     // Every number this firmware has given out, for the next build (Core.readLayout).

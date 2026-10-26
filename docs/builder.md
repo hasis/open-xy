@@ -40,8 +40,7 @@ leaves the browser.
    **Community** and start unselected; their details name the maintainer and
    link to the machine's code at the commit the catalog pins. Open-XY's own
    example machines from the catalog are labelled as Open-XY machines. A
-   [personal kit](#export-a-kit)'s own machines are marked **Yours**; the rest
-   are bundled with Open-XY.
+   [personal kit](#export-a-kit)'s own machines are marked **Yours**.
 4. Follow the installation guide using the remembered computer choice. Mac
    browsers with WebUSB send the files directly; Windows downloads a ZIP to
    copy with File Explorer. The OS write step on the device is still manual.
@@ -85,8 +84,8 @@ an explicit click and USB permission, and releases the connection afterwards.
 
 ## Capacity and machine numbers
 
-The firmware reserves **2 MiB** of the application heap: 2044 KiB that every
-selected machine shares for code, data and state, and 4 KiB for relocated stock
+The firmware reserves **2 MiB** of the application heap: 2040 KiB that every
+selected machine shares for code, data and state, and 8 KiB for relocated stock
 tables. The memory meter shows each machine's share; see
 [memory and limits](api.md#memory-and-limits). CPU headroom is not measured.
 
@@ -108,6 +107,12 @@ npm ci
 npm run dev        # http://127.0.0.1:8918/
 npm run test:web
 ```
+
+Open `http://127.0.0.1:8918/#preview/machines` to browse and audition the machine
+collection without uploading an OS file. Append a machine ID, for example
+`#preview/machines/fm2op`, to open its details directly. Installation stays disabled;
+the **OS** button returns to the normal builder entry. A configured collection is
+required for machine previews.
 
 Installation screens have direct preview links, such as
 `http://127.0.0.1:8918/#preview/mac/transfer`, `#preview/mac/exit-transfer`
@@ -160,8 +165,8 @@ python sdk.py release --stock-os <stock-1.2.0>/os.ldr --out <builds>/release-001
 ```
 
 It fetches every published [catalog](catalog.md) machine at its pinned commit
-(confirming its tag), exports the release kit from the bundled machines plus
-those ([Export a kit](#export-a-kit), with release verification), runs the
+(confirming its tag), exports the release kit from them
+([Export a kit](#export-a-kit), with release verification), runs the
 builder's web tests, builds the site around the kit and deploys it. It deploys
 beta only from `staging` and production only from `main`, and only when the
 checkout is exactly that branch on `origin`: no local edits, nothing unpushed or
@@ -196,8 +201,8 @@ authenticated stock menu and the SDK screen template; firmware stays
 user-supplied. It is named only after every check passes.
 
 A published kit comes from the release host, after
-[release verification](build.md#release-verification). It holds the bundled
-machines and [catalog](catalog.md) machines fetched at their pinned commits
+[release verification](build.md#release-verification). It holds the
+[catalog](catalog.md)'s machines fetched at their pinned commits
 (`--collection local/catalog/collection.json`), each with its repository, tag,
 commit and maintainer. For your own machines,
 add `--personal`: it runs on any pinned host, Windows or Apple-silicon macOS,

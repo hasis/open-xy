@@ -13,8 +13,8 @@
   "heap_fill_base": 2349665628,
   "heap_fill_bytes": 20971524,
   "stock_records": 999,
-  "linker_sha256": "371fec3c7f24ef759a16a8914ba0584ab7df2f948e6e1460ee4999af1e21e056",
-  "table_bytes": 4096,
+  "linker_sha256": "0040a1333d6c0dd33b2345a06c96786f1a54526550a5aa06bb962c35f5fdff9f",
+  "table_bytes": 8192,
   "identities": {
     "engines": 63,
     "engine_none": 33,
@@ -41,13 +41,44 @@
     ],
     "effects": [
       1,
-      2,
-      3,
-      4,
-      6,
-      7,
       8,
-      11
+      11,
+      21,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
     ],
     "effect_page": 21
   },
@@ -241,6 +272,87 @@
       "length": 4,
       "before": "27e15100",
       "after": "27e18000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record base -> relocated table",
+      "address": "0x8d504c26",
+      "file_offset": "0x13c002",
+      "length": 8,
+      "before": "02da6e84589f0000",
+      "after": "02da4c8d60ed0000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record base -> relocated table",
+      "address": "0x8d504c66",
+      "file_offset": "0x13c042",
+      "length": 8,
+      "before": "02da6e84589f0000",
+      "after": "02da4c8d60ed0000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record base -> relocated table",
+      "address": "0x8d504cc4",
+      "file_offset": "0x13c0a0",
+      "length": 8,
+      "before": "02da6e84589f0000",
+      "after": "02da4c8d60ed0000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record base -> relocated table",
+      "address": "0x8d50606a",
+      "file_offset": "0x13d446",
+      "length": 8,
+      "before": "08da6e84589f0000",
+      "after": "08da4c8d60ed0000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record base -> relocated table",
+      "address": "0x8d506668",
+      "file_offset": "0x13da44",
+      "length": 8,
+      "before": "01da6e84589f0000",
+      "after": "01da4c8d60ed0000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record base -> relocated table",
+      "address": "0x8d5068d8",
+      "file_offset": "0x13dcb4",
+      "length": 8,
+      "before": "08da6e84589f0000",
+      "after": "08da4c8d60ed0000"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record bound -> relocated table",
+      "address": "0x8d504cb4",
+      "file_offset": "0x13c090",
+      "length": 2,
+      "before": "9960",
+      "after": "f961"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record bound -> relocated table",
+      "address": "0x8d5068d0",
+      "file_offset": "0x13dcac",
+      "length": 2,
+      "before": "9960",
+      "after": "f961"
+    },
+    {
+      "kind": "table",
+      "name": "IN-MEMORY effect record bound -> relocated table",
+      "address": "0x8d50e0ec",
+      "file_offset": "0x1454c8",
+      "length": 2,
+      "before": "9860",
+      "after": "f861"
     },
     {
       "kind": "hook",
@@ -600,6 +712,15 @@
     },
     {
       "kind": "hook",
+      "address": "0x8d53aa6e",
+      "file_offset": "0x171e4a",
+      "length": 4,
+      "before": "06e30923",
+      "symbol": "sdk_fx_value",
+      "call": true
+    },
+    {
+      "kind": "hook",
       "address": "0x8d5937ea",
       "file_offset": "0x1cabc6",
       "length": 4,
@@ -614,6 +735,311 @@
       "length": 4,
       "before": "01e32c13",
       "symbol": "sdk_note_off",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d584576",
+      "file_offset": "0x1bb952",
+      "length": 4,
+      "before": "00e31b97",
+      "symbol": "sdk_project_save",
+      "call": true
+    },
+    {
+      "kind": "text",
+      "name": "MTP path allowlist: project companion (.oxy) beside each project (.xy)",
+      "address": "0x840ab1b4",
+      "file_offset": "0x5ce2c",
+      "length": 28,
+      "before": "5e2f70726f6a656374732f776f726b73706163655c2e787924000000",
+      "after": "5e2f70726f6a656374732f776f726b73706163655c2e6f3f78792400"
+    },
+    {
+      "kind": "text",
+      "name": "MTP path allowlist: project companion (.oxy) beside each project (.xy)",
+      "address": "0x840ab1d0",
+      "file_offset": "0x5ce48",
+      "length": 64,
+      "before": "5e2f70726f6a656374732f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b2f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b5c2e78792400",
+      "after": "5e2f70726f6a656374732f5b5c775c215c2b5c2d5c405c5b5c5d20232d295d2b2f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b5c2e6f3f78792400"
+    },
+    {
+      "kind": "text",
+      "name": "MTP path allowlist: project companion (.oxy) beside each project (.xy)",
+      "address": "0x840ab210",
+      "file_offset": "0x5ce88",
+      "length": 88,
+      "before": "5e2f70726f6a656374732f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b2f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b2f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b5c2e78792400",
+      "after": "5e2f70726f6a656374732f5b5c775c215c2b5c2d5c405c5b5c5d20232d295d2b2f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b2f5b5c775c645c215c2b5c2d5c405c5b5c5d20232d295d2b5c2e6f3f78792400"
+    },
+    {
+      "kind": "hook",
+      "address": "0x11a09682",
+      "file_offset": "0x100f6",
+      "length": 8,
+      "before": "08da0208e8520000",
+      "symbol": "sdk_profile_voice_start",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x11a0999a",
+      "file_offset": "0x1040e",
+      "length": 8,
+      "before": "09da0208e8520000",
+      "symbol": "sdk_profile_osc_start",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x11a099cc",
+      "file_offset": "0x10440",
+      "length": 8,
+      "before": "08da0208e8520000",
+      "symbol": "sdk_profile_osc_end",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x11a09b1e",
+      "file_offset": "0x10592",
+      "length": 8,
+      "before": "5db9c56f30009631",
+      "symbol": "sdk_profile_filter_start",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x11a09bbc",
+      "file_offset": "0x10630",
+      "length": 8,
+      "before": "59b9300096318f31",
+      "symbol": "sdk_profile_filter_end",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x11a09e24",
+      "file_offset": "0x10898",
+      "length": 8,
+      "before": "59b9300096318f31",
+      "symbol": "sdk_profile_voice_end",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d51a698",
+      "file_offset": "0x151a74",
+      "length": 8,
+      "before": "08da0208e8520000",
+      "symbol": "sdk_profile_alt_voice_start",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d51a93a",
+      "file_offset": "0x151d16",
+      "length": 8,
+      "before": "09da0208e8520000",
+      "symbol": "sdk_profile_alt_osc_start",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d51a96c",
+      "file_offset": "0x151d48",
+      "length": 8,
+      "before": "08da0208e8520000",
+      "symbol": "sdk_profile_alt_osc_end",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d51ab9e",
+      "file_offset": "0x151f7a",
+      "length": 8,
+      "before": "300096318f314000",
+      "symbol": "sdk_profile_alt_voice_end",
+      "call": true,
+      "profiling": false
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination range on Element selector initialization",
+      "address": "0x8d53ec60",
+      "file_offset": "0x17603c",
+      "length": 4,
+      "before": "fce340c6",
+      "symbol": "sdk_lfo_range",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination range on Element page",
+      "address": "0x8d53ef50",
+      "file_offset": "0x17632c",
+      "length": 4,
+      "before": "fce3c8c4",
+      "symbol": "sdk_lfo_range",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination range on Random page",
+      "address": "0x8d53ff32",
+      "file_offset": "0x17730e",
+      "length": 4,
+      "before": "fce3d7bc",
+      "symbol": "sdk_lfo_range",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination range on Value page",
+      "address": "0x8d5426b8",
+      "file_offset": "0x179a94",
+      "length": 4,
+      "before": "fce314a9",
+      "symbol": "sdk_lfo_range",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination stepping in parameter locks",
+      "address": "0x8d5ab7ea",
+      "file_offset": "0x1e2bc2",
+      "length": 4,
+      "before": "ffe317ff",
+      "symbol": "sdk_lfo_step",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination stepping in live controls",
+      "address": "0x8d5ab8ce",
+      "file_offset": "0x1e2ca6",
+      "length": 4,
+      "before": "ffe3a5fe",
+      "symbol": "sdk_lfo_step",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO engine destination audio routing",
+      "address": "0x11a03f20",
+      "file_offset": "0xa994",
+      "length": 8,
+      "before": "00de518dd4820000",
+      "symbol": "sdk_lfo_audio",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "Synth engine page titles follow alternate selection",
+      "address": "0x8d545b2e",
+      "file_offset": "0x17cf0a",
+      "length": 4,
+      "before": "fee36705",
+      "symbol": "sdk_synth_title",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Element destination knob icons",
+      "address": "0x8d53f676",
+      "file_offset": "0x176a52",
+      "length": 4,
+      "before": "06e39704",
+      "symbol": "sdk_lfo_element_icon",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Random destination knob icons",
+      "address": "0x8d540b6e",
+      "file_offset": "0x177f4a",
+      "length": 4,
+      "before": "05e31bfa",
+      "symbol": "sdk_lfo_random_icon",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Value destination knob icons",
+      "address": "0x8d5431ca",
+      "file_offset": "0x17a5a6",
+      "length": 4,
+      "before": "05e3ede6",
+      "symbol": "sdk_lfo_value_icon",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Element extra destination icon visibility",
+      "address": "0x8d53f3e8",
+      "file_offset": "0x1767c4",
+      "length": 4,
+      "before": "fce3acca",
+      "symbol": "sdk_lfo_element_name",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Element initial knob icon offset",
+      "address": "0x8d53ecc0",
+      "file_offset": "0x17609c",
+      "length": 8,
+      "before": "504f79c20820b14f",
+      "symbol": "sdk_lfo_element_initial_icon",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO destination encoder click cycle",
+      "address": "0x8c0b38b4",
+      "file_offset": "0xeac74",
+      "length": 8,
+      "before": "00de5a8d58b20000",
+      "symbol": "sdk_lfo_cycle",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Random effective destination label",
+      "address": "0x8d5404b6",
+      "file_offset": "0x177892",
+      "length": 4,
+      "before": "fce345c2",
+      "symbol": "sdk_lfo_label",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "name": "LFO Value effective destination label",
+      "address": "0x8d542da8",
+      "file_offset": "0x17a184",
+      "length": 4,
+      "before": "fce3ccad",
+      "symbol": "sdk_lfo_label",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d5acf42",
+      "file_offset": "0x1e431a",
+      "length": 4,
+      "before": "fee39176",
+      "symbol": "sdk_benchmark_run",
       "call": true
     },
     {

@@ -3,27 +3,36 @@
 ## First, which task is this?
 
 - **Making a machine** (an instrument or effect, a "plugin"): it does not go in
-  this repository. Start a repository of your own from the
-  [machine template](https://github.com/etcetc000/open-xy-machine-template) and
-  follow its README and AGENTS.md. Use this checkout only as the SDK beside it,
-  for example `python ../open-xy/sdk.py test --machine machines/<id>`. Do not
-  add machines to `machines/`, or change `sdk/`, `tooling/` or tests, to make a
-  machine work. If the SDK lacks something it needs, that is a separate SDK
+  this repository, which holds only the SDK and the catalog. Start with
+  `python sdk.py new --repository --id <id> --name "<Name>" --out ../<id>`
+  (`--kind effect` for a send effect), then follow its generated README and
+  AGENTS.md. Read the relevant core machines below as the worked examples.
+  Use this checkout as the SDK beside the new repository,
+  for example `python ../open-xy/sdk.py test --machine .`. Do not
+  add a machine to this repository, or change `sdk/`, `tooling/` or tests, to
+  make a machine work. If the SDK lacks something it needs, that is a separate SDK
   pull request.
 - **Submitting a machine to the builder:** a pull request against `staging` that
   changes only `catalog/machines.json`, adding or updating that machine's one
-  entry ([submitting](https://github.com/etcetc000/open-xy-machine-template/blob/main/SUBMITTING.md),
-  [catalog](docs/catalog.md)). CI refuses a submission from a fork that changes
+  entry ([submission workflow](docs/catalog.md#submit-a-machine)). CI refuses a submission from a fork that changes
   anything else.
 - **Changing the SDK, builder or docs:** branch from `origin/staging` and open the
   pull request against `staging`. `main` only receives releases from `staging`;
   never base work on it or target it.
 
-Examples to read before writing a machine: the bundled machines in `machines/`
-(synths `fm2op` and `macroosc`, effect `ringmod`, sample engine `timestretch`),
-the template's own examples, and
-[Karplus](https://github.com/etcetc000/open-xy-karplus), a machine in its own
-repository published through the catalog.
+This repository holds no machines. Examples to read before writing one are Open-XY's
+[core machines](https://github.com/etcetc000/open-xy-core-machines): synths 2op FM, Macro Osc and Karplus, the Timestretch
+sample engine, and the Ring Mod and Ping Pong send effects, each published
+through the catalog like any other machine.
+
+For machine work, follow the complete [authoring journey](docs/first-machine.md):
+implement and test, offer audition where supported, then prepare a development
+build and propose an authorized hardware test. Follow [hardware profiling](docs/profiling.md)
+to collect the revision-bound CPU readout required for catalog submission.
+If hardware is unavailable, say that validation remains pending; a maintainer
+can measure it. Never treat a successful host check as a measured CPU result or
+hardware acceptance. A sample engine uses the public sample API and Timestretch
+as its worked example; `new` currently scaffolds synths and effects.
 
 ## SDK changes
 
@@ -46,6 +55,8 @@ Read README.md and CONTRIBUTING.md. For native changes also read
   Native changes to this repository require the build and
   [release verification](docs/build.md#release-verification), with no skipped
   required fixtures. Checks must remain active under `python -O`.
+- For mandatory catalog CPU measurements and authorized hardware tests, follow
+  [hardware profiling](docs/profiling.md); host estimates cannot fill the catalog field.
 - Build and verification commands are local. Device operations require a separate
   user instruction. Do not infer measured cycles or recovery from host checks.
 - Keep public docs about current interfaces and behavior. Remove obsolete text
@@ -60,6 +71,7 @@ firmware-containing packages and stock content must live outside every
 checkout, including ignored local/ directories. The one exception is the stock
 instrument catalog, profiles/opxy-1.2.0/content/op1_factory.json, kept for
 development and checked against the profile's hash; never add other stock
-files beside it. The docs use %LOCALAPPDATA%/OPXY-SDK/private/ (Windows) or
-~/Library/Application Support/OPXY-SDK/private/ (macOS); pass external
+files beside it. The docs use %LOCALAPPDATA%/OPXY-SDK/private/ (Windows),
+~/Library/Application Support/OPXY-SDK/private/ (macOS) or
+~/.local/share/OPXY-SDK/private/ (Linux); pass external
 input/output paths to build commands. Never force-add these files or bypass the commit/push guards.
