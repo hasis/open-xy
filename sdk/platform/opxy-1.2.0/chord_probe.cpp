@@ -1,7 +1,8 @@
 // Cherd, the chord machine: a live key on a track running kChordEngine plays a whole chord. The OP-XY's note keys run F to E
 // twice with a notch between the two octaves. The left octave picks the chord's flavor and is not played. In the right
 // octave each key is a chord root by the note it sounds. With no left key held, a root that is in the machine's Key and
-// Scale gets that degree's diatonic chord, any other root a major triad; a left key always overrides.
+// Scale gets that degree's diatonic chord, so the right hand alone plays the right chords; a root outside it gets a
+// diminished or borrowed major chord. A left key always overrides.
 // Stock's note start (8d593a70) and note end (8d593758) take (context, track, note) then stack arguments (nine and two words);
 // every call site is redirected here, and the unchanged stock function runs once for the played note and once for each
 // added one, so the recorder stores the whole chord. A note that is not a held key (a recorded step, MIDI) passes through.
@@ -69,7 +70,7 @@ u32 target(u32 track) {
 
 // The added notes for a root: the picked flavor, or else the chord the Key and Scale give that degree (a triad).
 // Returns how many; sets suffix to the flavor index the display names it by.
-u32 chord_for(u32 track, u32 degree, u32 flavor_position, unsigned char* offsets, u32& suffix) {
+u32 chord_for(u32 track, u32 degree, u32 relative, u32 flavor_position, unsigned char* offsets, u32& suffix) {
     u32 count = 0;
     if (flavor_position) {
         suffix = kLeftFlavor[flavor_position - 1];
@@ -89,8 +90,12 @@ u32 chord_for(u32 track, u32 degree, u32 flavor_position, unsigned char* offsets
         suffix = a == 3 && b == 7 ? 1 : a == 3 && b == 6 ? 10 : a == 4 && b == 8 ? 11 : 0;
         return 2;
     }
-    offsets[0] = 4;
-    offsets[1] = 7;
+    // A root outside the Scale: a diminished chord on the passing notes (a semitone and a tritone above the tonic, and the
+    // leading tone), otherwise a major chord, the borrowed bIII, bVI and bVII in a major key. With the Scale off, all major.
+    const bool passing = scale >= 1 && scale <= 7 && (relative == 1 || relative == 6 || relative == 11);
+    offsets[0] = passing ? 3 : 4;
+    offsets[1] = passing ? 6 : 7;
+    suffix = passing ? 10 : 0;
     return 2;
 }
 }
@@ -114,14 +119,13 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             const u32 root = note;
             u32 degree = 7;
             const u32 scale = eighths(control(track, 1));
-            if (scale >= 1 && scale <= 7) {
-                const u32 relative = (root + 12 - twelfths(control(track, 4))) % 12;
+            const u32 relative = (root + 12 - twelfths(control(track, 4))) % 12;   // semitones above the Key
+            if (scale >= 1 && scale <= 7)
                 for (u32 d = 0; d < 7; ++d)
                     if (kScales[scale - 1][d] == relative) degree = d;
-            }
             unsigned char offsets[4] = {};
             u32 suffix = 0;
-            const u32 count = chord_for(track, degree, last_flavor[track], offsets, suffix);
+            const u32 count = chord_for(track, degree, relative, last_flavor[track], offsets, suffix);
             const u32 to = target(track);
             const u32 result = stock<NoteStart>(kNoteStart)(context, track, root, a3, a4, a5, a6, a7, a8, a9, a10, a11);
             u32 mask = 1;
