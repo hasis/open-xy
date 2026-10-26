@@ -81,5 +81,11 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
     char to[8] = {'h', 'e', 'r', 'e', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
     header(frame, 3, to);
+    // Device test counters: step-entry calls under Tone, record calls under Level (counts since boot, a byte each).
+    for (u32 k = 0; k < 2; ++k) {
+        const u32 n = (packed >> (16 + 8 * k)) & 0xff;
+        char count[4] = {static_cast<char>('0' + n / 100), static_cast<char>('0' + n / 10 % 10), static_cast<char>('0' + n % 10), 0};
+        header(frame, k * 2, count);
+    }
 }
 }

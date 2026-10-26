@@ -14,6 +14,7 @@ opxy::u32 sdk_chord_note_start(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy:
 opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
 opxy::u32 sdk_chord_probe(opxy::u32) __asm__("sdk_chord_probe");
 opxy::u32 sdk_chord_record(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_record");
+opxy::u32 sdk_chord_step(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_step");
 }
 
 namespace {
@@ -31,7 +32,7 @@ const u32 kChords[12][5] = {{4, 7}, {3, 7}, {4, 7, 11}, {3, 7, 10}, {4, 7, 10}, 
 const u32 kChordParameter = 1;
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
 typedef u32 NoteEnd(u32, u32, u32, u32, u32);
-volatile u32 starts, records, added, ends;
+volatile u32 starts, records, steps, added, ends;
 volatile unsigned char held[16][128];   // per played note: its chord type + 1 (low nibble) and target track (high nibble), until released
 volatile u32 roots[16];   // the last note played on each Wrenchord track, plus 0x100 once there is one
 bool chord(u32 track, u32 note) { return track < 16 && note + 14 < 128 && track_engine(track) == kChordEngine; }
@@ -93,4 +94,11 @@ extern "C" u32 sdk_chord_probe(u32 track) {
 extern "C" u32 sdk_chord_record(u32 context, u32 note, u32 track, u32 a3) {
     if (track < 16 && track_engine(track) == kChordEngine) ++records;
     return stock<u32(u32, u32, u32, u32)>(kRecordNote)(context, note, track, a3);
+}
+
+// Stock's note start hands a note typed onto a held step to 8d592e14 (context, track, argument, flag, 0) instead of
+// the recorder. This counts those calls on Wrenchord tracks and passes them on unchanged.
+extern "C" u32 sdk_chord_step(u32 context, u32 track, u32 a2, u32 flag, u32 zero) {
+    if (track < 16 && track_engine(track) == kChordEngine) ++steps;
+    return stock<u32(u32, u32, u32, u32, u32)>(0x8d592e14)(context, track, a2, flag, zero);
 }
