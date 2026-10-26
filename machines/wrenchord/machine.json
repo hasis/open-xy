@@ -2,7 +2,7 @@
   "schema": 1,
   "sdk": "1.0",
   "kind": "synth",
-  "description": "Chord probe: plays a chosen chord from every note, here or on another track.",
+  "description": "Cherd: plays a whole chord from each key, named on screen, here or on another track.",
   "identity": {
     "engine": 42,
     "page": 92

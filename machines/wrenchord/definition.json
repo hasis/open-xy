@@ -16,7 +16,7 @@
     },
     {
       "id": "width",
-      "label": "Width",
+      "label": "Chord",
       "default": 0.5,
       "mapping": {
         "kind": "linear",
@@ -38,7 +38,7 @@
     },
     {
       "id": "hue",
-      "label": "Hue",
+      "label": "Target",
       "default": 0.1,
       "mapping": {
         "kind": "linear",
@@ -205,13 +205,13 @@
     "sharedBytes": 0,
     "outputPeakQ31": 1431655764,
     "display": {
-      "stateBytes": 64,
+      "stateBytes": 4,
       "stateAlignment": 4,
-      "paths": 4,
-      "points": 64,
-      "nodes": 13,
-      "texts": 0,
-      "palette": 9
+      "paths": 0,
+      "points": 0,
+      "nodes": 24,
+      "texts": 2,
+      "palette": 4
     }
   }
 }
