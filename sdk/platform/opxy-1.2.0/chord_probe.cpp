@@ -17,6 +17,7 @@ opxy::u32 sdk_chord_probe(opxy::u32) __asm__("sdk_chord_probe");
 
 namespace {
 using opxy::u32;
+using opxy::i32;
 using namespace opxy::platform;
 const u32 kChordEngine = 42;          // the probe machine's engine number in its layout
 const u32 kNoteStart = 0x8d593a70, kNoteEnd = 0x8d593758;
@@ -27,12 +28,16 @@ typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32
 typedef u32 NoteEnd(u32, u32, u32, u32, u32);
 volatile u32 starts, added, ends;
 bool chord(u32 track, u32 note) { return track < 16 && note + 7 < 128 && track_engine(track) == kChordEngine; }
-// Where the added notes go: the next track when it runs another synth, else the same track.
+// Where the added notes go, from the Wrenchord track's Hue control (its fourth parameter, slot 3): at the bottom
+// of its range the same track, otherwise track 2..8 in eighths. A target that runs no engine stays on the same track.
+// Stock's parameter getter (state, track, index, 1), which 8d4d7c60 calls for each slot; it reads the live value
+// without taking a lock, unlike 8d4d7c60, which also rewrites a GUI-side vector.
+const u32 kParameterState = 0x86bd9f38, kParameter = 0x8d5aad0c;
 u32 target(u32 track) {
-    const u32 next = track + 1;
-    if (next >= kTracks) return track;
-    const u32 engine = track_engine(next);
-    return engine == kNoEngine || engine == kChordEngine ? track : next;
+    const i32 hue = stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, 3, 1);
+    const u32 pick = hue < 0 ? 0 : static_cast<u32>(hue) >> 28;   // 0..7 in eighths of the range
+    if (pick == 0 || pick >= kTracks || track_engine(pick) == kNoEngine) return track;
+    return pick;
 }
 }
 
@@ -57,9 +62,10 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
 }
 
 // What the probe's display reads in place of the release serial: recording notes, queued recorder events,
-// note starts and added notes, a byte each.
+// note starts and the target track (0 for the same one), a byte each.
 extern "C" u32 sdk_chord_probe(u32 track) {
     if (track >= 16 || track_engine(track) != kChordEngine) return 0;
     const u32 queued = (word(kRecordQueue + 8) - word(kRecordQueue + 4)) / 0x2c;
-    return (byte(kRecordingNotes) & 0xff) | (queued & 0xff) << 8 | (starts & 0xff) << 16 | (added & 0xff) << 24;
+    const u32 to = target(track) == track ? 0 : target(track) + 1;   // 1-based track, 0 for the same track
+    return (byte(kRecordingNotes) & 0xff) | (queued & 0xff) << 8 | (starts & 0xff) << 16 | to << 24;
 }

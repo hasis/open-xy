@@ -123,7 +123,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     place(frame, 10, bx, by, size, hue, stroke);                                  // neon glow
     place(frame, 11, bx, by, size, 4 + hue, stroke);                              // bright core
     place(frame, 12, bx + 11 * size, by - 21 * size, size, 0, keep);              // eye
-    // Chord probe: the packed counters, as the value shown under each control (Tone Rec, Width Queue, Level Starts, Hue Added).
+    // Chord probe: the packed counters, as the value shown under each control (Tone Rec, Width Queue, Level Starts, Hue Target: 0 is this track, else its number).
     for (u32 k = 0; k < 4; ++k) {
         u32 n = (input.note_off_serial >> (8 * k)) & 0xff;
         char text[4] = {static_cast<char>('0' + n / 100), static_cast<char>('0' + n / 10 % 10), static_cast<char>('0' + n % 10), 0};
