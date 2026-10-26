@@ -104,7 +104,7 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
                    opxy::Parameters p, opxy::Pitch pitch) {
     static_assert(opxy::block_frames % control_period == 0, "control period must divide the block");
     const i32 level = nonnegative(p[2]);
-    const i32 detune = multiply(nonnegative(p[4]), 31000000);       // up to ~25 cents, as a fraction of the step
+    const i32 detune = multiply(644245094, 31000000);       // up to ~25 cents, as a fraction of the step
     const i32 sub = nonnegative(p[5]);
     const i32 motion = nonnegative(p[6]);
     const i32 drive = nonnegative(p[7]);
@@ -116,7 +116,7 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
         const i32 swing = multiply(sweep, motion);
 
         // Pulse width: Width sets the duty from 25% to 75%; Motion swings it by up to 12.5% either way.
-        const u32 width = 0x40000000u + static_cast<u32>(nonnegative(p[1])) + static_cast<u32>(multiply(swing, 0x10000000));
+        const u32 width = 0x40000000u + 0x40000000u + static_cast<u32>(multiply(swing, 0x10000000));
 
         // Cutoff: 40 Hz * 2^(10 * Tone + 1.5 * bloom + a swing of up to an octave) plus key tracking (~60% of pitch).
         const u32 octaves = (2u << 26) + static_cast<u32>(multiply(v.cutoff, 10 << 26))

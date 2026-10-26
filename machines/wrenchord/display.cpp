@@ -6,121 +6,147 @@ using opxy::i32;
 using opxy::u32;
 using namespace opxy::draw;
 
-// Chord names, flats as on the Orchid. Types are the knob's order and must match kChords in
-// sdk/platform/opxy-1.2.0/chord_probe.cpp, which plays them: the semitones above the root are repeated here.
-const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
-const char* const suffixes[12] = {"", "m", "maj7", "m7", "7", "add9", "m9", "maj9", "sus2", "sus4", "dim", "aug"};
-const u32 intervals[12][4] = {{4, 7}, {3, 7}, {4, 7, 11}, {3, 7, 10}, {4, 7, 10}, {4, 7, 14}, {3, 7, 10, 14}, {4, 7, 11, 14},
-                              {2, 7}, {5, 7}, {3, 6}, {4, 8}};
-// The key of the left octave that picks each type: the white keys take the common ones.
-const u32 flavor_key[12] = {0, 2, 4, 5, 7, 9, 1, 11, 3, 6, 8, 10};
+// The OP-XY's own screen is a dot matrix, so everything here is dots, in greys: the root letter in 5 x 7 dots, a flat in
+// 3 x 5, the chord's flavor as one or two 5 x 5 glyphs, and the keyboard one dot per key.
+// Palette: 0 unlit, 1 chord tone, 2 root or picked flavor.
+const u32 unlit = 0, tone_shade = 1, strong = 2;
 
-// Palette: 0 unlit dot, 1 lit dot, 2 root or picked flavor.
-const u32 unlit = 0, lit = 1, accent = 2;
-
-// The OP-XY's own screen is a dot matrix, so everything here is dots. The keyboard is two octaves with a notch between
-// them as on the unit: a row of white keys, a row of black keys above, one dot each. The left octave shows the picked
-// flavor, the right octave the chord's notes. The root letter is a 5 x 7 dot glyph, a flat a small 3 x 5 one.
+// The unit's note keys run F to E twice with a notch between the octaves: the left octave shows which flavor is picked,
+// the right octave which notes the chord plays (as the notes those keys sound). White keys in a bottom row, black above.
 const i32 key_x = 52, white_step = 28, notch = 12, white_y = 196, black_y = 170;
-const u32 white_pc[7] = {0, 2, 4, 5, 7, 9, 11};
-const u32 black_pc[5] = {1, 3, 6, 8, 10};
-const u32 black_after[5] = {0, 1, 3, 4, 5};   // the white key each black key sits to the right of
-const u32 first_letter_dot = 24, letter_dots = 20, first_flat_dot = 44, flat_dots = 8;
-const i32 letter_pitch = 12, flat_pitch = 8, letter_top = 44;
+const u32 white_position[7] = {0, 2, 4, 6, 7, 9, 11};      // key position within an octave (0 = F) of each white key
+const u32 black_position[5] = {1, 3, 5, 8, 10};
+const u32 black_after[5] = {0, 1, 2, 4, 5};                // the white key each black key sits to the right of
+const u32 first_letter_dot = 24, letter_dots = 20, first_flat_dot = 44, flat_dots = 8, first_flavor_dot = 52, flavor_dots = 28;
+const i32 letter_pitch = 12, flat_pitch = 8, glyph_pitch = 7, letter_top = 44;
 
-// Rows of 5 bits, top to bottom, for A to G; and the flat.
+// Names, flats as on the Orchid; the flavor tokens in the order of kFlavors in sdk/platform/opxy-1.2.0/chord_probe.cpp
+// (major, minor, maj7, min7, dominant 7, add9, min9, maj9, sus2, sus4, dim, aug); scale names for the header.
+const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
+const char* const tokens[12] = {"", "m", "M7", "m7", "7", "a9", "m9", "M9", "s2", "s4", "d", "+"};
+const char* const scale_names[8] = {"off", "major", "minor", "dorian", "mixo", "lydian", "phryg", "harm"};
+
+// Rows of 5 bits, top to bottom: the letters A to G, the flat, and the flavor glyphs.
 const unsigned char letters[7][7] = {
-    {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11},   // A
-    {0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e},   // B
-    {0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e},   // C
-    {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e},   // D
-    {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f},   // E
-    {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10},   // F
-    {0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0e}};  // G
+    {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11}, {0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e}, {0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e},
+    {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e}, {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f}, {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10},
+    {0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0e}};
 const unsigned char flat[5] = {0x4, 0x4, 0x6, 0x5, 0x6};
+const unsigned char glyph_m[5] = {0x00, 0x1a, 0x15, 0x15, 0x15}, glyph_big_m[5] = {0x11, 0x1b, 0x15, 0x11, 0x11},
+                    glyph_7[5] = {0x1f, 0x02, 0x04, 0x08, 0x08}, glyph_9[5] = {0x0e, 0x11, 0x0f, 0x01, 0x0e},
+                    glyph_2[5] = {0x0e, 0x11, 0x06, 0x08, 0x1f}, glyph_4[5] = {0x06, 0x0a, 0x12, 0x1f, 0x02},
+                    glyph_a[5] = {0x0e, 0x01, 0x0f, 0x11, 0x0f}, glyph_s[5] = {0x0f, 0x10, 0x0e, 0x01, 0x1e},
+                    glyph_d[5] = {0x01, 0x01, 0x0f, 0x11, 0x0f}, glyph_plus[5] = {0x04, 0x04, 0x1f, 0x04, 0x04};
+
+static inline const unsigned char* flavor_glyph(char c) {
+    switch (c) {
+        case 'm': return glyph_m;
+        case 'M': return glyph_big_m;
+        case '7': return glyph_7;
+        case '9': return glyph_9;
+        case '2': return glyph_2;
+        case '4': return glyph_4;
+        case 'a': return glyph_a;
+        case 's': return glyph_s;
+        case 'd': return glyph_d;
+        default: return glyph_plus;
+    }
+}
 
 static inline i32 white_x(u32 index) { return key_x + static_cast<i32>(index) * white_step + (index >= 7 ? notch : 0); }
 
-// Lights the dots of a glyph from a pool of nodes and parks the rest.
-template <u32 Rows, u32 Columns>
-static inline void glyph(Frame& frame, u32 first, u32 pool, const unsigned char (&rows)[Rows], i32 x, i32 y, i32 pitch) {
-    u32 used = 0;
-    for (u32 r = 0; r < Rows; ++r)
-        for (u32 c = 0; c < Columns; ++c)
-            if (rows[r] >> (Columns - 1 - c) & 1 && used < pool)
-                place(frame, first + used++, (x + static_cast<i32>(c) * pitch) * unit, (y + static_cast<i32>(r) * pitch) * unit, unit, lit,
-                      fill_and_stroke);
+// Lights the dots of one glyph from a pool of nodes, continuing at `used`; returns the new count.
+static inline u32 glyph(Frame& frame, u32 first, u32 pool, u32 used, const unsigned char* rows, u32 row_count, u32 columns, i32 x, i32 y,
+                        i32 pitch) {
+    for (u32 r = 0; r < row_count; ++r)
+        for (u32 c = 0; c < columns; ++c)
+            if (rows[r] >> (columns - 1 - c) & 1 && used < pool)
+                place(frame, first + used++, (x + static_cast<i32>(c) * pitch) * unit, (y + static_cast<i32>(r) * pitch) * unit, unit,
+                      strong, fill_and_stroke);
+    return used;
+}
+static inline void park(Frame& frame, u32 first, u32 pool, u32 used) {
     for (; used < pool; ++used) hide(frame, first + used);
 }
+static inline void text_header(Frame& frame, u32 position, const char* text) { header(frame, position, text); }
 }
 
 static inline void display_reset(DisplayState& state) { state.init = 0; }
 
 static inline void display(DisplayState&, const opxy::draw::Input& input, Frame& frame) {
     const u32 packed = input.note_off_serial;
-    const u32 root = (packed >> 7 & 1) ? (packed & 0x7f) % 12 : 0;         // C until a key has been played
-    u32 type = packed >> 8 & 15;
-    if (type > 11) type = 11;
-    const u32 target = packed >> 12 & 15;
+    const u32 root_note = packed & 0x7f, mask = packed >> 7 & 0xfff;
+    u32 suffix = packed >> 19 & 0xf;
+    if (suffix > 11) suffix = 11;
+    const u32 target = packed >> 23 & 0xf, flavor = packed >> 27 & 0x1f;
+    const bool chord = mask != 0;                   // nothing to name before the first chord
+    const u32 root = root_note % 12;
 
-    // Which pitch classes the chord plays.
-    bool tone[12] = {};
-    tone[root] = true;
-    for (u32 k = 0; k < 4 && intervals[type][k]; ++k) tone[(root + intervals[type][k]) % 12] = true;
-
+    // The keyboard. Position j (0 = F) sounds pitch class (5 + j) % 12.
     for (u32 octave = 0; octave < 2; ++octave) {
         for (u32 w = 0; w < 7; ++w) {
-            const u32 pc = white_pc[w];
+            const u32 j = white_position[w], pc = (5 + j) % 12;
             u32 shade = unlit;
-            if (octave == 0 ? pc == flavor_key[type] : tone[pc]) shade = (octave == 0 || pc == root) ? accent : lit;
+            if (octave == 0) { if (flavor == j + 1) shade = strong; }
+            else if (chord && mask >> ((pc + 12 - root) % 12) & 1) shade = pc == root ? strong : tone_shade;
             place(frame, octave * 7 + w, white_x(octave * 7 + w) * unit, white_y * unit, unit, shade, fill_and_stroke);
         }
         for (u32 b = 0; b < 5; ++b) {
-            const u32 pc = black_pc[b];
+            const u32 j = black_position[b], pc = (5 + j) % 12;
             u32 shade = unlit;
-            if (octave == 0 ? pc == flavor_key[type] : tone[pc]) shade = (octave == 0 || pc == root) ? accent : lit;
-            place(frame, 14 + octave * 5 + b, (white_x(octave * 7 + black_after[b]) + white_step / 2) * unit, black_y * unit, unit,
-                  shade, fill_and_stroke);
+            if (octave == 0) { if (flavor == j + 1) shade = strong; }
+            else if (chord && mask >> ((pc + 12 - root) % 12) & 1) shade = pc == root ? strong : tone_shade;
+            place(frame, 14 + octave * 5 + b, (white_x(octave * 7 + black_after[b]) + white_step / 2) * unit, black_y * unit, unit, shade,
+                  fill_and_stroke);
         }
     }
 
-    // The chord's name, centred: the root letter in dots, a flat beside it, the quality raised after it in the stock font.
+    // The chord's name, centred: the root letter large, a flat and the flavor raised beside it, all in dots.
     const char* name = root_names[root];
-    const char* quality = suffixes[type];
+    const char* token = tokens[suffix];
     const bool has_flat = name[1] == 'b';
-    u32 quality_length = 0;
-    while (quality[quality_length]) ++quality_length;
-    const i32 letter_width = 4 * letter_pitch + 10, flat_width = 2 * flat_pitch + 6, quality_width = static_cast<i32>(quality_length) * 22;
-    const i32 total = letter_width + (has_flat ? 6 + flat_width : 0) + (quality_length ? 10 + quality_width : 0);
-    i32 x = (480 - total) / 2;
-    glyph<7, 5>(frame, first_letter_dot, letter_dots, letters[name[0] - 'A'], x, letter_top, letter_pitch);
-    x += letter_width;
-    if (has_flat) {
-        x += 6;
-        glyph<5, 3>(frame, first_flat_dot, flat_dots, flat, x, letter_top, flat_pitch);
-        x += flat_width;
+    u32 token_length = 0;
+    while (token[token_length]) ++token_length;
+    if (!chord) {
+        park(frame, first_letter_dot, letter_dots, 0);
+        park(frame, first_flat_dot, flat_dots, 0);
+        park(frame, first_flavor_dot, flavor_dots, 0);
     } else {
-        for (u32 i = 0; i < flat_dots; ++i) hide(frame, first_flat_dot + i);
+        const i32 letter_width = 4 * letter_pitch + 10, flat_width = 2 * flat_pitch + 6, glyph_width = 4 * glyph_pitch + 6;
+        const i32 total = letter_width + (has_flat ? 6 + flat_width : 0) +
+                          (token_length ? 8 + static_cast<i32>(token_length) * glyph_width + static_cast<i32>(token_length - 1) * 4 : 0);
+        i32 x = (480 - total) / 2 + 5;
+        park(frame, first_letter_dot, letter_dots, glyph(frame, first_letter_dot, letter_dots, 0, letters[name[0] - 'A'], 7, 5, x, letter_top, letter_pitch));
+        x += letter_width;
+        if (has_flat) {
+            x += 6;
+            park(frame, first_flat_dot, flat_dots, glyph(frame, first_flat_dot, flat_dots, 0, flat, 5, 3, x, letter_top, flat_pitch));
+            x += flat_width;
+        } else {
+            park(frame, first_flat_dot, flat_dots, 0);
+        }
+        u32 used = 0;
+        x += 8;
+        for (u32 i = 0; i < token_length; ++i) {
+            used = glyph(frame, first_flavor_dot, flavor_dots, used, flavor_glyph(token[i]), 5, 5, x, letter_top, glyph_pitch);
+            x += glyph_width + 4;
+        }
+        park(frame, first_flavor_dot, flavor_dots, used);
     }
-    if (quality_length) text(frame, 0, (x + 10) * unit, (letter_top + 30) * unit, unit * 2, quality);
-    else text(frame, 0, hidden_x * unit, hidden_y * unit, unit, "");
 
-    // Under the knobs: the chord's full name over the Chord position, the target track over Target, and the device test
-    // counters (step-entry calls under Tone, record calls under Level; counts since boot, a byte each).
-    char full[8];
-    u32 n = 0;
-    for (u32 i = 0; name[i] && n < 7; ++i) full[n++] = name[i];
-    for (u32 i = 0; quality[i] && n < 7; ++i) full[n++] = quality[i];
-    full[n] = 0;
-    header(frame, 1, full);
-    char to[8] = {'h', 'e', 'r', 'e', 0};
-    if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
-    header(frame, 3, to);
-    for (u32 k = 0; k < 2; ++k) {
-        const u32 count_value = (packed >> (16 + 8 * k)) & 0xff;
-        char count[4] = {static_cast<char>('0' + count_value / 100), static_cast<char>('0' + count_value / 10 % 10),
-                         static_cast<char>('0' + count_value % 10), 0};
-        header(frame, k * 2, count);
+    // Under the knobs: the scale's name over the Scale position, and over the fourth position either the Target track or the
+    // Key, whichever that encoder is showing. An empty string keeps the stock value.
+    if (input.shown[1] == 1) {
+        const u32 scale = input.slots[1] < 0 ? 0 : static_cast<u32>(input.slots[1]) >> 28;
+        text_header(frame, 1, scale_names[scale]);
+    }
+    if (input.shown[3] == 4) {
+        const u32 key = input.slots[4] < 0 ? 0 : ((static_cast<u32>(input.slots[4]) >> 16) * 12) >> 15;
+        text_header(frame, 3, root_names[key]);
+    } else {
+        char to[8] = {'h', 'e', 'r', 'e', 0};
+        if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
+        text_header(frame, 3, to);
     }
 }
 }
