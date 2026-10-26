@@ -13,6 +13,7 @@ opxy::u32 sdk_chord_note_start(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy:
                                opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_start");
 opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
 opxy::u32 sdk_chord_probe(opxy::u32) __asm__("sdk_chord_probe");
+opxy::u32 sdk_chord_record(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_record");
 }
 
 namespace {
@@ -21,15 +22,14 @@ using opxy::i32;
 using namespace opxy::platform;
 const u32 kChordEngine = 42;          // the probe machine's engine number in its layout
 const u32 kNoteStart = 0x8d593a70, kNoteEnd = 0x8d593758;
-const u32 kRecordingNotes = 0x860c9120;   // recorder.cpp: count of notes being recorded (limit 20)
-const u32 kRecordQueue = 0x860c9010;      // recorder.cpp: pending events, +4 first, +8 end, 0x2c bytes each
+const u32 kRecordNote = 0x8d591fc4;
 // The added notes above the played one, in semitones, by chord type (zero ends a row): major, minor, maj7, min7,
 // dominant 7, add9, min9, maj9. The Motion control (slot 6) picks the type in eighths of its range.
 const u32 kChords[8][5] = {{4, 7}, {3, 7}, {4, 7, 11}, {3, 7, 10}, {4, 7, 10}, {4, 7, 14}, {3, 7, 10, 14}, {4, 7, 11, 14}};
 const u32 kChordParameter = 6;
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
 typedef u32 NoteEnd(u32, u32, u32, u32, u32);
-volatile u32 starts, added, ends;
+volatile u32 starts, records, added, ends;
 bool chord(u32 track, u32 note) { return track < 16 && note + 14 < 128 && track_engine(track) == kChordEngine; }
 u32 chord_type(u32 track) {
     const i32 value = stock<i32(u32, u32, u32, u32)>(0x8d5aad0c)(0x86bd9f38, track, kChordParameter, 1);
@@ -50,7 +50,7 @@ u32 target(u32 track) {
 
 extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7,
                                     u32 a8, u32 a9, u32 a10, u32 a11) {
-    ++starts;
+    if (track < 16 && track_engine(track) == kChordEngine) ++starts;
     const u32 result = stock<NoteStart>(kNoteStart)(context, track, note, a3, a4, a5, a6, a7, a8, a9, a10, a11);
     if (chord(track, note))
         for (const u32* offset = kChords[chord_type(track)]; *offset; ++offset) {
@@ -69,11 +69,17 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
     return result;
 }
 
-// What the probe's display reads in place of the release serial: recording notes, queued recorder events,
-// the chord type and the target track (0 for the same one), a byte each.
+// What the probe's display reads in place of the release serial: record calls, note starts, the chord type
+// and the target track (0 for the same one), a byte each.
 extern "C" u32 sdk_chord_probe(u32 track) {
     if (track >= 16 || track_engine(track) != kChordEngine) return 0;
-    const u32 queued = (word(kRecordQueue + 8) - word(kRecordQueue + 4)) / 0x2c;
     const u32 to = target(track) == track ? 0 : target(track) + 1;   // 1-based track, 0 for the same track
-    return (byte(kRecordingNotes) & 0xff) | (queued & 0xff) << 8 | (chord_type(track) & 0xff) << 16 | to << 24;
+    return (records & 0xff) | (starts & 0xff) << 8 | (chord_type(track) & 0xff) << 16 | to << 24;
+}
+
+// Stock's note start records the note through 8d591fc4 (context, note, track, argument) when recording is armed;
+// this counts those calls on Wrenchord tracks and passes them on unchanged.
+extern "C" u32 sdk_chord_record(u32 context, u32 note, u32 track, u32 a3) {
+    if (track < 16 && track_engine(track) == kChordEngine) ++records;
+    return stock<u32(u32, u32, u32, u32)>(kRecordNote)(context, note, track, a3);
 }
