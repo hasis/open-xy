@@ -203,7 +203,7 @@
     "voiceAlignment": 4,
     "voiceCapacity": 128,
     "sharedBytes": 0,
-    "outputPeakQ31": 730144440,
+    "outputPeakQ31": 1431655764,
     "display": {
       "stateBytes": 64,
       "stateAlignment": 4,

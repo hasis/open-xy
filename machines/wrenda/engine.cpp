@@ -142,7 +142,7 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
             v.sub += step >> 1;
             v.pole[0] = multiply(v.pole[0], keep) + multiply(x, g);
             v.pole[1] = multiply(v.pole[1], keep) + multiply(v.pole[0], g);
-            output[i] = multiply(v.pole[1], level) >> 1;
+            output[i] = multiply(v.pole[1], level);   // twice the first draft: a chord peaks near Oberon's
         }
     }
 }
