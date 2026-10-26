@@ -60,7 +60,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
         // The release replays exactly this chord and target, even if the controls move while the key is down.
         const u32 type = chord_type(track), to = target(track);
         roots[track] = note | 0x100;
-        held[track][note] = static_cast<unsigned char>(type + 1 | to << 4);
+        held[track][note] = static_cast<unsigned char>((type + 1) | (to << 4));
         for (const u32* offset = kChords[type]; *offset; ++offset) {
             ++added;
             stock<NoteStart>(kNoteStart)(context, to, note + *offset, a3, a4, a5, a6, a7, a8, a9, a10, a11);
@@ -85,7 +85,7 @@ extern "C" u32 sdk_chord_probe(u32 track) {
     if (track >= 16 || track_engine(track) != kChordEngine) return 0;
     const u32 to = target(track) == track ? 0 : target(track) + 1;   // 1-based track, 0 for the same track
     const u32 root = roots[track];                                   // note | 0x100 once one has been played
-    return (root & 0x7f) | (root >> 8 & 1) << 7 | (chord_type(track) & 0xf) << 8 | (to & 0xf) << 12;
+    return (root & 0x7f) | ((root >> 8 & 1) << 7) | ((chord_type(track) & 0xf) << 8) | ((to & 0xf) << 12);
 }
 
 // Stock's note start records the note through 8d591fc4 (context, note, track, argument) when recording is armed;
