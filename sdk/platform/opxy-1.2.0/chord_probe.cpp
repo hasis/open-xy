@@ -24,9 +24,9 @@ const u32 kChordEngine = 42;          // the probe machine's engine number in it
 const u32 kNoteStart = 0x8d593a70, kNoteEnd = 0x8d593758;
 const u32 kRecordNote = 0x8d591fc4;
 // The added notes above the played one, in semitones, by chord type (zero ends a row): major, minor, maj7, min7,
-// dominant 7, add9, min9, maj9. The Motion control (slot 6) picks the type in eighths of its range.
+// dominant 7, add9, min9, maj9. The Width control (slot 1) picks the type in eighths of its range.
 const u32 kChords[8][5] = {{4, 7}, {3, 7}, {4, 7, 11}, {3, 7, 10}, {4, 7, 10}, {4, 7, 14}, {3, 7, 10, 14}, {4, 7, 11, 14}};
-const u32 kChordParameter = 6;
+const u32 kChordParameter = 1;
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
 typedef u32 NoteEnd(u32, u32, u32, u32, u32);
 volatile u32 starts, records, added, ends;
