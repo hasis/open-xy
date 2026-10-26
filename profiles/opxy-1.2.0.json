@@ -1043,6 +1043,195 @@
       "call": true
     },
     {
+      "kind": "hook",
+      "address": "0x8d57c0ba",
+      "file_offset": "0x1b3496",
+      "length": 4,
+      "before": "00e3dbbc",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d57c778",
+      "file_offset": "0x1b3b54",
+      "length": 4,
+      "before": "00e37cb9",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d58baea",
+      "file_offset": "0x1c2ec6",
+      "length": 4,
+      "before": "00e3c33f",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d58bddc",
+      "file_offset": "0x1c31b8",
+      "length": 4,
+      "before": "00e34a3e",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d58c416",
+      "file_offset": "0x1c37f2",
+      "length": 4,
+      "before": "00e32d3b",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d58c4a4",
+      "file_offset": "0x1c3880",
+      "length": 4,
+      "before": "00e3e63a",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d591d4a",
+      "file_offset": "0x1c9126",
+      "length": 4,
+      "before": "00e3930e",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d59269e",
+      "file_offset": "0x1c9a7a",
+      "length": 4,
+      "before": "00e3e909",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d59315c",
+      "file_offset": "0x1ca538",
+      "length": 4,
+      "before": "00e38a04",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d5932c4",
+      "file_offset": "0x1ca6a0",
+      "length": 4,
+      "before": "00e3d603",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d5940ca",
+      "file_offset": "0x1cb4a6",
+      "length": 4,
+      "before": "ffe3d3fc",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d57c7ee",
+      "file_offset": "0x1b3bca",
+      "length": 4,
+      "before": "00e3b5b7",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d592532",
+      "file_offset": "0x1c990e",
+      "length": 4,
+      "before": "00e31309",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d592c36",
+      "file_offset": "0x1ca012",
+      "length": 4,
+      "before": "00e39105",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d592da4",
+      "file_offset": "0x1ca180",
+      "length": 4,
+      "before": "00e3da04",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d592ed6",
+      "file_offset": "0x1ca2b2",
+      "length": 4,
+      "before": "00e34104",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d592fd6",
+      "file_offset": "0x1ca3b2",
+      "length": 4,
+      "before": "00e3c103",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d5930d2",
+      "file_offset": "0x1ca4ae",
+      "length": 4,
+      "before": "00e34303",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d593248",
+      "file_offset": "0x1ca624",
+      "length": 4,
+      "before": "00e38802",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d5933b8",
+      "file_offset": "0x1ca794",
+      "length": 4,
+      "before": "00e3d001",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d593a66",
+      "file_offset": "0x1cae42",
+      "length": 4,
+      "before": "ffe379fe",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
       "kind": "startup",
       "name": "Boot-screen version label",
       "address": "0x8c0b9114",

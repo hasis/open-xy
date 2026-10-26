@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "sdk": "1.0",
+  "kind": "synth",
+  "description": "Chord probe: plays a major triad from every note and shows what the recorder sees (Tone Rec, Width Queue, Level Starts, Hue Added).",
+  "identity": {
+    "engine": 42,
+    "page": 92
+  }
+}
