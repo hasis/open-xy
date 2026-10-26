@@ -198,6 +198,8 @@ def main(argv=None):
     parser.add_argument('--personal', action='store_true',
                         help='a kit for your own collection on any pinned host, without release verification')
     native.add_collection_arguments(parser)
+    parser.add_argument('--layout', type=Path,
+                        help="the machine numbers your OP-XY's projects use: the layout.json of your last build")
     args = parser.parse_args(argv)
     try:
         if not args.personal:
@@ -207,14 +209,15 @@ def main(argv=None):
         parser.exit(1, 'ERROR: ' + str(error) + '\n')
     try:
         # Refuse an unreviewed machine before the long build, not after it.
-        catalog_sources(native.configuration(native.selected_collection(args))[1], args.personal)
+        layout = native.read_layout(args.layout) if args.layout else None
+        catalog_sources(native.configuration(native.selected_collection(args), layout)[1], args.personal)
     except ValueError as error:
         parser.exit(1, 'ERROR: ' + str(error) + '\n')
     out = fresh_output(args.out)
     try:
         package = out / 'source'
         native.build(package, Path(args.toolchain), Path(args.compiler),
-                     Path(args.stock_os), Path(args.stock_content), native.selected_collection(args))
+                     Path(args.stock_os), Path(args.stock_content), native.selected_collection(args), layout)
         options = []
         for name in ('toolchain', 'compiler', 'stock_os', 'stock_content'):
             options += ['--' + name.replace('_', '-'), str(Path(getattr(args, name)).resolve())]
