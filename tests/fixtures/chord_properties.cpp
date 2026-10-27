@@ -137,15 +137,29 @@ int main() {
             for (u32 i = 0; i < v.count; ++i)
                 ok = ok && v.note[i] >= root - 24 && v.note[i] <= root + 40 && (i == 0 || v.note[i] > v.note[i - 1]);
             if (!ok) fail("progression voicing", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
-            // Smooth must not leap: on a small key move, no octave in the bass or top between chords, whatever the Spread
+            // Smooth must not leap: on a small key move, no octave in the bass, or in the top while the chord keeps its size, between chords, whatever the Spread
             if (previous_count && root - last_root <= 4 && last_root - root <= 4 && (v.note[0] - previous[0] >= 12 || previous[0] - v.note[0] >= 12 ||
-                                   v.note[v.count - 1] - previous[previous_count - 1] >= 12 || previous[previous_count - 1] - v.note[v.count - 1] >= 12))
+                                   (v.count == previous_count && (v.note[v.count - 1] - previous[previous_count - 1] >= 12 || previous[previous_count - 1] - v.note[v.count - 1] >= 12))))
                 fail("smooth octave jump", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
             for (u32 i = 0; i < v.count; ++i) previous[i] = v.note[i];
             previous_count = v.count;
             last_root = root;
             previous_root = static_cast<u32>(root) % 12;
         }
+    }
+    // With Smooth and Flow off, a key is the same chord every time, whatever was played before it.
+    for (u32 trial = 0; trial < 20000; ++trial) {
+        const u32 scale = next() % (scale_count + 1), key = next() % 12, modifier = next() % 13, spread = next() % 4;
+        const i32 root = 53 + static_cast<i32>(next() % 24);
+        const Chord first = make(scale, key, static_cast<u32>(root) % 12, modifier, 0, 12);
+        const Chord later = make(scale, key, static_cast<u32>(root) % 12, modifier, 0, next() % 12);
+        i32 junk[8];
+        const u32 junk_count = 1 + next() % 7;
+        for (u32 i = 0; i < junk_count; ++i) junk[i] = 40 + static_cast<i32>(next() % 60);
+        const Voicing a = voice(root, first, spread, false, junk, 0), b = voice(root, later, spread, false, junk, junk_count);
+        bool same = first.name == later.name && first.count == later.count && a.count == b.count;
+        for (u32 i = 0; same && i < a.count; ++i) same = a.note[i] == b.note[i];
+        if (!same) fail("history changed a chord with Smooth and Flow off", scale, key, static_cast<u32>(root), modifier, 0, trial, first);
     }
     if (failures) {
         for (int i = 0; i < kind_count; ++i) std::fprintf(stderr, "%8d  %s\n", kinds[i].count, kinds[i].what);

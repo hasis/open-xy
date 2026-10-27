@@ -251,7 +251,7 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
     u32 best_count = 0;
     i32 best_cost = 1 << 30;
     const bool leading = smooth && previous_count;
-    for (u32 k = 0; k < (leading ? n : 1); ++k)
+    for (u32 k = 0; k < (leading ? (n < 3 ? n : 3) : 1); ++k)   // inversions stop at the fifth in the bass: a seventh or ninth down there sounds like another chord
         for (i32 shift = leading ? -12 : 0; shift <= (leading ? 12 : 0); shift += 12) {
             i32 tones[8];
             for (u32 i = 0; i < n; ++i) tones[i] = base[i] + (i < k ? 12 : 0) + shift;
