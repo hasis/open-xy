@@ -98,6 +98,16 @@ int main() {
     expect("phrygian dominant Db", 10, 0, 1, none, n_major, {4, 7});
     expect("locrian Cdim", 7, 0, 0, none, n_dim, {3, 6});
     expect("locrian Cm7b5", 7, 0, 0, seventh, n_m7b5, {3, 6, 10});
+    // The scales after the first sixteen zones: harmonic major (17), lydian dominant (18), altered (19), hungarian minor (21), hirajoshi (23).
+    expect("hmaj Ddim", 17, 0, 2, none, n_dim, {3, 6});
+    expect("hmaj Abaug", 17, 0, 8, none, n_aug, {4, 8});
+    expect("hmaj Abmaj7#5", 17, 0, 8, seventh, n_maj7s5, {4, 8, 11});
+    expect("lydian dominant Edim", 18, 0, 4, none, n_dim, {3, 6});
+    expect("altered Eaug", 19, 0, 4, none, n_aug, {4, 8});
+    expect("altered Dbm", 19, 0, 1, none, n_minor, {3, 7});
+    expect("hungarian minor Cm", 21, 0, 0, none, n_minor, {3, 7});
+    expect("hungarian minor D(b5)", 21, 0, 2, none, n_b5, {4, 6});
+    expect("hirajoshi Gsus4", 23, 0, 7, none, n_sus4, {5, 7});
     // Flow 1: the fifth takes its flat seventh, a root a fifth under the last takes its seventh (a resolution).
     expect("flow1 G7", 1, 0, 7, none, n_dom7, {4, 7, 10}, 1, 0);
     expect("flow1 G7 without a previous chord", 1, 0, 7, none, n_dom7, {4, 7, 10}, 1, 12);
@@ -144,7 +154,7 @@ int main() {
     }
     // The word the display reads packs and unpacks every field.
     for (u32 root = 0; root < 12; ++root)
-        for (u32 name = 0; name <= n_sus4_7; ++name)
+        for (u32 name = 0; name <= n_6sus4; ++name)
             for (u32 held = 0; held <= 12; held += 4) {
                 Shown in = {};
                 in.root_class = root; in.notes = 0x891; in.name = name; in.target = (root % 9); in.held = held; in.sounding = (name & 1) != 0;
@@ -155,6 +165,53 @@ int main() {
                     ++failures;
                 }
             }
+    // Spelling: each degree of a seven-note scale takes its own letter; a note outside the scale follows the Key.
+    {
+        auto spelled = [&](const char* what, u32 scale, u32 key, u32 pc, u32 letter, int accidental) {
+            const Spelled s = spell(scale, key, pc);
+            if (s.letter != letter || s.accidental != accidental) {
+                std::fprintf(stderr, "FAIL spelling %s: letter %u accidental %d\n", what, s.letter, s.accidental);
+                ++failures;
+            }
+        };
+        // Letters: C 0, D 1, E 2, F 3, G 4, A 5, B 6.
+        spelled("G major F#", 1, 7, 6, 3, 1);
+        spelled("F major Bb", 1, 5, 10, 6, -1);
+        spelled("D minor Bb", 2, 2, 10, 6, -1);
+        spelled("E major D#", 1, 4, 3, 1, 1);
+        spelled("A harmonic minor G#", 8, 9, 8, 4, 1);
+        spelled("A major G#", 1, 9, 8, 4, 1);
+        spelled("Db major Gb", 1, 1, 6, 4, -1);
+        spelled("C# minor tonic", 2, 1, 1, 0, 1);
+        spelled("C major tritone is flat", 1, 0, 6, 4, -1);
+        spelled("G major outside the scale: F natural", 1, 7, 5, 3, 0);
+        spelled("G pentatonic follows G major", 11, 7, 6, 3, 1);
+        // Every seven-note scale in every key: each degree owns a letter once, and no note needs more than one accidental.
+        for (u32 zone = 1; zone <= scale_count; ++zone) {
+            if (scales[zone - 1].size != 7) continue;
+            for (u32 key = 0; key < 12; ++key) {
+                u32 seen = 0;
+                for (u32 d = 0; d < 7; ++d) {
+                    const u32 pc = (key + scales[zone - 1].rows[d]) % 12;
+                    const Spelled s = spell(zone, key, pc);
+                    static const u32 natural[7] = {0, 2, 4, 5, 7, 9, 11};
+                    const bool right = (natural[s.letter] + 12 + s.accidental) % 12 == pc;
+                    if (!right || s.accidental < -1 || s.accidental > 1) { std::fprintf(stderr, "FAIL spelling pitch: zone %u key %u pc %u\n", zone, key, pc); ++failures; }
+                    seen |= 1u << s.letter;
+                }
+                // Hungarian minor on C#, double harmonic on Ab: seven letters would need a double sharp or flat, so they spell by the Key instead.
+                if (seen != 0x7f && !((zone == 21 && key == 1) || (zone == 22 && key == 8))) { std::fprintf(stderr, "FAIL spelling letters repeat: zone %u key %u\n", zone, key); ++failures; }
+            }
+        }
+        // Shown's sharp bit and the narrower held field round-trip.
+        for (u32 held = 0; held <= 13; ++held)
+            for (u32 sharp = 0; sharp < 2; ++sharp) {
+                Shown in = {};
+                in.root_class = 6; in.notes = 0x891; in.name = 24; in.target = 5; in.held = held; in.sharp = sharp != 0; in.sounding = true;
+                const Shown out = unpack(pack(in));
+                if (out.held != held || out.sharp != in.sharp || !out.sounding || out.name != 24) { std::fprintf(stderr, "FAIL shown sharp held %u\n", held); ++failures; }
+            }
+    }
     // The Key control walks the circle of fifths and reaches every key once.
     {
         const u32 expected[12] = {0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5};

@@ -19,8 +19,8 @@ const i32 white_pitch = 23, key_x = 36, white_y = 196, black_y = 170;
 const u32 key_semitones = 32, first_black_key = 19;
 const int white_index[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};     // by pitch class from C: the white key's place in its octave
 const int black_index[12] = {-1, 0, -1, 1, -1, -1, 2, -1, 3, -1, 4, -1};   // and the black key's
-const u32 first_letter_dot = 32, letter_dots = 20, first_flat_dot = 52, flat_dots = 8, first_name_dot = 60, name_dots = 56;
-const u32 first_background_dot = 116, background_columns = 16, background_rows = 6;
+const u32 first_letter_dot = 32, letter_dots = 20, first_flat_dot = 52, flat_dots = 12, first_name_dot = 64, name_dots = 56;
+const u32 first_background_dot = 120, background_columns = 16, background_rows = 6;
 const i32 letter_pitch = 16, flat_pitch = 11, glyph_pitch = 9, letter_top = 36;     // the type is a third larger than it was
 const i32 dot_scale = unit * 7 / 5;                                                // its dots are drawn at 1.4 times the artwork's
 const i32 dot_diameter = 8, glyph_gap = 6;                                         // a dot as drawn, and the space between letters
@@ -28,13 +28,15 @@ const i32 dot_diameter = 8, glyph_gap = 6;                                      
 // Root names, flats as on the Orchid; chord names in jazz notation, in the order of Name in chord_logic.hpp; the name shown
 // for each modifier while its left key is held, by Modifier; scale names that fit the header.
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
+const char* const sharp_names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};   // when the Key spells with sharps
 // Fakebook symbols: ^ the triangle of a major seventh, - minor, o diminished, O half-diminished, + augmented.
-const char* const names[20] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4"};
+const char* const names[25] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4"};
 const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
 
-const char* const scale_names[16] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin"};
+const char* const scale_names[27] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
+                                     "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi"};
 const char* const flow_names[3] = {"off", "color", "jazz"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 
@@ -46,6 +48,7 @@ const unsigned char letters[7][7] = {
 // The dotted Che of Cherd, shown while there is nothing else to say.
 const unsigned char che[7] = {0x11, 0x11, 0x11, 0x0f, 0x01, 0x01, 0x01};
 const unsigned char flat[5] = {0x4, 0x4, 0x6, 0x5, 0x6};
+const unsigned char sharp[5] = {0x5, 0x7, 0x5, 0x7, 0x5};
 
 // The small dot alphabet of the chord names: 3 columns wide, or 5 for m, M and the wider symbols; five rows.
 struct Glyph { unsigned char rows[5]; u32 width; };
@@ -116,8 +119,9 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 packed = input.note_off_serial;
     const u32 root = packed & 0xf, mask = packed >> 4 & 0xfff;
     u32 name = packed >> 16 & 0x1f;
-    if (name > 19) name = 0;
-    const u32 target = packed >> 21 & 0xf, held = packed >> 25 & 0x1f;   // held: the left key down, its position + 1
+    if (name > 24) name = 0;
+    const u32 target = packed >> 21 & 0xf, held = packed >> 25 & 0xf;   // held: the left key down, its position + 1
+    const bool root_sharp = packed >> 29 & 1;                             // the root is spelled with a sharp
     const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
     const bool chord = mask != 0;                                         // nothing to name before the first chord
 
@@ -162,7 +166,9 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     i32 text_left = 0, text_right = -1;                                   // where the name is drawn, to quiet the background behind it
     const i32 halo = 6;
     const char* label = preview ? modifier_names[held_modifier] : names[name];
-    const bool show_root = chord && !preview && !nothing, has_flat = show_root && root_names[root][1] == 'b';
+    const bool show_root = chord && !preview && !nothing;
+    const char* const root_name = (root_sharp ? sharp_names : root_names)[root < 12 ? root : 0];
+    const bool has_flat = show_root && root_name[1] != 0;   // an accidental: a flat or a sharp
     if (nothing) {
         if (!spice) {   // idle: the Che, centred
             park(frame, first_letter_dot, letter_dots,
@@ -183,14 +189,14 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         text_right = x + total;
         if (show_root) {
             park(frame, first_letter_dot, letter_dots,
-                 glyph(frame, first_letter_dot, letter_dots, 0, letters[root_names[root][0] - 'A'], 7, 5, x, letter_top, letter_pitch, fill_scale));
+                 glyph(frame, first_letter_dot, letter_dots, 0, letters[root_name[0] - 'A'], 7, 5, x, letter_top, letter_pitch, fill_scale));
             x += letter_width;
         } else {
             park(frame, first_letter_dot, letter_dots, 0);
         }
         if (has_flat) {
             x += glyph_gap;
-            park(frame, first_flat_dot, flat_dots, glyph(frame, first_flat_dot, flat_dots, 0, flat, 5, 3, x, letter_top, flat_pitch, fill_scale));
+            park(frame, first_flat_dot, flat_dots, glyph(frame, first_flat_dot, flat_dots, 0, root_sharp ? sharp : flat, 5, 3, x, letter_top, flat_pitch, fill_scale));
             x += flat_width;
         } else {
             park(frame, first_flat_dot, flat_dots, 0);
@@ -221,14 +227,14 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Under the knobs, from what the hook itself reads, so the screen cannot disagree with the chords: the Key's note name, the
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
     const u32 w = input.note_serial;
-    const u32 hook_scale = w & 0xf, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
+    const u32 hook_scale = w >> 26 & 0x1f, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
     // The Key's name.
     char key_text[8];
     u32 k = 0;
-    for (const char* r = root_names[hook_key < 12 ? hook_key : 0]; *r; ++r) key_text[k++] = *r;
+    for (const char* r = (w >> 31 ? sharp_names : root_names)[hook_key < 12 ? hook_key : 0]; *r; ++r) key_text[k++] = *r;
     key_text[k] = 0;
     header(frame, 0, key_text);
-    header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale]);
+    header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale < 27 ? hook_scale : 0]);
     header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 3 ? flow_zone : 0] : spread_names[spread_zone]);
     char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }

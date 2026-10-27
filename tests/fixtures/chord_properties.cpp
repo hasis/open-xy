@@ -39,6 +39,9 @@ u32 name_set(u32 name) {
         case n_nine: return bits({4, 7, 10, 14});     case n_m7b5: return bits({3, 6, 10});
         case n_dim7: return bits({3, 6, 9});          case n_minmaj7: return bits({3, 7, 11});
         case n_minadd9: return bits({3, 7, 14});      case n_sus4_7: return bits({5, 7, 10});
+        case n_maj7s5: return bits({4, 8, 11});       case n_b5: return bits({4, 6});
+        case n_7b5: return bits({4, 6, 10});          case n_sus2b5: return bits({2, 6});
+        case n_6sus4: return bits({5, 9});
         default: return 0;
     }
 }
@@ -58,7 +61,7 @@ int main() {
                         for (u32 previous = 0; previous <= 12; ++previous) {
                             const Chord c = make(scale, key, root, modifier, flow, previous);
                             // 1. Shape: ascending, no repeats, a sane span, a name that exists.
-                            bool ok = c.count >= 2 && c.count <= 5 && c.name <= n_sus4_7;
+                            bool ok = c.count >= 2 && c.count <= 5 && c.name <= n_6sus4;
                             for (u32 i = 0; i < c.count; ++i) ok = ok && c.above[i] >= 1 && c.above[i] <= 16 && (i == 0 || c.above[i] > c.above[i - 1]);
                             if (!ok) { fail("shape", scale, key, root, modifier, flow, previous, c); continue; }
                             // 2. The name says what the notes are: no note outside the named chord.
@@ -225,7 +228,7 @@ int main() {
     }
     // Every voicing at every pitch is sorted, in range, without a hole wider than an octave, and has at most six notes (a chord is recorded
     // note by note, and stock allows only so many recording notes at once).
-    for (u32 scale = 0; scale < 16; ++scale)
+    for (u32 scale = 0; scale <= scale_count; ++scale)
         for (u32 key = 0; key < 12; key += 5)
             for (u32 modifier = 0; modifier < 13; ++modifier)
                 for (u32 flow = 0; flow < 3; ++flow)
@@ -240,7 +243,7 @@ int main() {
                         }
     // Against theory: in every seven-note scale the plain chord of each degree is the triad its stacked thirds make, and the 7th modifier adds
     // the stacked seventh.
-    for (u32 zone = 1; zone < 16; ++zone) {
+    for (u32 zone = 1; zone <= scale_count; ++zone) {
         const Scale& sc = scales[zone - 1];
         if (sc.size != 7) continue;
         for (u32 key = 0; key < 12; ++key)
@@ -248,12 +251,15 @@ int main() {
                 auto at = [&](u32 n) { const u32 i = d + n; return static_cast<i32>(sc.rows[i % 7] + 12 * (i / 7)) - static_cast<i32>(sc.rows[d]); };
                 const i32 third = at(2), fifth = at(4), sev = at(6);
                 const u32 root = (key + sc.rows[d]) % 12;
-                const u32 want_triad = third == 4 ? (fifth == 7 ? n_major : n_aug) : (fifth == 7 ? n_minor : n_dim);
+                const u32 want_triad = third == 2 ? (fifth == 6 ? n_sus2b5 : n_sus2) : third == 5 ? (fifth == 9 ? n_6sus4 : n_sus4)
+                                     : third == 4 ? (fifth == 7 ? n_major : fifth == 8 ? n_aug : n_b5) : (fifth == 7 ? n_minor : n_dim);
                 const Chord triad = make(zone, key, root, none, 0, 12);
                 if (triad.name != want_triad) fail("diatonic triad matches stacked thirds", zone, key, root, none, 0, d, triad);
-                if (third == 3 || fifth == 7) {
+                // The seventh chords with a name: the others (a major seventh with a flat fifth, say) lose their top note.
+                if (sev == 9 && third == 3) continue;   // a minor sixth, named as one
+                if (third == 3 || fifth == 7 || (fifth == 8 && sev == 11) || (fifth == 6 && sev == 10)) {
                     const Chord sv = make(zone, key, root, seventh, 0, 12);
-                    const u32 want = third == 4 ? (sev == 11 ? n_maj7 : n_dom7)
+                    const u32 want = third == 4 ? (fifth == 8 ? n_maj7s5 : fifth == 6 ? n_7b5 : sev == 11 ? n_maj7 : n_dom7)
                                                 : fifth == 7 ? (sev == 10 ? n_min7 : n_minmaj7) : (sev == 10 ? n_m7b5 : n_dim7);
                     if (sv.name != want) fail("diatonic seventh matches stacked thirds", zone, key, root, seventh, 0, d, sv);
                 }
@@ -268,9 +274,9 @@ int main() {
         i32 prev_key = 0;
         for (int run = 0; run < 2000; ++run) {
             i32 prev[8];
-            u32 pc = 0, prev_root = 12, scale = 1 + rnd() % 15, key = rnd() % 12;
+            u32 pc = 0, prev_root = 12, scale = 1 + rnd() % scale_count, key = rnd() % 12;
             for (int s = 0; s < 30; ++s) {
-                if (rnd() % 3 == 0) { key = rnd() % 12; if (rnd() % 2) scale = 1 + rnd() % 15; }
+                if (rnd() % 3 == 0) { key = rnd() % 12; if (rnd() % 2) scale = 1 + rnd() % scale_count; }
                 const i32 root = 65 + static_cast<i32>(rnd() % 12);
                 const Chord c = make(scale, key, static_cast<u32>(root) % 12, rnd() % 5 == 0 ? 1 + rnd() % 12 : 0, rnd() % 3, prev_root);
                 const Voicing v = voice(root, c, 0, true, prev, pc);
