@@ -138,6 +138,17 @@ int main() {
             for (u32 i = 0; i < v.count; ++i)
                 ok = ok && v.note[i] >= root - 24 && v.note[i] <= root + 40 && (i == 0 || v.note[i] > v.note[i - 1]);
             if (!ok) fail("progression voicing", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
+            // a voicing is exactly its chord: the same pitch classes above the root, none added or lost, and the lowest note is the root, the
+            // third or the fifth (so the named chord is the one that sounds)
+            {
+                u32 sounding = 0;
+                for (u32 i = 0; i < v.count; ++i) sounding |= 1u << (((v.note[i] - root) % 12 + 12) % 12);
+                if (sounding != chord_set(c)) fail("voicing is not the chord", scale, key, static_cast<u32>(root), modifier, flow, spread, c);
+                const i32 bass = ((v.note[0] - root) % 12 + 12) % 12;
+                bool allowed = bass == 0;
+                for (u32 i = 0; i < c.count && i < 2; ++i) allowed = allowed || bass == (c.above[i] % 12 + 12) % 12;
+                if (!allowed) fail("seventh or ninth in the bass", scale, key, static_cast<u32>(root), modifier, flow, spread, c);
+            }
             // no hole wider than an octave inside the chord (the octave under the key in Bass aside): a wider gap sounds like a voice that has left
             for (u32 i = spread == 3 ? 2 : 1; i < v.count; ++i)
                 if (v.note[i] - v.note[i - 1] > 12) { fail("hole in the voicing", scale, key, static_cast<u32>(root), modifier, flow, spread, c); break; }
@@ -166,6 +177,21 @@ int main() {
         bool same = first.name == later.name && first.count == later.count && a.count == b.count;
         for (u32 i = 0; same && i < a.count; ++i) same = a.note[i] == b.note[i];
         if (!same) fail("history changed a chord with Smooth and Flow off", scale, key, static_cast<u32>(root), modifier, 0, trial, first);
+    }
+    // Smooth: a key struck again sounds exactly as it did, however its first voicing was reached.
+    for (u32 trial = 0; trial < 20000; ++trial) {
+        const u32 scale = next() % (scale_count + 1), key = next() % 12, modifier = next() % 13;
+        const i32 root = 53 + static_cast<i32>(next() % 24);
+        const Chord c = make(scale, key, static_cast<u32>(root) % 12, modifier, 0, 12);
+        i32 junk[8];
+        const u32 junk_count = 1 + next() % 5;
+        for (u32 i = 0; i < junk_count; ++i) junk[i] = 50 + static_cast<i32>(next() % 40);
+        sort_up(junk, junk_count);
+        const Voicing first = voice(root, c, 0, true, junk, junk_count);
+        const Voicing again = voice(root, c, 0, true, first.note, first.count);
+        bool same = first.count == again.count;
+        for (u32 i = 0; same && i < first.count; ++i) same = first.note[i] == again.note[i];
+        if (!same) fail("a repeated key sounded different", scale, key, static_cast<u32>(root), modifier, 0, trial, c);
     }
     if (failures) {
         for (int i = 0; i < kind_count; ++i) std::fprintf(stderr, "%8d  %s\n", kinds[i].count, kinds[i].what);

@@ -284,7 +284,9 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
             i32 notes[9];
             u32 count = 0;
             for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) notes[count++] = root_note + tones[i];
-            const i32 cost = leading ? leading_cost(notes, count, previous, previous_count) + (k ? 10 : 0) : 0;
+            bool repeat = count == previous_count;   // the very chord just played, struck again: always the cheapest, so a key tapped twice sounds the same twice
+            for (u32 i = 0; repeat && i < count; ++i) repeat = notes[i] == previous[i];
+            const i32 cost = !leading ? 0 : repeat ? 0 : leading_cost(notes, count, previous, previous_count) + (k ? 10 : 0);
             if (cost < best_cost) {
                 best_cost = cost;
                 best_count = count;

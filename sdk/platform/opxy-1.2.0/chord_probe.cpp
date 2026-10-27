@@ -51,6 +51,7 @@ volatile u32 voicing_window[16];   // the last chord as the notes it sounds in a
 volatile u32 previous_notes[16][8];   // the last chord's pitches, ascending, for Smooth
 volatile u32 previous_count[16];
 volatile u32 previous_root[16];       // and its root's pitch class, 12 before the first chord, for Flow
+volatile u32 flow_from[16];           // the root that came before the current root's first hit: Flow reads this, so a key struck twice is the same chord twice
 volatile u32 debug_word[16];    // the last note start on each Cherd track: note and gate
 
 i32 control(u32 track, u32 index) { return stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, index, 1); }
@@ -96,10 +97,11 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             // The right octave plays the notes it sounds as chord roots. The held left key picks the modifier, none held
             // leaves the chord the Key and Scale give that degree.
             const u32 flow = thirds(control(track, kFlow));
+            if (note % 12 != (previous_count[track] ? previous_root[track] : 12)) flow_from[track] = previous_count[track] ? previous_root[track] : 12;
             const chord_logic::Chord chord = chord_logic::make(
                 sixteenths(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), note % 12,
                 last_flavor[track] ? chord_logic::left_modifier[last_flavor[track] - 1] : static_cast<u32>(chord_logic::none), flow,
-                previous_count[track] ? previous_root[track] : 12);
+                flow_from[track]);
             i32 before[8];
             for (u32 i = 0; i < 8; ++i) before[i] = static_cast<i32>(previous_notes[track][i]);
             const chord_logic::Voicing v = chord_logic::voice(static_cast<i32>(note), chord, eighths(control(track, kSpread)) >> 1,
