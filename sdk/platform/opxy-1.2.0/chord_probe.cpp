@@ -9,6 +9,7 @@
 // chord in one place. A note that is not a held key (a recorded step, MIDI) passes through.
 #include <opxy/types.hpp>
 #include "stock.hpp"
+#include "chord_logic.hpp"
 
 // Plain symbol names, without the toolchain's underscore, as the profile's hooks name them.
 extern "C" {
@@ -35,21 +36,11 @@ const u32 kOctave = 0x8d58da64;       // (track): the track's octave setting
 const u32 kFirstKey = 26;             // key code of the keyboard's first key; 24 note keys follow
 const u32 kParameterState = 0x86bd9f38, kParameter = 0x8d5aad0c;   // (state, track, index, 1): a control's live value
 
-// Added notes above the played one, in semitones, by flavor (zero ends a row): major, minor, maj7, min7, dominant 7,
-// add9, min9, maj9, sus2, sus4, dim, aug. The order is the display's (machines/wrenchord/display.cpp repeats it).
-const u32 kFlavors[12][5] = {{4, 7}, {3, 7}, {4, 7, 11}, {3, 7, 10}, {4, 7, 10}, {4, 7, 14}, {3, 7, 10, 14}, {4, 7, 11, 14},
-                             {2, 7}, {5, 7}, {3, 6}, {4, 8}};
-// The flavor each left-octave key picks, by key position 0..11 (F F# G G# A A# B C C# D D# E): white keys take the common ones.
-const u32 kLeftFlavor[12] = {0, 6, 1, 8, 2, 9, 3, 4, 10, 5, 11, 7};
-// Scales as semitones above the tonic, 7 notes each; Scale control: 0 off, then these.
-const u32 kScales[7][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 10},
-                           {0, 2, 4, 6, 7, 9, 11}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11}};
-
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
 typedef u32 NoteEnd(u32, u32, u32, u32, u32, u32);
 
 // What a played key or a swallowed flavor key left behind, so its release undoes exactly that.
-struct Held { unsigned char kind, to, count, root; signed char offsets[5]; };   // kind 1: chord (root = the note that sounds); 2: left flavor key (offsets[0] its position)
+struct Held { unsigned char kind, to, count, root; signed char offsets[6]; };   // kind 1: chord (root = the note that sounds); 2: left flavor key (offsets[0] its position)
 volatile Held held[16][128];
 volatile u32 last_flavor[16];   // 1 + position of the left key picked most recently and still down, 0 for none
 volatile u32 flavor_down[16];   // bit per left key down
@@ -71,36 +62,6 @@ u32 target(u32 track) {
     return pick;
 }
 
-// The added notes for a root: the picked flavor, or else the chord the Key and Scale give that degree (a triad).
-// Returns how many; sets suffix to the flavor index the display names it by.
-u32 chord_for(u32 track, u32 degree, u32 relative, u32 flavor_position, unsigned char* offsets, u32& suffix) {
-    u32 count = 0;
-    if (flavor_position) {
-        suffix = kLeftFlavor[flavor_position - 1];
-        for (const u32* o = kFlavors[suffix]; *o; ++o) offsets[count++] = static_cast<unsigned char>(*o);
-        return count;
-    }
-    suffix = 0;
-    const u32 scale = eighths(control(track, 1));
-    if (scale >= 1 && scale <= 7 && degree < 7) {   // a white key: the chord its degree makes in the key
-        const u32* rows = kScales[scale - 1];
-        const u32 here = rows[degree];
-        const u32 third = rows[(degree + 2) % 7] + 12 * ((degree + 2) / 7);
-        const u32 fifth = rows[(degree + 4) % 7] + 12 * ((degree + 4) / 7);
-        offsets[0] = static_cast<unsigned char>(third - here);
-        offsets[1] = static_cast<unsigned char>(fifth - here);
-        const u32 a = offsets[0], b = offsets[1];
-        suffix = a == 3 && b == 7 ? 1 : a == 3 && b == 6 ? 10 : a == 4 && b == 8 ? 11 : 0;
-        return 2;
-    }
-    // A root outside the Scale: a diminished chord on the passing notes (a semitone and a tritone above the tonic, and the
-    // leading tone), otherwise a major chord, the borrowed bIII, bVI and bVII in a major key. With the Scale off, all major.
-    const bool passing = scale >= 1 && scale <= 7 && (relative == 1 || relative == 6 || relative == 11);
-    offsets[0] = passing ? 3 : 4;
-    offsets[1] = passing ? 6 : 7;
-    suffix = passing ? 10 : 0;
-    return 2;
-}
 }
 
 extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7,
@@ -123,22 +84,18 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                 last_flavor[track] = key + 1;
                 return 0;
             }
-            // The right octave plays the notes it sounds as chord roots. With a Scale set, a root in it finds its degree.
+            // The right octave plays the notes it sounds as chord roots. The held left key picks the modifier, none held
+            // leaves the chord the Key and Scale give that degree.
             const u32 root = note;
-            u32 degree = 7;
-            const u32 scale = eighths(control(track, 1));
-            const u32 relative = (root + 12 - twelfths(control(track, 0))) % 12;   // semitones above the Key
-            if (scale >= 1 && scale <= 7)
-                for (u32 d = 0; d < 7; ++d)
-                    if (kScales[scale - 1][d] == relative) degree = d;
-            unsigned char offsets[4] = {};
-            u32 suffix = 0;
-            const u32 count = chord_for(track, degree, relative, last_flavor[track], offsets, suffix);
+            const chord_logic::Chord chord = chord_logic::make(
+                eighths(control(track, 1)), twelfths(control(track, 0)), root % 12,
+                last_flavor[track] ? chord_logic::left_modifier[last_flavor[track] - 1] : static_cast<u32>(chord_logic::none));
+            const u32 suffix = chord.name, count = chord.count;
             const u32 to = target(track);
             // Spread opens the voicing: 1 lifts the fifth an octave, 2 also the third, 3 adds the root an octave below.
-            i32 adds[5];
+            i32 adds[6];
             u32 n = count;
-            for (u32 i = 0; i < count; ++i) adds[i] = offsets[i];
+            for (u32 i = 0; i < count; ++i) adds[i] = chord.above[i];
             const u32 spread = eighths(control(track, 2)) >> 1;
             if (spread >= 1 && n >= 2) adds[1] += 12;
             if (spread >= 2 && n >= 1) adds[0] += 12;
@@ -156,7 +113,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                 stock<NoteStart>(kNoteStart)(context, to, static_cast<u32>(played), a3, a4, a5, a6, a7, a8, a9, a10, a11);
             }
             held[track][note].count = static_cast<unsigned char>(kept);
-            roots[track] = root | 0x100 | suffix << 9;
+            roots[track] = root | 0x100 | suffix << 9;   // the note, a flag, and the name in bits 9..13
             masks[track] = mask;
             held[track][note].kind = 1;
             return result;
@@ -181,8 +138,8 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
         }
         if (held[track][note].kind == 1) {   // end exactly the chord that started
             const u32 to = held[track][note].to, count = held[track][note].count;
-            i32 offsets[5];
-            for (u32 i = 0; i < 5; ++i) offsets[i] = held[track][note].offsets[i];
+            i32 offsets[6];
+            for (u32 i = 0; i < 6; ++i) offsets[i] = held[track][note].offsets[i];
             held[track][note].kind = 0;
             const u32 root = held[track][note].root;
             const u32 result = stock<NoteEnd>(kNoteEnd)(context, to, root, a3, a4, a5);
@@ -204,14 +161,14 @@ extern "C" u32 sdk_chord_debug(u32 track) {
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, 2)) >> 1) << 20) | (empty << 22) | (pick << 23);
 }
 
-// What the Cherd display reads in place of the release serial: the last chord root note (7 bits), the chord's pitch classes
-// above the root (12 bits, none before the first chord), its suffix (4 bits), the target track (4 bits, 0 for the same one,
-// else 1-based) and the left key picked (5 bits: its position + 1, 0 for none).
+// What the Cherd display reads in place of the release serial: the last chord's root pitch class (4 bits), its notes as pitch
+// classes above the root (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same
+// one, else 1-based) and the left key held (5 bits: its position + 1, 0 for none).
 extern "C" u32 sdk_chord_probe(u32 track) {
     if (!chord_track(track)) return 0;
     const u32 to = target(track) == track ? 0 : target(track) + 1;
-    return (roots[track] & 0x7f) | ((masks[track] & 0xfff) << 7) | ((roots[track] >> 9 & 0xf) << 19) | ((to & 0xf) << 23) |
-           ((last_flavor[track] & 0x1f) << 27);
+    return ((roots[track] % 12) & 0xf) | ((masks[track] & 0xfff) << 4) | (((roots[track] >> 9) & 0x1f) << 16) | ((to & 0xf) << 21) |
+           ((last_flavor[track] & 0x1f) << 25);
 }
 
 // Stock's note start records the note through 8d591fc4 (context, note, track, argument) when recording is armed; this
