@@ -32,13 +32,13 @@ enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_ma
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
 // The semitones above the root of the scale step n above `degree`.
-inline i32 step(const Scale& scale, u32 degree, u32 n) {
+static inline i32 step(const Scale& scale, u32 degree, u32 n) {
     const u32 i = degree + n;
     return static_cast<i32>(scale.rows[i % scale.size] + 12 * (i / scale.size)) - static_cast<i32>(scale.rows[degree]);
 }
 
 // The name of a chord from its notes above the root.
-inline u32 name_of(const i32* above, u32 count) {
+static inline u32 name_of(const i32* above, u32 count) {
     i32 third = 0, fifth = 0, seventh_note = 0, sixth_or_augmented = 0;
     bool second = false, fourth = false, ninth_note = false;
     for (u32 i = 0; i < count; ++i) {
@@ -69,12 +69,12 @@ inline u32 name_of(const i32* above, u32 count) {
     return ninth_note ? n_add9 : n_major;
 }
 
-inline bool has(const Chord& c, i32 note) {
+static inline bool has(const Chord& c, i32 note) {
     for (u32 i = 0; i < c.count; ++i) if (c.above[i] == note) return true;
     return false;
 }
 // Adds a note above the root, unless it doubles the root or a note already there at another octave.
-inline void put(Chord& c, i32 note) {
+static inline void put(Chord& c, i32 note) {
     if (c.count >= 5 || note <= 0 || note % 12 == 0) return;
     for (u32 i = 0; i < c.count; ++i) if (c.above[i] % 12 == note % 12) return;
     c.above[c.count++] = note;
@@ -83,7 +83,7 @@ inline void put(Chord& c, i32 note) {
 // The seventh (n = 6) and ninth (n = 8) above a degree. Seven-note scales stack steps; the others have no such thirds, so the note
 // is found by its distance from the root: a seventh is 10 or 11 semitones above it, a ninth 14 or 15 (a flat ninth, 13, is an
 // avoid note and left out). 0 means there is none.
-inline i32 tone(const Scale& scale, u32 degree, u32 n) {
+static inline i32 tone(const Scale& scale, u32 degree, u32 n) {
     i32 found = 0;
     if (scale.size == 7 || (n != 6 && n != 8)) found = step(scale, degree, n);
     else {
@@ -98,7 +98,7 @@ inline i32 tone(const Scale& scale, u32 degree, u32 n) {
 }
 
 // What a name means, as pitch classes above the root (bit n for n semitones).
-inline u32 name_notes(u32 name) {
+static inline u32 name_notes(u32 name) {
     switch (name) {
         case n_major: return 0x091;   case n_minor: return 0x089;   case n_maj7: return 0x891;   case n_min7: return 0x489;
         case n_dom7: return 0x491;    case n_add9: return 0x095;    case n_min9: return 0x48d;   case n_maj9: return 0x895 | 0x4;
@@ -108,13 +108,13 @@ inline u32 name_notes(u32 name) {
         default: return 1;
     }
 }
-inline u32 chord_notes(const Chord& c) {
+static inline u32 chord_notes(const Chord& c) {
     u32 m = 1;
     for (u32 i = 0; i < c.count; ++i) m |= 1u << ((c.above[i] % 12 + 12) % 12);
     return m;
 }
 // Names the chord, dropping its highest note while the name does not describe every note, so the screen never names a chord wrongly.
-inline void settle(Chord& c) {
+static inline void settle(Chord& c) {
     c.name = name_of(c.above, c.count);
     while (c.count > 2 && (chord_notes(c) & ~name_notes(c.name))) { --c.count; c.name = name_of(c.above, c.count); }
     if (chord_notes(c) & ~name_notes(c.name)) {   // still no name: the nearest plain chord, by its first note
@@ -135,7 +135,7 @@ inline void settle(Chord& c) {
 //           resolution) takes its seventh.
 //   Flow 2: every chord is a seventh chord with the ninth where it is not a flat ninth; passing diminished chords become
 //           diminished sevenths and borrowed major chords dominant sevenths.
-inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flow = 0, u32 previous_root = 12) {
+static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flow = 0, u32 previous_root = 12) {
     Chord c = {};
     const u32 relative = (root_class + 12 - key) % 12;
     const Scale* scale = nullptr;
@@ -202,10 +202,10 @@ inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flo
 // The notes a chord plays, as pitches: the root first, then the chord's notes, then Spread's and Smooth's changes.
 struct Voicing { i32 note[8]; u32 count; };
 
-inline i32 distance(i32 a, i32 b) { return a < b ? b - a : a - b; }
+static inline i32 distance(i32 a, i32 b) { return a < b ? b - a : a - b; }
 
 // How far a set of notes is from the last chord's, voice by voice when there are as many, otherwise each note to its nearest.
-inline i32 leading_cost(const i32* notes, u32 n, const i32* previous, u32 previous_count) {
+static inline i32 leading_cost(const i32* notes, u32 n, const i32* previous, u32 previous_count) {
     i32 cost = 0;
     if (n == previous_count) {
         for (u32 i = 0; i < n; ++i) cost += distance(notes[i], previous[i]);
@@ -220,7 +220,7 @@ inline i32 leading_cost(const i32* notes, u32 n, const i32* previous, u32 previo
     return cost + 2 * gap;
 }
 
-inline void sort_up(i32* tones, u32 n) {
+static inline void sort_up(i32* tones, u32 n) {
     for (u32 i = 1; i < n; ++i)
         for (u32 j = i; j > 0 && tones[j - 1] > tones[j]; --j) { const i32 t = tones[j]; tones[j] = tones[j - 1]; tones[j - 1] = t; }
 }
@@ -228,7 +228,7 @@ inline void sort_up(i32* tones, u32 n) {
 // root_note is the key's pitch. spread is 0 close, 1 lifts the fifth an octave, 2 lifts the third and fifth, 3 also adds a bass
 // an octave under the lowest note. With smooth set, and a previous chord (its pitches, ascending), the chord is inverted and
 // moved by octaves to sit nearest it, voice by voice, so chords change by steps. Pitches outside 0..127 are left out.
-inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
+static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
     i32 tones[7];
     u32 n = 0;
     tones[n++] = 0;
