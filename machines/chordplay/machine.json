@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "kind": "player",
+  "description": "Chords from one key in a Key and Scale: modifiers on the lower octave, roots on the upper, with spread and strum.",
+  "identity": {
+    "player": 7,
+    "page": 85
+  }
+}

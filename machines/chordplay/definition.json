@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "id": "chordplay",
+  "name": "Chord Play",
+  "parameters": [
+    {
+      "id": "key",
+      "label": "Key",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "C",
+          "G",
+          "D",
+          "A",
+          "E",
+          "B",
+          "Gb",
+          "Db",
+          "Ab",
+          "Eb",
+          "Bb",
+          "F"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "spread",
+      "label": "Spr",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "close",
+          "open",
+          "wide",
+          "bass"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "scale",
+      "label": "Scale",
+      "default": 0.09375,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "major",
+          "minor",
+          "dor",
+          "mixo",
+          "lyd",
+          "phr",
+          "loc",
+          "harm",
+          "mel",
+          "phrD",
+          "pent",
+          "mpent",
+          "blues",
+          "whole",
+          "dimin"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "strum",
+      "label": "Strum",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "on"
+        ]
+      },
+      "display": "enum"
+    }
+  ],
+  "presets": {},
+  "resources": {}
+}

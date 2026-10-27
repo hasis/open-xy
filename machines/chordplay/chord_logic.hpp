@@ -1,0 +1,358 @@
+// The Cherd machine's chord rules, pure and free of the platform so a host test can check every degree and scale.
+// A chord is the notes above its root, in semitones. The diatonic modifiers stack scale steps, so they cannot leave the
+// key; the override modifiers are fixed intervals and leave it on purpose. Flow looks at the previous chord to color the
+// next. Voicing turns a chord into pitches, spread out and led smoothly from the last one.
+#pragma once
+#include <opxy/types.hpp>
+
+namespace chord_logic {
+using opxy::i32;
+using opxy::u32;
+
+enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice };
+// The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
+const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
+
+// Lead mode: the whole keyboard plays single notes locked to the scale, for lead lines. Its 14 white keys are scale degrees, the key under C
+// always the tonic, so the finger pattern is the same in every Key and with Key C and a major scale it is exactly the white keys. Each black key
+// plays the chromatic note a semitone over the white key below it (the same note when the next degree is only a semitone up).
+// The place of a key among the white keys, 0..13 from the first key (an F), or -1 for a black key.
+static inline i32 white_index(u32 position) {
+    static const i32 within[12] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6};
+    return position < 24 && within[position % 12] >= 0 ? static_cast<i32>(position / 12) * 7 + within[position % 12] : -1;
+}
+
+// Scales as semitones above the tonic. The Scale control's zone 0 is off, zones 1.. are these: major, minor, dorian, mixolydian,
+// lydian, phrygian, locrian, harmonic minor, melodic minor, phrygian dominant, major and minor pentatonic, blues, whole tone and
+// the whole-half diminished scale.
+struct Scale { u32 size; u32 rows[8]; };
+const u32 scale_count = 15;
+const Scale scales[scale_count] = {
+    {7, {0, 2, 4, 5, 7, 9, 11}}, {7, {0, 2, 3, 5, 7, 8, 10}}, {7, {0, 2, 3, 5, 7, 9, 10}}, {7, {0, 2, 4, 5, 7, 9, 10}},
+    {7, {0, 2, 4, 6, 7, 9, 11}}, {7, {0, 1, 3, 5, 7, 8, 10}}, {7, {0, 1, 3, 5, 6, 8, 10}}, {7, {0, 2, 3, 5, 7, 8, 11}},
+    {7, {0, 2, 3, 5, 7, 9, 11}}, {7, {0, 1, 4, 5, 7, 8, 10}}, {5, {0, 2, 4, 7, 9}},       {5, {0, 3, 5, 7, 10}},
+    {6, {0, 3, 5, 6, 7, 10}},    {6, {0, 2, 4, 6, 8, 10}},    {8, {0, 2, 3, 5, 6, 8, 9, 11}}};
+const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes into scales, for roots outside the chosen one
+
+// Chord names, as indexes into the display's list of names.
+enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7 };
+
+struct Chord { i32 above[5]; u32 count; u32 name; };
+
+// The semitones above the root of the scale step n above `degree`.
+static inline i32 step(const Scale& scale, u32 degree, u32 n) {
+    const u32 i = degree + n;
+    return static_cast<i32>(scale.rows[i % scale.size] + 12 * (i / scale.size)) - static_cast<i32>(scale.rows[degree]);
+}
+
+// The name of a chord from its notes above the root.
+static inline u32 name_of(const i32* above, u32 count) {
+    i32 third = 0, fifth = 0, seventh_note = 0, sixth_or_augmented = 0;
+    bool second = false, fourth = false, ninth_note = false;
+    for (u32 i = 0; i < count; ++i) {
+        const i32 o = above[i];
+        if (o == 3 || o == 4) third = o;
+        else if (o == 2) second = true;
+        else if (o == 5) fourth = true;
+        else if (o == 6 || o == 7) fifth = o;
+        else if (o == 8 || o == 9) sixth_or_augmented = o;
+        else if (o == 10 || o == 11) seventh_note = o;
+        else if (o >= 13 && o <= 15) ninth_note = true;
+    }
+    if (!third) return second ? n_sus2 : fourth ? (seventh_note == 10 ? n_sus4_7 : n_sus4) : n_major;
+    bool six = false;
+    if (sixth_or_augmented == 8 && !fifth) fifth = 8;   // a lone 8 is an augmented fifth
+    else if (sixth_or_augmented) six = true;
+    if (third == 3) {
+        if (fifth == 6) return seventh_note == 10 ? n_m7b5 : (six && !seventh_note) ? n_dim7 : n_dim;
+        if (seventh_note == 11) return n_minmaj7;
+        if (seventh_note == 10) return ninth_note ? n_min9 : n_min7;
+        if (six) return n_min6;
+        return ninth_note ? n_minadd9 : n_minor;
+    }
+    if (fifth == 8) return n_aug;
+    if (seventh_note == 11) return ninth_note ? n_maj9 : n_maj7;
+    if (seventh_note == 10) return ninth_note ? n_nine : n_dom7;
+    if (six) return n_six;
+    return ninth_note ? n_add9 : n_major;
+}
+
+static inline bool has(const Chord& c, i32 note) {
+    for (u32 i = 0; i < c.count; ++i) if (c.above[i] == note) return true;
+    return false;
+}
+// Adds a note above the root, unless it doubles the root or a note already there at another octave.
+static inline void put(Chord& c, i32 note) {
+    if (c.count >= 5 || note <= 0 || note % 12 == 0) return;
+    for (u32 i = 0; i < c.count; ++i) if (c.above[i] % 12 == note % 12) return;
+    c.above[c.count++] = note;
+}
+
+// The seventh (n = 6) and ninth (n = 8) above a degree. Seven-note scales stack steps; the others have no such thirds, so the note
+// is found by its distance from the root: a seventh is 10 or 11 semitones above it, a ninth 14 or 15 (a flat ninth, 13, is an
+// avoid note and left out). 0 means there is none.
+static inline i32 tone(const Scale& scale, u32 degree, u32 n) {
+    i32 found = 0;
+    if (scale.size == 7 || (n != 6 && n != 8)) found = step(scale, degree, n);
+    else {
+        const i32 low = n == 6 ? 9 : 13, high = n == 6 ? 11 : 15;
+        for (u32 k = 1; k <= 2 * scale.size; ++k) {
+            const i32 o = step(scale, degree, k);
+            if (o >= low && o <= high) { found = o; break; }
+            if (o > high) break;
+        }
+    }
+    return n == 8 && found == 13 ? 0 : found;
+}
+
+// What a name means, as pitch classes above the root (bit n for n semitones).
+static inline u32 name_notes(u32 name) {
+    switch (name) {
+        case n_major: return 0x091;   case n_minor: return 0x089;   case n_maj7: return 0x891;   case n_min7: return 0x489;
+        case n_dom7: return 0x491;    case n_add9: return 0x095;    case n_min9: return 0x48d;   case n_maj9: return 0x895 | 0x4;
+        case n_sus2: return 0x085;    case n_sus4: return 0x0a1;    case n_dim: return 0x049;    case n_aug: return 0x111;
+        case n_six: return 0x291;     case n_min6: return 0x289;    case n_nine: return 0x495 | 0x0;  case n_m7b5: return 0x449;
+        case n_dim7: return 0x249;    case n_minmaj7: return 0x889; case n_minadd9: return 0x08d; case n_sus4_7: return 0x4a1;
+        default: return 1;
+    }
+}
+static inline u32 chord_notes(const Chord& c) {
+    u32 m = 1;
+    for (u32 i = 0; i < c.count; ++i) m |= 1u << ((c.above[i] % 12 + 12) % 12);
+    return m;
+}
+// Names the chord, dropping its highest note while the name does not describe every note, so the screen never names a chord wrongly.
+static inline void settle(Chord& c) {
+    c.name = name_of(c.above, c.count);
+    while (c.count > 2 && (chord_notes(c) & ~name_notes(c.name))) { --c.count; c.name = name_of(c.above, c.count); }
+    if (chord_notes(c) & ~name_notes(c.name)) {   // still no name: the nearest plain chord, by its first note
+        const i32 first = c.above[0];
+        c.above[0] = first == 5 || first == 2 || first == 3 ? first : 4;
+        c.above[1] = 7;
+        c.count = 2;
+        c.name = name_of(c.above, c.count);
+    }
+}
+
+// The chord for a root pitch class in a Key and a Scale zone (0 off), with a modifier. A root in the scale gets its degree's
+// chord; a root outside it is stacked on a major scale from itself, or on a locrian one for the passing notes (a semitone and a
+// tritone above the key's tonic, and the leading tone), so the right hand alone gets a diminished or borrowed major chord there.
+// With no modifier, Flow (0 off, 1 color, 2 jazz) colors the chord from where the last one came: previous_root is its pitch
+// class, 12 for none.
+//   Flow 1: the chord on the key's fifth, when major, takes its flat seventh; a chord a fifth below the last one's root (a
+//           resolution) takes its seventh.
+//   Flow 2: every chord is a seventh chord with the ninth where it is not a flat ninth; passing diminished chords become
+//           diminished sevenths and borrowed major chords dominant sevenths.
+static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flow = 0, u32 previous_root = 12) {
+    Chord c = {};
+    const u32 relative = (root_class + 12 - key) % 12;
+    const Scale* scale = nullptr;
+    u32 degree = 0;
+    if (scale_zone >= 1 && scale_zone <= scale_count)
+        for (u32 d = 0; d < scales[scale_zone - 1].size; ++d)
+            if (scales[scale_zone - 1].rows[d] == relative) { scale = &scales[scale_zone - 1]; degree = d; break; }
+    const bool in_scale = scale != nullptr;
+    const bool passing = scale_zone != 0 && !in_scale && (relative == 1 || relative == 6 || relative == 11);
+    if (!scale) scale = &scales[passing ? locrian_scale : major_scale];
+    // The blues scale's chords are dominant: a major triad on every degree, with the seventh (and ninth) the way a twelve-bar blues has
+    // it, not the sus chords that stacking its six notes in thirds would give.
+    if (scale == &scales[blues_scale] && in_scale && (modifier == none || modifier == seventh || modifier == ninth || modifier == spice || modifier == add9)) {
+        put(c, 4); put(c, 7);
+        if (modifier == seventh || modifier == ninth || modifier == spice) put(c, 10);
+        if (modifier == ninth || modifier == spice || modifier == add9) put(c, 14);
+        settle(c);
+        return c;
+    }
+    switch (modifier) {
+        case major: put(c, 4); put(c, 7); break;
+        case minor: put(c, 3); put(c, 7); break;
+        case dom7: put(c, 4); put(c, 7); put(c, 10); break;
+        case dim: put(c, 3); put(c, 6); break;
+        case seventh: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6)); break;
+        case ninth: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6));
+                    put(c, tone(*scale, degree, 8)); break;
+        case add9: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 8)); break;
+        case sus2: case sus4: {   // the key's natural 2nd or 4th over a perfect fifth; the other if it has only that; else the triad
+            const i32 second = step(*scale, degree, 1), fourth = step(*scale, degree, 3), fifth = step(*scale, degree, 4);
+            const bool has2 = second == 2 && fifth == 7, has4 = fourth == 5 && fifth == 7;
+            if (modifier == sus2 ? has2 : has4) { put(c, modifier == sus2 ? 2 : 5); put(c, 7); }
+            else if (has2 || has4) { put(c, has4 ? 5 : 2); put(c, 7); }
+            else { put(c, step(*scale, degree, 2)); put(c, fifth); }
+            break;
+        }
+        case add6: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 5)); break;
+        case borrow: {   // the other quality of the same degree: the third flips between major and minor
+            const i32 third = step(*scale, degree, 2);
+            put(c, 7 - third);
+            put(c, 7);
+            break;
+        }
+        case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished
+            put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6));
+            if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
+            break;
+        }
+        default: {
+            put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4));
+            if (flow == 2) {
+                if (in_scale || !scale_zone) {
+                    put(c, tone(*scale, degree, 6));
+                    if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
+                } else if (passing) {
+                    put(c, 9);        // a diminished seventh
+                } else {
+                    put(c, relative == 3 || relative == 8 ? 11 : 10);   // a borrowed major chord takes the seventh the parallel minor gives it: major on the third and sixth, dominant elsewhere
+                }
+            } else if (flow == 1) {
+                const bool major_triad = has(c, 4) && has(c, 7);
+                const bool fifth_below_last = previous_root < 12 && (previous_root + 12 - root_class) % 12 == 7;
+                if (in_scale && relative == 7 && major_triad) put(c, tone(*scale, degree, 6));
+                else if (fifth_below_last) put(c, in_scale ? tone(*scale, degree, 6) : has(c, 3) && has(c, 6) ? 9 : 10);
+            }
+            break;
+        }
+    }
+    settle(c);
+    return c;
+}
+
+// The notes a chord plays, as pitches: the root first, then the chord's notes, then Spread's and Smooth's changes.
+struct Voicing { i32 note[8]; u32 count; };
+
+static inline i32 distance(i32 a, i32 b) { return a < b ? b - a : a - b; }
+
+// How far a set of notes (ascending) is from the last chord's, voice by voice when there are as many, otherwise each note to its
+// nearest, plus a penalty for every pair of neighbours a semitone apart: a close maj7 such as C E F A is harsh, and Smooth should
+// not choose one when it has a choice.
+static inline i32 leading_cost(const i32* notes, u32 n, const i32* previous, u32 previous_count) {
+    i32 cost = 0;
+    for (u32 i = 1; i < n; ++i) if (notes[i] - notes[i - 1] == 1) cost += 8; else if (notes[i] - notes[i - 1] == 2) cost += 3;
+    if (n == previous_count) {
+        for (u32 i = 0; i < n; ++i) cost += distance(notes[i], previous[i]);
+        return cost;
+    }
+    for (u32 i = 0; i < n; ++i) {
+        i32 nearest = 1000;
+        for (u32 j = 0; j < previous_count; ++j) if (distance(notes[i], previous[j]) < nearest) nearest = distance(notes[i], previous[j]);
+        cost += nearest;
+    }
+    const i32 gap = static_cast<i32>(n > previous_count ? n - previous_count : previous_count - n);
+    return cost + 2 * gap;
+}
+
+static inline void sort_up(i32* tones, u32 n) {
+    for (u32 i = 1; i < n; ++i)
+        for (u32 j = i; j > 0 && tones[j - 1] > tones[j]; --j) { const i32 t = tones[j]; tones[j] = tones[j - 1]; tones[j - 1] = t; }
+}
+
+// Spread opens a chord. tones are ascending semitones above the root: the root, then the third (or its suspended stand-in), the fifth,
+// and the extensions. Open lifts the third an octave (root, fifth, third: the voicing of a pianist's left hand and right hand), wide also
+// lifts every extension and doubles a triad's fifth an octave up, so the gaps between neighbours stay within an octave; bass (3) is wide with the
+// root an octave under the key pressed, added by the caller and never inverted. Returns how many tones.
+static inline u32 spread_tones(i32* tones, u32 n, u32 spread) {
+    if (spread >= 1 && n >= 2) tones[1] += 12;
+    if (spread >= 2) {
+        for (u32 i = 3; i < n; ++i) tones[i] += 12;
+        if (n == 3) tones[n++] = tones[2] + 12;
+    }
+    sort_up(tones, n);
+    return n;
+}
+
+// root_note is the key's pitch. spread is as above. With smooth set, and a previous chord (its pitches, ascending), the inversions that
+// leave the root, third or fifth lowest, each an octave either way, are tried and the one nearest the previous chord is played, voice by
+// voice, so chords change by steps (with Spread at close; a wider Spread keeps its shape). Each inversion costs ten semitones of movement, so the bass stays on the root unless that would mean a
+// real leap, and a candidate is allowed only if its centre of gravity is within nine semitones of the plain voicing's: Smooth follows the
+// previous chord but never wanders from the key that was pressed. Pitches outside 0..127 are left out.
+static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
+    i32 shaped[8];
+    u32 n = 0;
+    shaped[n++] = 0;
+    for (u32 i = 0; i < chord.count && n < 6; ++i) shaped[n++] = chord.above[i];
+    n = spread_tones(shaped, n, spread);
+    const bool leading = smooth && previous_count && spread == 0;   // a Spread shape is kept as it is: inverting it would close it up again
+    i32 reference = 0;   // the plain voicing's sum, with its bass
+    for (u32 i = 0; i < n; ++i) reference += shaped[i];
+    if (spread >= 3) reference += shaped[0] - 12;
+    i32 best[9];
+    u32 best_count = 0;
+    i32 best_cost = 1 << 30;
+    for (u32 k = 0; k < (leading ? (n < 3 ? n : 3) : 1); ++k)   // inversions stop at the fifth in the bass: a seventh or ninth down there sounds like another chord
+        for (i32 shift = leading ? -12 : 0; shift <= (leading ? 12 : 0); shift += 12) {
+            i32 tones[9];
+            u32 m = n;
+            for (u32 i = 0; i < n; ++i) tones[i] = shaped[i] + (i < k ? 12 : 0) + shift;
+            sort_up(tones, m);
+            if (spread >= 3) { for (u32 i = m; i > 0; --i) tones[i] = tones[i - 1]; tones[0] = -12; ++m; }
+            i32 sum = 0;
+            bool clean = true;
+            for (u32 i = 0; i < m; ++i) { sum += tones[i]; if (i && tones[i] == tones[i - 1]) clean = false; }
+            const i32 off = sum - reference;
+            if (leading && (!clean || off > 9 * static_cast<i32>(m) || off < -9 * static_cast<i32>(m))) continue;
+            i32 notes[9];
+            u32 count = 0;
+            for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) notes[count++] = root_note + tones[i];
+            bool repeat = count == previous_count;   // the very chord just played, struck again: always the cheapest, so a key tapped twice sounds the same twice
+            for (u32 i = 0; repeat && i < count; ++i) repeat = notes[i] == previous[i];
+            const i32 cost = !leading ? 0 : repeat ? 0 : leading_cost(notes, count, previous, previous_count) + (k ? 10 : 0);
+            if (cost < best_cost) {
+                best_cost = cost;
+                best_count = count;
+                for (u32 i = 0; i < count; ++i) best[i] = notes[i];
+            }
+        }
+    if (best_count == 0) {   // no candidate qualified: the plain voicing
+        i32 tones[9];
+        u32 m = n;
+        for (u32 i = 0; i < n; ++i) tones[i] = shaped[i];
+        if (spread >= 3) { for (u32 i = m; i > 0; --i) tones[i] = tones[i - 1]; tones[0] = -12; ++m; }
+        for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) best[best_count++] = root_note + tones[i];
+    }
+    Voicing v = {};
+    for (u32 i = 0; i < best_count && v.count < 8; ++i) v.note[v.count++] = best[i];
+    return v;
+}
+
+// What the display is told of the last chord, in one word: the root's pitch class (4 bits), its notes as pitch classes above the root
+// (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same one, else 1-based), the left key
+// held (5 bits: its position + 1, 0 for none) and whether a right-hand key is down (1 bit).
+struct Shown { u32 root_class, notes, name, target, held; bool sounding; };
+static inline u32 pack(const Shown& s) {
+    return (s.root_class & 0xf) | ((s.notes & 0xfff) << 4) | ((s.name & 0x1f) << 16) | ((s.target & 0xf) << 21) | ((s.held & 0x1f) << 25) |
+           (s.sounding ? 1u << 30 : 0u);
+}
+static inline Shown unpack(u32 w) {
+    Shown s;
+    s.root_class = w & 0xf; s.notes = w >> 4 & 0xfff; s.name = w >> 16 & 0x1f; s.target = w >> 21 & 0xf; s.held = w >> 25 & 0x1f;
+    s.sounding = (w >> 30 & 1) != 0;
+    return s;
+}
+
+// The Key control walks the circle of fifths: zone 0 is C, then G, D, A, E, B, F#, Db, Ab, Eb, Bb, F, so a step of the knob is a
+// neighbouring key. Returns the key's pitch class.
+static inline u32 key_of_zone(u32 zone) { return (zone % 12) * 7 % 12; }
+
+// Lead mode's note for a white key: its place among the 14 (white_index), the Key (pitch class), the Scale zone (0 off plays the major
+// scale) and the pitch of the first key's C (the 8th key). The white key on a C is degree 0 of the Key, nearest the C; the others follow
+// in scale steps up and down, wrapping at the scale's size, whatever it is.
+static inline i32 white_note(i32 white, u32 key, u32 scale_zone, i32 c_pitch) {
+    const Scale& scale = scales[scale_zone >= 1 && scale_zone <= scale_count ? scale_zone - 1 : major_scale];
+    const i32 size = static_cast<i32>(scale.size);
+    const i32 n = white - 4;                         // steps from the C (white key 4 is the first C)
+    i32 degree = n % size;
+    if (degree < 0) degree += size;
+    const i32 octave = (n - degree) / size;
+    const i32 tonic = c_pitch + (key > 6 ? static_cast<i32>(key) - 12 : static_cast<i32>(key));
+    return tonic + static_cast<i32>(scale.rows[degree]) + 12 * octave;
+}
+
+// Lead mode's pitch for any of the 24 keys: a white key's scale note, a black key the semitone over the white key below it.
+static inline i32 lead_note(u32 position, u32 key, u32 scale_zone, i32 c_pitch) {
+    const i32 white = white_index(position);
+    if (white >= 0) return white_note(white, key, scale_zone, c_pitch);
+    const i32 below = white_note(white_index(position - 1), key, scale_zone, c_pitch);
+    const i32 above = white_note(white_index(position + 1), key, scale_zone, c_pitch);
+    return below + 1 < above ? below + 1 : below;
+}
+}
