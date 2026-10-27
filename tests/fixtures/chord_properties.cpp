@@ -71,7 +71,7 @@ int main() {
                             // 4. The diatonic modifiers cannot leave the key (Flow's and the spice sevenths are diatonic too).
                             const bool diatonic = modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
                                                   modifier == sus4 || modifier == add6 || modifier == spice;
-                            if (scale >= 1 && diatonic && in_scale_set(scales[scale - 1], key, root)) {
+                            if (scale >= 1 && scale != 13 && diatonic && in_scale_set(scales[scale - 1], key, root)) {   // the blues chords are dominant, and leave the scale on purpose
                                 const bool exempt = modifier == none && flow == 1 && previous < 12 && (previous + 12 - root) % 12 == 7;
                                 (void)exempt;
                                 for (u32 i = 0; i < c.count; ++i)

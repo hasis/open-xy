@@ -82,7 +82,10 @@ int main() {
     expect("pent D7sus4", 11, 0, 2, none, n_sus4_7, {5, 10});
     expect("minor pent C7sus4", 12, 0, 0, none, n_sus4_7, {5, 10});
     expect("minor pent Eb6", 12, 0, 3, none, n_six, {4, 9});
-    expect("blues Csus4", 13, 0, 0, none, n_sus4, {5, 7});
+    expect("blues C", 13, 0, 0, none, n_major, {4, 7});
+    expect("blues C7", 13, 0, 0, seventh, n_dom7, {4, 7, 10});
+    expect("blues F7", 13, 0, 5, seventh, n_dom7, {4, 7, 10});
+    expect("blues C9", 13, 0, 0, ninth, n_nine, {4, 7, 10, 14});
     expect("whole tone Caug", 14, 0, 0, none, n_aug, {4, 8});
     expect("whole tone Daug", 14, 0, 2, none, n_aug, {4, 8});
     expect("diminished Cdim", 15, 0, 0, none, n_dim, {3, 6});
@@ -110,7 +113,8 @@ int main() {
     expect("flow2 G9", 1, 0, 7, none, n_nine, {4, 7, 10, 14}, 2, 12);
     expect("flow2 Bm7b5", 1, 0, 11, none, n_m7b5, {3, 6, 10}, 2, 12);
     expect("flow2 C#dim7", 1, 0, 1, none, n_dim7, {3, 6, 9}, 2, 12);
-    expect("flow2 Eb7", 1, 0, 3, none, n_dom7, {4, 7, 10}, 2, 12);
+    expect("flow2 Ebmaj7", 1, 0, 3, none, n_maj7, {4, 7, 11}, 2, 12);
+    expect("flow2 Bb7", 1, 0, 10, none, n_dom7, {4, 7, 10}, 2, 12);
     // A modifier overrides Flow.
     expect("modifier over flow", 1, 0, 0, add9, n_add9, {4, 7, 14}, 2, 7);
     // Voicing: close, Spread zones, and Smooth.

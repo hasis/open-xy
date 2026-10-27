@@ -118,15 +118,16 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             for (u32 i = 0; i < v.count; ++i) previous_notes[track][i] = static_cast<u32>(v.note[i]);
             previous_count[track] = v.count;
             previous_root[track] = note % 12;
-            if (v.count) {   // the window starts on the C under the lowest note, or higher when the chord is wider than it
-                u32 start = (static_cast<u32>(v.note[0]) / 12) * 12;
-                const u32 top = static_cast<u32>(v.note[v.count - 1]);
-                if (top > start + 31) start += 12 * ((top - start - 31 + 11) / 12);
-                if (start > static_cast<u32>(v.note[0])) start = (static_cast<u32>(v.note[0]) / 12) * 12;
-                u32 window = 0;
-                for (u32 i = 0; i < v.count; ++i) {
-                    const u32 n = static_cast<u32>(v.note[i]);
-                    if (n >= start && n < start + 32) window |= 1u << (n - start);
+            if (v.count) {   // the window starts on a C: the one under the lowest note, or an octave or two higher when that shows more of a wide chord
+                const u32 lowest = (static_cast<u32>(v.note[0]) / 12) * 12;
+                u32 best_visible = 0, window = 0;
+                for (u32 candidate = lowest; candidate <= lowest + 24; candidate += 12) {
+                    u32 bits = 0, visible = 0;
+                    for (u32 i = 0; i < v.count; ++i) {
+                        const u32 n = static_cast<u32>(v.note[i]);
+                        if (n >= candidate && n < candidate + 32) { bits |= 1u << (n - candidate); ++visible; }
+                    }
+                    if (visible > best_visible) { best_visible = visible; window = bits; }
                 }
                 voicing_window[track] = window;
             }

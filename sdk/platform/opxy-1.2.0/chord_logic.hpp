@@ -23,7 +23,7 @@ const Scale scales[scale_count] = {
     {7, {0, 2, 4, 6, 7, 9, 11}}, {7, {0, 1, 3, 5, 7, 8, 10}}, {7, {0, 1, 3, 5, 6, 8, 10}}, {7, {0, 2, 3, 5, 7, 8, 11}},
     {7, {0, 2, 3, 5, 7, 9, 11}}, {7, {0, 1, 4, 5, 7, 8, 10}}, {5, {0, 2, 4, 7, 9}},       {5, {0, 3, 5, 7, 10}},
     {6, {0, 3, 5, 6, 7, 10}},    {6, {0, 2, 4, 6, 8, 10}},    {8, {0, 2, 3, 5, 6, 8, 9, 11}}};
-const u32 major_scale = 0, locrian_scale = 6;   // indexes into scales, for roots outside the chosen one
+const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes into scales, for roots outside the chosen one
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
@@ -146,6 +146,15 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
     const bool in_scale = scale != nullptr;
     const bool passing = scale_zone != 0 && !in_scale && (relative == 1 || relative == 6 || relative == 11);
     if (!scale) scale = &scales[passing ? locrian_scale : major_scale];
+    // The blues scale's chords are dominant: a major triad on every degree, with the seventh (and ninth) the way a twelve-bar blues has
+    // it, not the sus chords that stacking its six notes in thirds would give.
+    if (scale == &scales[blues_scale] && in_scale && (modifier == none || modifier == seventh || modifier == ninth || modifier == spice || modifier == add9)) {
+        put(c, 4); put(c, 7);
+        if (modifier == seventh || modifier == ninth || modifier == spice) put(c, 10);
+        if (modifier == ninth || modifier == spice || modifier == add9) put(c, 14);
+        settle(c);
+        return c;
+    }
     switch (modifier) {
         case major: put(c, 4); put(c, 7); break;
         case minor: put(c, 3); put(c, 7); break;
@@ -184,7 +193,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
                 } else if (passing) {
                     put(c, 9);        // a diminished seventh
                 } else {
-                    put(c, 10);       // a borrowed major chord becomes a dominant seventh
+                    put(c, relative == 3 || relative == 8 ? 11 : 10);   // a borrowed major chord takes the seventh the parallel minor gives it: major on the third and sixth, dominant elsewhere
                 }
             } else if (flow == 1) {
                 const bool major_triad = has(c, 4) && has(c, 7);
