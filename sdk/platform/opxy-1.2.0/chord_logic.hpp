@@ -27,7 +27,7 @@ const u32 major_scale = 0, locrian_scale = 6;   // indexes into scales, for root
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
-                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9 };
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7 };
 
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
@@ -51,7 +51,7 @@ inline u32 name_of(const i32* above, u32 count) {
         else if (o == 10 || o == 11) seventh_note = o;
         else if (o >= 13 && o <= 15) ninth_note = true;
     }
-    if (!third) return second ? n_sus2 : fourth ? n_sus4 : n_major;
+    if (!third) return second ? n_sus2 : fourth ? (seventh_note == 10 ? n_sus4_7 : n_sus4) : n_major;
     bool six = false;
     if (sixth_or_augmented == 8 && !fifth) fifth = 8;   // a lone 8 is an augmented fifth
     else if (sixth_or_augmented) six = true;
@@ -69,10 +69,61 @@ inline u32 name_of(const i32* above, u32 count) {
     return ninth_note ? n_add9 : n_major;
 }
 
-inline void put(Chord& c, i32 note) { if (c.count < 5) c.above[c.count++] = note; }
 inline bool has(const Chord& c, i32 note) {
     for (u32 i = 0; i < c.count; ++i) if (c.above[i] == note) return true;
     return false;
+}
+// Adds a note above the root, unless it doubles the root or a note already there at another octave.
+inline void put(Chord& c, i32 note) {
+    if (c.count >= 5 || note <= 0 || note % 12 == 0) return;
+    for (u32 i = 0; i < c.count; ++i) if (c.above[i] % 12 == note % 12) return;
+    c.above[c.count++] = note;
+}
+
+// The seventh (n = 6) and ninth (n = 8) above a degree. Seven-note scales stack steps; the others have no such thirds, so the note
+// is found by its distance from the root: a seventh is 10 or 11 semitones above it, a ninth 14 or 15 (a flat ninth, 13, is an
+// avoid note and left out). 0 means there is none.
+inline i32 tone(const Scale& scale, u32 degree, u32 n) {
+    i32 found = 0;
+    if (scale.size == 7 || (n != 6 && n != 8)) found = step(scale, degree, n);
+    else {
+        const i32 low = n == 6 ? 9 : 13, high = n == 6 ? 11 : 15;
+        for (u32 k = 1; k <= 2 * scale.size; ++k) {
+            const i32 o = step(scale, degree, k);
+            if (o >= low && o <= high) { found = o; break; }
+            if (o > high) break;
+        }
+    }
+    return n == 8 && found == 13 ? 0 : found;
+}
+
+// What a name means, as pitch classes above the root (bit n for n semitones).
+inline u32 name_notes(u32 name) {
+    switch (name) {
+        case n_major: return 0x091;   case n_minor: return 0x089;   case n_maj7: return 0x891;   case n_min7: return 0x489;
+        case n_dom7: return 0x491;    case n_add9: return 0x095;    case n_min9: return 0x48d;   case n_maj9: return 0x895 | 0x4;
+        case n_sus2: return 0x085;    case n_sus4: return 0x0a1;    case n_dim: return 0x049;    case n_aug: return 0x111;
+        case n_six: return 0x291;     case n_min6: return 0x289;    case n_nine: return 0x495 | 0x0;  case n_m7b5: return 0x449;
+        case n_dim7: return 0x249;    case n_minmaj7: return 0x889; case n_minadd9: return 0x08d; case n_sus4_7: return 0x4a1;
+        default: return 1;
+    }
+}
+inline u32 chord_notes(const Chord& c) {
+    u32 m = 1;
+    for (u32 i = 0; i < c.count; ++i) m |= 1u << ((c.above[i] % 12 + 12) % 12);
+    return m;
+}
+// Names the chord, dropping its highest note while the name does not describe every note, so the screen never names a chord wrongly.
+inline void settle(Chord& c) {
+    c.name = name_of(c.above, c.count);
+    while (c.count > 2 && (chord_notes(c) & ~name_notes(c.name))) { --c.count; c.name = name_of(c.above, c.count); }
+    if (chord_notes(c) & ~name_notes(c.name)) {   // still no name: the nearest plain chord, by its first note
+        const i32 first = c.above[0];
+        c.above[0] = first == 5 || first == 2 || first == 3 ? first : 4;
+        c.above[1] = 7;
+        c.count = 2;
+        c.name = name_of(c.above, c.count);
+    }
 }
 
 // The chord for a root pitch class in a Key and a Scale zone (0 off), with a modifier. A root in the scale gets its degree's
@@ -100,32 +151,36 @@ inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flo
         case minor: put(c, 3); put(c, 7); break;
         case dom7: put(c, 4); put(c, 7); put(c, 10); break;
         case dim: put(c, 3); put(c, 6); break;
-        case seventh: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 6)); break;
-        case ninth: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 6));
-                    put(c, step(*scale, degree, 8)); break;
-        case add9: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 8)); break;
-        case sus2: put(c, step(*scale, degree, 1)); put(c, step(*scale, degree, 4)); break;
-        case sus4: put(c, step(*scale, degree, 3)); put(c, step(*scale, degree, 4)); break;
+        case seventh: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6)); break;
+        case ninth: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6));
+                    put(c, tone(*scale, degree, 8)); break;
+        case add9: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 8)); break;
+        case sus2: case sus4: {   // the key's natural 2nd or 4th over a perfect fifth; the other if it has only that; else the triad
+            const i32 second = step(*scale, degree, 1), fourth = step(*scale, degree, 3), fifth = step(*scale, degree, 4);
+            const bool has2 = second == 2 && fifth == 7, has4 = fourth == 5 && fifth == 7;
+            if (modifier == sus2 ? has2 : has4) { put(c, modifier == sus2 ? 2 : 5); put(c, 7); }
+            else if (has2 || has4) { put(c, has4 ? 5 : 2); put(c, 7); }
+            else { put(c, step(*scale, degree, 2)); put(c, fifth); }
+            break;
+        }
         case add6: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 5)); break;
         case borrow: {   // the other quality of the same degree: the third flips between major and minor
-            const i32 third = step(*scale, degree, 2), fifth = step(*scale, degree, 4);
+            const i32 third = step(*scale, degree, 2);
             put(c, 7 - third);
-            put(c, fifth == 6 ? 7 : fifth);
+            put(c, 7);
             break;
         }
         case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished
-            put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 6));
-            const i32 ninth_step = step(*scale, degree, 8);
-            if (ninth_step != 13 && step(*scale, degree, 4) != 6) put(c, ninth_step);
+            put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6));
+            if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
             break;
         }
         default: {
             put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4));
             if (flow == 2) {
-                const i32 seventh_step = step(*scale, degree, 6), ninth_step = step(*scale, degree, 8);
                 if (in_scale || !scale_zone) {
-                    put(c, seventh_step);
-                    if (ninth_step != 13 && step(*scale, degree, 4) != 6) put(c, ninth_step);
+                    put(c, tone(*scale, degree, 6));
+                    if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
                 } else if (passing) {
                     put(c, 9);        // a diminished seventh
                 } else {
@@ -134,13 +189,13 @@ inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flo
             } else if (flow == 1) {
                 const bool major_triad = has(c, 4) && has(c, 7);
                 const bool fifth_below_last = previous_root < 12 && (previous_root + 12 - root_class) % 12 == 7;
-                if (in_scale && relative == 7 && major_triad) put(c, 10);
-                else if (fifth_below_last) put(c, in_scale ? step(*scale, degree, 6) : 11);
+                if (in_scale && relative == 7 && major_triad) put(c, tone(*scale, degree, 6));
+                else if (fifth_below_last) put(c, in_scale ? tone(*scale, degree, 6) : has(c, 3) && has(c, 6) ? 9 : 10);
             }
             break;
         }
     }
-    c.name = name_of(c.above, c.count);
+    settle(c);
     return c;
 }
 
@@ -202,6 +257,8 @@ inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth,
     if (spread >= 2 && n >= 2) tones[1] += 12;
     sort_up(tones, n);
     if (spread >= 3) { for (u32 i = n; i > 0; --i) tones[i] = tones[i - 1]; tones[0] = tones[1] - 12; ++n; }
+    // A voicing is never wider than three octaves above the key: if Smooth and Spread have lifted it higher, bring it down an octave.
+    while (tones[n - 1] > 36) for (u32 i = 0; i < n; ++i) tones[i] -= 12;
     Voicing v = {};
     for (u32 i = 0; i < n; ++i) {
         const i32 pitch = root_note + tones[i];

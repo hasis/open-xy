@@ -28,9 +28,10 @@ const i32 dot_diameter = 8, glyph_gap = 6;                                      
 // Root names, flats as on the Orchid; chord names in jazz notation, in the order of Name in chord_logic.hpp; the name shown
 // for each modifier while its left key is held, by Modifier; scale names that fit the header.
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
-const char* const names[19] = {"", "m", "MAJ7", "m7", "7", "ADD9", "m9", "MAJ9", "SUS2", "SUS4", "DIM", "AUG", "6", "m6", "9",
-                               "m7b5", "DIM7", "mMAJ7", "mADD9"};
-const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "m", "ADD9", "7", "SUS2", "SUS4", "DIM", "ADD6", "~", "*"};
+// Fakebook symbols: ^ the triangle of a major seventh, - minor, o diminished, O half-diminished, + augmented.
+const char* const names[20] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4"};
+const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*"};
 const u32 left_modifier[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};   // chord_logic::left_modifier, as numbers
 const char* const scale_names[16] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin"};
 const char* const flow_names[3] = {"off", "color", "jazz"};
@@ -45,7 +46,7 @@ const unsigned char letters[7][7] = {
 const unsigned char che[7] = {0x11, 0x11, 0x11, 0x0f, 0x01, 0x01, 0x01};
 const unsigned char flat[5] = {0x4, 0x4, 0x6, 0x5, 0x6};
 
-// The small dot alphabet of the chord names: 3 columns wide, or 5 for m, M and the symbols; five rows.
+// The small dot alphabet of the chord names: 3 columns wide, or 5 for m, M and the wider symbols; five rows.
 struct Glyph { unsigned char rows[5]; u32 width; };
 static inline Glyph glyph_of(char c) {
     switch (c) {
@@ -65,10 +66,16 @@ static inline Glyph glyph_of(char c) {
         case '6': return {{0x3, 0x4, 0x7, 0x5, 0x7}, 3};
         case '7': return {{0x7, 0x1, 0x2, 0x2, 0x2}, 3};
         case '9': return {{0x7, 0x5, 0x7, 0x1, 0x7}, 3};
+        case '^': return {{0x04, 0x0a, 0x0a, 0x11, 0x1f}, 5};   // the triangle
+        case '-': return {{0x0, 0x0, 0x7, 0x0, 0x0}, 3};
+        case 'o': return {{0x2, 0x5, 0x2, 0x0, 0x0}, 3};        // the degree sign, raised
+        case 'O': return {{0x0e, 0x13, 0x15, 0x19, 0x0e}, 5};   // a circle with a slash
+        case '+': return {{0x0, 0x2, 0x7, 0x2, 0x0}, 3};
         case 'm': return {{0x00, 0x00, 0x1a, 0x15, 0x15}, 5};
         case 'M': return {{0x11, 0x1b, 0x15, 0x11, 0x11}, 5};
         case '*': return {{0x04, 0x15, 0x0e, 0x15, 0x04}, 5};
-        default: return {{0x00, 0x08, 0x15, 0x02, 0x00}, 5};   // '~'
+        case '~': return {{0x00, 0x08, 0x15, 0x02, 0x00}, 5};
+        default: return {{0x00, 0x00, 0x00, 0x00, 0x00}, 3};   // nothing is drawn for a character without a glyph
     }
 }
 
@@ -107,7 +114,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 packed = input.note_off_serial;
     const u32 root = packed & 0xf, mask = packed >> 4 & 0xfff;
     u32 name = packed >> 16 & 0x1f;
-    if (name > 18) name = 0;
+    if (name > 19) name = 0;
     const u32 target = packed >> 21 & 0xf, held = packed >> 25 & 0x1f;   // held: the left key down, its position + 1
     const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
     const bool chord = mask != 0;                                         // nothing to name before the first chord

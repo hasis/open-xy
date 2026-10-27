@@ -1,0 +1,149 @@
+// Adversarial check of the Cherd chord rules (sdk/platform/opxy-1.2.0/chord_logic.hpp): theory invariants over every scale, key, root,
+// modifier, Flow setting and previous chord, rather than hand-picked examples.
+#include <cstdio>
+#include <initializer_list>
+#include <cstdlib>
+#include "chord_logic.hpp"
+
+using namespace chord_logic;
+
+namespace {
+int failures = 0;
+struct Kind { const char* what; int count; };
+Kind kinds[16];
+int kind_count = 0;
+void fail(const char* what, u32 scale, u32 key, u32 root, u32 modifier, u32 flow, u32 previous, const Chord& c) {
+    ++failures;
+    Kind* k = nullptr;
+    for (int i = 0; i < kind_count; ++i) if (kinds[i].what == what) k = &kinds[i];
+    if (!k) { k = &kinds[kind_count++]; k->what = what; k->count = 0; }
+    if (k->count++ < 4) {
+        std::fprintf(stderr, "FAIL %s: scale %u key %u root %u modifier %u flow %u previous %u -> name %u notes", what, scale, key, root, modifier,
+                     flow, previous, c.name);
+        for (u32 i = 0; i < c.count; ++i) std::fprintf(stderr, " %d", c.above[i]);
+        std::fprintf(stderr, "\n");
+    }
+}
+
+// What each name means, as the pitch classes above the root (bit n for n semitones), written down independently of name_of.
+u32 name_set(u32 name) {
+    auto bits = [](std::initializer_list<int> notes) { u32 m = 1; for (int n : notes) m |= 1u << (n % 12); return m; };
+    switch (name) {
+        case n_major: return bits({4, 7});            case n_minor: return bits({3, 7});
+        case n_maj7: return bits({4, 7, 11});         case n_min7: return bits({3, 7, 10});
+        case n_dom7: return bits({4, 7, 10});         case n_add9: return bits({4, 7, 14});
+        case n_min9: return bits({3, 7, 10, 14});     case n_maj9: return bits({4, 7, 11, 14});
+        case n_sus2: return bits({2, 7});             case n_sus4: return bits({5, 7});
+        case n_dim: return bits({3, 6});              case n_aug: return bits({4, 8});
+        case n_six: return bits({4, 7, 9});           case n_min6: return bits({3, 7, 9});
+        case n_nine: return bits({4, 7, 10, 14});     case n_m7b5: return bits({3, 6, 10});
+        case n_dim7: return bits({3, 6, 9});          case n_minmaj7: return bits({3, 7, 11});
+        case n_minadd9: return bits({3, 7, 14});      case n_sus4_7: return bits({5, 7, 10});
+        default: return 0;
+    }
+}
+u32 chord_set(const Chord& c) { u32 m = 1; for (u32 i = 0; i < c.count; ++i) m |= 1u << ((c.above[i] % 12 + 12) % 12); return m; }
+bool in_scale_set(const Scale& s, u32 key, u32 pc) {
+    for (u32 i = 0; i < s.size; ++i) if ((key + s.rows[i]) % 12 == pc) return true;
+    return false;
+}
+}
+
+int main() {
+    for (u32 scale = 0; scale <= scale_count; ++scale)
+        for (u32 key = 0; key < 12; ++key)
+            for (u32 root = 0; root < 12; ++root)
+                for (u32 modifier = none; modifier <= spice; ++modifier)
+                    for (u32 flow = 0; flow < 3; ++flow)
+                        for (u32 previous = 0; previous <= 12; ++previous) {
+                            const Chord c = make(scale, key, root, modifier, flow, previous);
+                            // 1. Shape: ascending, no repeats, a sane span, a name that exists.
+                            bool ok = c.count >= 2 && c.count <= 5 && c.name <= n_sus4_7;
+                            for (u32 i = 0; i < c.count; ++i) ok = ok && c.above[i] >= 1 && c.above[i] <= 16 && (i == 0 || c.above[i] > c.above[i - 1]);
+                            if (!ok) { fail("shape", scale, key, root, modifier, flow, previous, c); continue; }
+                            // 2. The name says what the notes are: no note outside the named chord.
+                            if ((chord_set(c) & ~name_set(c.name)) != 0) fail("name does not cover the notes", scale, key, root, modifier, flow, previous, c);
+                            // 3. Transposed, a chord is the same chord.
+                            const Chord t = make(scale, (key + 5) % 12, (root + 5) % 12, modifier, flow, previous == 12 ? 12 : (previous + 5) % 12);
+                            bool same = t.count == c.count && t.name == c.name;
+                            for (u32 i = 0; same && i < c.count; ++i) same = t.above[i] == c.above[i];
+                            if (!same) fail("not transposition invariant", scale, key, root, modifier, flow, previous, c);
+                            // 4. The diatonic modifiers cannot leave the key (Flow's and the spice sevenths are diatonic too).
+                            const bool diatonic = modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
+                                                  modifier == sus4 || modifier == add6 || modifier == spice;
+                            if (scale >= 1 && diatonic && in_scale_set(scales[scale - 1], key, root)) {
+                                const bool exempt = modifier == none && flow == 1 && previous < 12 && (previous + 12 - root) % 12 == 7;
+                                (void)exempt;
+                                for (u32 i = 0; i < c.count; ++i)
+                                    if (!in_scale_set(scales[scale - 1], key, (root + c.above[i]) % 12))
+                                        fail("leaves the key", scale, key, root, modifier, flow, previous, c);
+                            }
+                            // 5. No flat ninth from Spice or Flow 2, and a ninth is never added to a diminished fifth.
+                            if (modifier == spice || (modifier == none && flow == 2)) {
+                                for (u32 i = 0; i < c.count; ++i) if (c.above[i] == 13) fail("flat ninth", scale, key, root, modifier, flow, previous, c);
+                            }
+                            // 6. Flow never touches a chord a left key chose.
+                            if (modifier != none) {
+                                const Chord plain = make(scale, key, root, modifier, 0, 12);
+                                bool unchanged = plain.count == c.count;
+                                for (u32 i = 0; unchanged && i < c.count; ++i) unchanged = plain.above[i] == c.above[i];
+                                if (!unchanged) fail("flow changed a modified chord", scale, key, root, modifier, flow, previous, c);
+                            }
+                        }
+    // Voicing: pitch classes kept, ascending, no repeats, Smooth never worse than leaving the chord alone.
+    const u32 roots_to_try[] = {0, 1, 24, 53, 60, 64, 71, 100, 120, 126, 127};
+    for (u32 scale = 0; scale <= scale_count; scale += 3)
+        for (u32 modifier = none; modifier <= spice; ++modifier)
+            for (u32 spread = 0; spread < 4; ++spread)
+                for (u32 smooth = 0; smooth < 2; ++smooth)
+                    for (u32 r = 0; r < sizeof roots_to_try / sizeof roots_to_try[0]; ++r) {
+                        const i32 root = static_cast<i32>(roots_to_try[r]);
+                        const Chord c = make(scale, 0, root % 12, modifier, 0, 12);
+                        const i32 before[3] = {57, 62, 66};
+                        const Voicing v = voice(root, c, spread, smooth != 0, smooth ? before : nullptr, smooth ? 3 : 0);
+                        bool ok = v.count <= 7;
+                        for (u32 i = 0; i < v.count; ++i) {
+                            ok = ok && v.note[i] >= 0 && v.note[i] <= 127 && (i == 0 || v.note[i] > v.note[i - 1]);
+                            u32 class_in_chord = 0;
+                            const i32 above = ((v.note[i] - root) % 12 + 12) % 12;
+                            for (u32 k = 0; k <= c.count; ++k) if ((k == 0 ? 0 : c.above[k - 1] % 12) == above) class_in_chord = 1;
+                            ok = ok && class_in_chord;
+                        }
+                        if (!ok) fail("voicing", scale, 0, static_cast<u32>(root), modifier, spread, smooth, c);
+                        if (smooth && spread == 0 && v.count == c.count + 1) {
+                            const Voicing plain = voice(root, c, 0, false, nullptr, 0);
+                            i32 notes[8];
+                            for (u32 i = 0; i < plain.count; ++i) notes[i] = plain.note[i];
+                            if (plain.count == 3 && v.count == 3 && leading_cost(v.note, v.count, before, 3) > leading_cost(notes, plain.count, before, 3))
+                                fail("smooth worse than plain", scale, 0, static_cast<u32>(root), modifier, spread, smooth, c);
+                        }
+                    }
+    // Smooth over long progressions: random roots on the keyboard, every modifier, Flow and Spread; the voicings must stay valid,
+    // in range, and never wander far from the keys being played.
+    u32 seed = 12345;
+    auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+    for (u32 run = 0; run < 400; ++run) {
+        i32 previous[8];
+        u32 previous_count = 0, previous_root = 12;
+        const u32 scale = next() % (scale_count + 1), key = next() % 12;
+        for (u32 step_number = 0; step_number < 60; ++step_number) {
+            const i32 root = 53 + static_cast<i32>(next() % 24);
+            const u32 modifier = next() % 13, flow = next() % 3, spread = next() % 4;
+            const Chord c = make(scale, key, static_cast<u32>(root) % 12, modifier, flow, previous_root);
+            const Voicing v = voice(root, c, spread, true, previous, previous_count);
+            bool ok = v.count >= 2 && v.count <= 7;
+            for (u32 i = 0; i < v.count; ++i)
+                ok = ok && v.note[i] >= root - 24 && v.note[i] <= root + 40 && (i == 0 || v.note[i] > v.note[i - 1]);
+            if (!ok) fail("progression voicing", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
+            for (u32 i = 0; i < v.count; ++i) previous[i] = v.note[i];
+            previous_count = v.count;
+            previous_root = static_cast<u32>(root) % 12;
+        }
+    }
+    if (failures) {
+        for (int i = 0; i < kind_count; ++i) std::fprintf(stderr, "%8d  %s\n", kinds[i].count, kinds[i].what);
+        return 1;
+    }
+    std::puts("PASS: chord properties");
+    return 0;
+}

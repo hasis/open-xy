@@ -1,0 +1,72 @@
+"""Cherd's screen: every chord name can be drawn, in the dots it has, within the screen, and the lists agree with the chord rules."""
+import re
+import unittest
+
+from tooling.pipeline import ROOT
+
+DISPLAY = (ROOT / 'machines/cherd/display.cpp').read_text(encoding='utf-8')
+LOGIC = (ROOT / 'sdk/platform/opxy-1.2.0/chord_logic.hpp').read_text(encoding='utf-8')
+
+
+def strings(name):
+    body = re.search(r'const char\* const ' + name + r'\[\d+\] = \{(.*?)\};', DISPLAY, re.S).group(1)
+    return re.findall(r'"([^"]*)"', body)
+
+
+def constant(name):
+    return int(re.search(r'\b' + name + r' = (\d+)', DISPLAY).group(1))
+
+
+def glyphs():
+    table = {}
+    for char, rows, width in re.findall(r"case '(.)': return \{\{([^}]*)\}, (\d)\}", DISPLAY):
+        table[char] = ([int(r, 16) for r in rows.split(',')], int(width))
+    return table
+
+
+def bits(rows):
+    return sum(bin(r).count('1') for r in rows)
+
+
+class CherdDisplay(unittest.TestCase):
+    def test_the_name_list_matches_the_chord_rules(self):
+        enum = re.search(r'enum Name : u32 \{(.*?)\};', LOGIC, re.S).group(1)
+        self.assertEqual(len(strings('names')), len(re.findall(r'\bn_\w+', enum)))
+        count = int(re.search(r'scale_count = (\d+)', LOGIC).group(1))
+        self.assertEqual(len(strings('scale_names')), count + 1)
+        self.assertEqual(len(strings('root_names')), 12)
+
+    def test_every_character_of_every_name_has_a_glyph(self):
+        known = glyphs()
+        for label in strings('names') + strings('modifier_names'):
+            for char in label:
+                self.assertIn(char, known, 'no dot glyph for %r in %r' % (char, label))
+
+    def test_every_name_fits_its_dots_and_the_screen(self):
+        known = glyphs()
+        pitch, dot, gap = constant('glyph_pitch'), constant('dot_diameter'), constant('glyph_gap')
+        letter_width = 4 * constant('letter_pitch') + dot + 4
+        flat_width = 2 * constant('flat_pitch') + dot
+        pool = constant('name_dots')
+        for label in strings('names') + strings('modifier_names'):
+            dots = sum(bits(known[c][0]) for c in label)
+            self.assertLessEqual(dots, pool, '%r needs %d dots, the pool has %d' % (label, dots, pool))
+            width = sum((known[c][1] - 1) * pitch + dot + (gap if i < len(label) - 1 else 0) for i, c in enumerate(label))
+            for root in strings('root_names'):
+                total = letter_width + (gap + flat_width if len(root) > 1 else 0) + (2 * gap + width if label else 0)
+                self.assertLess(total, 460, '%s%s is %d pixels wide' % (root, label, total))
+
+    def test_the_root_letters_fit_their_dots(self):
+        rows = re.search(r'const unsigned char letters\[7\]\[7\] = \{(.*?)\};', DISPLAY, re.S).group(1)
+        letters = [[int(x, 16) for x in re.findall(r'0x[0-9a-f]+', group)] for group in re.findall(r'\{([^{}]*)\}', rows)]
+        self.assertEqual(len(letters), 7)
+        for letter in letters:
+            self.assertLessEqual(bits(letter), constant('letter_dots'))
+        flat = [int(x, 16) for x in re.search(r'const unsigned char flat\[5\] = \{(.*?)\}', DISPLAY).group(1).replace(' ', '').split(',')]
+        self.assertLessEqual(bits(flat), constant('flat_dots'))
+        che = [int(x, 16) for x in re.search(r'const unsigned char che\[7\] = \{(.*?)\}', DISPLAY).group(1).replace(' ', '').split(',')]
+        self.assertLessEqual(bits(che), constant('letter_dots'))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -79,8 +79,8 @@ int main() {
     // The other scales (zones: 7 locrian, 8 harmonic minor, 9 melodic minor, 10 phrygian dominant, 11 major pentatonic, 12 minor
     // pentatonic, 13 blues, 14 whole tone, 15 diminished): stacking steps works for five, six and eight notes too.
     expect("pent C6", 11, 0, 0, none, n_six, {4, 9});
-    expect("pent Dsus4", 11, 0, 2, none, n_sus4, {5, 10});
-    expect("minor pent Csus4", 12, 0, 0, none, n_sus4, {5, 10});
+    expect("pent D7sus4", 11, 0, 2, none, n_sus4_7, {5, 10});
+    expect("minor pent C7sus4", 12, 0, 0, none, n_sus4_7, {5, 10});
     expect("minor pent Eb6", 12, 0, 3, none, n_six, {4, 9});
     expect("blues Csus4", 13, 0, 0, none, n_sus4, {5, 7});
     expect("whole tone Caug", 14, 0, 0, none, n_aug, {4, 8});
