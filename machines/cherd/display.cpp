@@ -231,7 +231,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     header(frame, 0, key_text);
     header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale]);
     header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 3 ? flow_zone : 0] : spread_names[spread_zone]);
-    char to[8] = {'h', 'e', 'r', 'e', 0};
+    char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
     header(frame, 3, to);
 }
