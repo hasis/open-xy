@@ -33,7 +33,7 @@ const u32 kParameterState = 0x86bd9f38, kParameter = 0x8d5aad0c;   // (state, tr
 
 // Cherd's controls, by slot: Key, Scale, Spread, Target on the four main knobs; Flow behind a click of Spread's and Smooth
 // behind Scale's.
-const u32 kKey = 0, kScale = 1, kSpread = 2, kTarget = 3, kFlow = 5, kSmooth = 6;
+const u32 kKey = 0, kScale = 1, kSpread = 2, kTarget = 3, kMode = 4, kFlow = 5, kSmooth = 6;
 
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
 typedef u32 NoteEnd(u32, u32, u32, u32, u32, u32);
@@ -59,6 +59,12 @@ u32 twelfths(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16
 u32 eighths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 28; }
 u32 sixteenths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 27; }
 u32 thirds(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 3) >> 15; }
+// Scale mode (the Mode control at or past half): every white key is a scale degree and the black keys are the modifier keys.
+bool scale_mode(u32 track) { return control(track, kMode) >= 0x40000000; }
+// The modifier a key position picks, by mode; 0 for a key that picks none.
+u32 modifier_at(bool locked, u32 position) {
+    return locked ? chord_logic::scale_modifier[position % 24] : position < 12 ? chord_logic::left_modifier[position] : static_cast<u32>(chord_logic::none);
+}
 bool chord_track(u32 track) { return track < 16 && track_engine(track) == kChordEngine; }
 
 // Where the chord goes, from the Target control: its range is shared out between "here" and each track that holds an
@@ -84,7 +90,9 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
         // in that span is a key. A recorded step lands here too; on a Cherd track that is silent and harmless.
         const u32 base = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey, stock<u32(u32)>(kOctave)(track));
         const u32 key = note - base;
-        const u32 gate = note < base || key >= 24 ? 1 : key < 12 ? 3 : 4;
+        const bool locked = scale_mode(track);
+        const i32 white = key < 24 ? chord_logic::white_index(key) : -1;
+        const u32 gate = note < base || key >= 24 ? 1 : locked ? (white >= 0 ? 4 : 3) : key < 12 ? 3 : 4;
         debug_word[track] = (note & 0xff) | (gate << 8);
         if (gate == 3) {   // the left octave picks a modifier and does not sound or record
             held[track][key].kind = 2;
@@ -94,17 +102,20 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             return 0;
         }
         if (gate == 4) {
-            // The right octave plays the notes it sounds as chord roots. The held left key picks the modifier, none held
-            // leaves the chord the Key and Scale give that degree.
+            // The right octave plays the notes it sounds as chord roots; in scale mode every white key does, its root the scale degree it is
+            // locked to. The held modifier key picks the modifier, none held leaves the chord the Key and Scale give that degree.
+            const u32 scale_zone = sixteenths(control(track, kScale)), key_pc = chord_logic::key_of_zone(twelfths(control(track, kKey)));
+            i32 root_pitch = locked ? chord_logic::scale_root(white, key_pc, scale_zone, static_cast<i32>(base) + 7) : static_cast<i32>(note);
+            if (root_pitch < 0) root_pitch += 12;
+            const u32 root_pc = static_cast<u32>(root_pitch) % 12;
             const u32 flow = thirds(control(track, kFlow));
-            if (note % 12 != (previous_count[track] ? previous_root[track] : 12)) flow_from[track] = previous_count[track] ? previous_root[track] : 12;
+            if (root_pc != (previous_count[track] ? previous_root[track] : 12)) flow_from[track] = previous_count[track] ? previous_root[track] : 12;
             const chord_logic::Chord chord = chord_logic::make(
-                sixteenths(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), note % 12,
-                last_flavor[track] ? chord_logic::left_modifier[last_flavor[track] - 1] : static_cast<u32>(chord_logic::none), flow,
+                scale_zone, key_pc, root_pc, last_flavor[track] ? modifier_at(locked, last_flavor[track] - 1) : static_cast<u32>(chord_logic::none), flow,
                 flow_from[track]);
             i32 before[8];
             for (u32 i = 0; i < 8; ++i) before[i] = static_cast<i32>(previous_notes[track][i]);
-            const chord_logic::Voicing v = chord_logic::voice(static_cast<i32>(note), chord, eighths(control(track, kSpread)) >> 1,
+            const chord_logic::Voicing v = chord_logic::voice(root_pitch, chord, eighths(control(track, kSpread)) >> 1,
                                                               control(track, kSmooth) >= 0x40000000, before, previous_count[track]);
             const u32 to = target(track);
             u32 result = 0, mask = 0;
@@ -113,13 +124,13 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             for (u32 i = 0; i < v.count; ++i) {
                 const u32 played = static_cast<u32>(v.note[i]);
                 held[track][key].play[i] = static_cast<unsigned char>(played);
-                mask |= 1u << ((played + 12 - note % 12) % 12);
+                mask |= 1u << ((played + 12 - root_pc) % 12);
                 const u32 r = stock<NoteStart>(kNoteStart)(context, to, played, a3, a4, a5, a6, a7, a8, a9, a10, a11);
                 if (i == 0) result = r;
             }
             for (u32 i = 0; i < v.count; ++i) previous_notes[track][i] = static_cast<u32>(v.note[i]);
             previous_count[track] = v.count;
-            previous_root[track] = note % 12;
+            previous_root[track] = root_pc;
             if (v.count) {   // the window starts on a C: the one under the lowest note, or an octave or two higher when that shows more of a wide chord
                 const u32 lowest = (static_cast<u32>(v.note[0]) / 12) * 12;
                 u32 best_visible = 0, window = 0;
@@ -133,7 +144,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                 }
                 voicing_window[track] = window;
             }
-            root_class[track] = note % 12;
+            root_class[track] = root_pc;
             chord_name[track] = chord.name;
             masks[track] = mask;
             held[track][key].kind = 1;
@@ -153,7 +164,7 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
                 flavor_down[track] &= ~(1u << key);
                 if (last_flavor[track] == key + 1) {   // fall back to the highest left key still down
                     u32 next = 0;
-                    for (u32 k = 0; k < 12; ++k)
+                    for (u32 k = 0; k < 24; ++k)
                         if (flavor_down[track] >> k & 1) next = k + 1;
                     last_flavor[track] = next;
                 }
@@ -191,12 +202,12 @@ extern "C" u32 sdk_chord_probe(u32 track) {
 
 // What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (4 bits) and
 // Key (4 bits) controls, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key), its note (8 bits),
-// the Spread zone (2 bits), whether Smooth is on (1 bit) and the Flow zone (2 bits).
+// the Spread zone (2 bits), whether Smooth is on (1 bit), the Flow zone (2 bits) and whether scale mode is on (1 bit).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
     return sixteenths(control(track, kScale)) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
-           ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23);
+           ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23) | (scale_mode(track) ? 1u << 25 : 0u);
 }
 
 // The notes the last chord sounds, for the display's keyboard: one bit a semitone from a C, 32 semitones. 0 before the first chord.

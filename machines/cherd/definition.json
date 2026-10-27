@@ -48,9 +48,9 @@
       "display": "percent"
     },
     {
-      "id": "tone",
-      "label": "Spare 1",
-      "default": 0.5,
+      "id": "mode",
+      "label": "Mode",
+      "default": 0.0,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -97,105 +97,145 @@
     }
   ],
   "presets": {
-    "A Real Wren-o": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Pop Majors": {
+      "key": 0.0417,
+      "scale": 0.0938,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 0.45,
-      "drive": 0.2,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.1667,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Light My Fire-wren": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Minor Mood": {
+      "key": 0.2917,
+      "scale": 0.1562,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 0.85,
-      "drive": 0.5,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.1667,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Smooth Wrenminal": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Jazz Smooth": {
+      "key": 0.0417,
+      "scale": 0.0938,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 0.3,
-      "drive": 0.1,
-      "spread": 0.0,
-      "smooth": 0.0,
-      "flow": 0.0
+      "mode": 0.0,
+      "flow": 0.8333,
+      "smooth": 1.0,
+      "drive": 0.15
     },
-    "Blinding Wrens": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Color Flow": {
+      "key": 0.0417,
+      "scale": 0.0938,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 1,
-      "drive": 0.6,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.5,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Wren Like the Wind": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Open Keys": {
+      "key": 0.0417,
+      "scale": 0.0938,
+      "spread": 0.375,
       "target": 0.0,
-      "tone": 0.55,
-      "drive": 0.15,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.1667,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Wren Up That Hill": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Wide Ballad": {
+      "key": 0.0417,
+      "scale": 0.0938,
+      "spread": 0.625,
       "target": 0.0,
-      "tone": 0.7,
-      "drive": 0.3,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.5,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Sunset Boul-wren-vard": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Bass Hall": {
+      "key": 0.0417,
+      "scale": 0.0938,
+      "spread": 0.875,
       "target": 0.0,
-      "tone": 0.5,
-      "drive": 0.25,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.1667,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Night Wren-call": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Dorian Groove": {
+      "key": 0.2083,
+      "scale": 0.2188,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 0.15,
-      "drive": 0.05,
-      "spread": 0.0,
-      "smooth": 0.0,
-      "flow": 0.0
+      "mode": 0.0,
+      "flow": 0.5,
+      "smooth": 1.0,
+      "drive": 0.15
     },
-    "Wrenegade Laser": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Blues Twelve Bar": {
+      "key": 0.0417,
+      "scale": 0.8438,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 0.9,
-      "drive": 0.8,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.1667,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
     },
-    "Heart of Glass Wren": {
-      "key": 0.0,
-      "scale": 0.094,
+    "Harmonic Spice": {
+      "key": 0.2917,
+      "scale": 0.5312,
+      "spread": 0.125,
       "target": 0.0,
-      "tone": 0.75,
-      "drive": 0.1,
-      "spread": 0.0,
+      "mode": 0.0,
+      "flow": 0.8333,
+      "smooth": 1.0,
+      "drive": 0.15
+    },
+    "Lydian Lift": {
+      "key": 0.9583,
+      "scale": 0.3438,
+      "spread": 0.375,
+      "target": 0.0,
+      "mode": 0.0,
+      "flow": 0.5,
       "smooth": 0.0,
-      "flow": 0.0
+      "drive": 0.15
+    },
+    "Pentatonic Calm": {
+      "key": 0.0417,
+      "scale": 0.7188,
+      "spread": 0.375,
+      "target": 0.0,
+      "mode": 0.0,
+      "flow": 0.1667,
+      "smooth": 0.0,
+      "drive": 0.15
+    },
+    "Scale Lock Pop": {
+      "key": 0.2083,
+      "scale": 0.0938,
+      "spread": 0.125,
+      "target": 0.0,
+      "mode": 1.0,
+      "flow": 0.1667,
+      "smooth": 0.0,
+      "drive": 0.15
+    },
+    "Scale Lock Jazz": {
+      "key": 0.875,
+      "scale": 0.2188,
+      "spread": 0.125,
+      "target": 0.0,
+      "mode": 1.0,
+      "flow": 0.8333,
+      "smooth": 1.0,
+      "drive": 0.15
     }
   },
   "resources": {

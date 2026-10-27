@@ -11,7 +11,7 @@ using namespace opxy::draw;
 // Palette: 0 unlit, 1 chord tone, 2 root or picked modifier, 3 to 9 the Spice colors. Spice is the one place the screen has
 // color: while its left key is held the dots shimmer through the seven.
 const u32 unlit = 0, tone_shade = 1, strong = 2, spice_first = 3, spice_colors = 7;
-const u32 spice_position = 11;                              // the left key that picks Spice (E)
+const u32 spice_modifier = 12;                              // Spice's number in the modifier names
 
 // The keyboard is a view of the chord as it sounds: 32 semitones from a C, nineteen white keys and thirteen black, one dot each. The
 // last chord's notes are lit; the window moves with the voicing, so an open or smooth-led chord shows as it is.
@@ -33,6 +33,8 @@ const char* const names[20] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SU
                                "O7", "o7", "-^7", "-ADD9", "7SUS4"};
 const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
+// and scale mode's modifier keys over the whole keyboard, chord_logic::scale_modifier as numbers
+const u32 scale_modifier[24] = {0, 1, 0, 3, 0, 8, 0, 0, 5, 0, 12, 0, 0, 9, 0, 4, 0, 2, 0, 0, 11, 0, 6, 0};
 const char* const scale_names[16] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin"};
 const char* const flow_names[3] = {"off", "color", "jazz"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
@@ -122,7 +124,9 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
 
     // Spice held in the left hand: the whole background comes alive. Time runs only while it is held, and not at all with reduced
     // motion. The chord name pops in over it, in a third of a second, when a right-hand key joins.
-    const bool spice = held == spice_position + 1;
+    const bool locked = input.note_serial >> 25 & 1;                      // scale mode, from the hook
+    const u32 held_modifier = held >= 1 && held <= 24 ? (locked ? scale_modifier[held - 1] : held <= 12 ? left_modifier[held - 1] : 0) : 0;
+    const bool spice = held_modifier == spice_modifier;
     const i32 step = input.elapsed < 0 ? 0 : input.elapsed > 64 ? 64 : input.elapsed;
     if (spice && !input.reduced_motion) state.clock += static_cast<u32>(step);
     if (sounding) state.fill = state.fill + static_cast<u32>(step) > 1024 ? 1024 : state.fill + static_cast<u32>(step);
@@ -154,11 +158,11 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // The chord's name, centred, in dots: the root letter large, a flat and the name raised beside it. While a right-hand key is
     // down it is the chord being played, and under Spice it fills in over the animation. A modifier held with no right-hand key
     // down shows alone, as a preview, in plain white, unless it is Spice, whose preview is the animation itself.
-    const bool preview = held >= 1 && held <= 12 && !sounding && !spice;
+    const bool preview = held_modifier != 0 && !sounding && !spice;
     const bool nothing = (!chord || (spice && !sounding)) && !preview;
     i32 text_left = 0, text_right = -1;                                   // where the name is drawn, to quiet the background behind it
     const i32 halo = 6;
-    const char* label = preview ? modifier_names[left_modifier[held - 1]] : names[name];
+    const char* label = preview ? modifier_names[held_modifier] : names[name];
     const bool show_root = chord && !preview && !nothing, has_flat = show_root && root_names[root][1] == 'b';
     if (nothing) {
         if (!spice) {   // idle: the Che, centred
@@ -219,20 +223,21 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
     const u32 w = input.note_serial;
     const u32 hook_scale = w & 0xf, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
-    // The Key's name, then S while Smooth is on and F while Flow is on: both make a chord depend on the ones before it, so they are
-    // always on screen, whichever encoder page is showing.
+    // The Key's name, then S while Smooth is on, F while Flow is on and L while scale mode locks the white keys to the scale. Smooth and Flow make a
+    // chord depend on the ones before it, and L changes what every key means, so all three are always on screen, whichever encoder page is showing.
     char key_text[8];
     u32 k = 0;
     for (const char* r = root_names[hook_key < 12 ? hook_key : 0]; *r; ++r) key_text[k++] = *r;
-    if (smooth || flow_zone) key_text[k++] = ' ';
+    if ((smooth || flow_zone || locked) && k == 1) key_text[k++] = ' ';
     if (smooth) key_text[k++] = 'S';
     if (flow_zone) key_text[k++] = 'F';
+    if (locked) key_text[k++] = 'L';
     key_text[k] = 0;
     header(frame, 0, key_text);
     header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale]);
     header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 3 ? flow_zone : 0] : spread_names[spread_zone]);
     char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
-    header(frame, 3, to);
+    header(frame, 3, input.shown[3] == 4 ? (locked ? "scale" : "notes") : to);
 }
 }

@@ -36,6 +36,21 @@ class CherdDisplay(unittest.TestCase):
         self.assertEqual(len(strings('scale_names')), count + 1)
         self.assertEqual(len(strings('root_names')), 12)
 
+    def test_the_modifier_key_tables_agree_with_the_chord_rules(self):
+        enum = re.search(r'enum Modifier : u32 \{(.*?)\};', LOGIC, re.S).group(1)
+        number = {name.strip(): i for i, name in enumerate(enum.split(','))}
+
+        def logic_table(name):
+            body = re.search(r'const u32 ' + name + r'\[\d+\] = \{(.*?)\};', LOGIC, re.S).group(1)
+            return [number[item.strip()] if item.strip() in number else int(item.strip()) for item in body.split(',')]
+
+        def display_table(name):
+            return [int(item) for item in re.search(r'const u32 ' + name + r'\[\d+\] = \{(.*?)\};', DISPLAY, re.S).group(1).split(',')]
+
+        for name in ('left_modifier', 'scale_modifier'):
+            self.assertEqual(display_table(name), logic_table(name), name)
+        self.assertEqual(len(strings('modifier_names')), len(number))
+
     def test_every_character_of_every_name_has_a_glyph(self):
         known = glyphs()
         for label in strings('names') + strings('modifier_names'):
