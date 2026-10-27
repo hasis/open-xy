@@ -111,4 +111,11 @@
   <circle id="wrenchord_palette_0" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="wrenchord_palette_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#a8a8a8" stroke="#a8a8a8" stroke-width="1"/>
   <circle id="wrenchord_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="wrenchord_palette_3" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff2d95" stroke="#ff2d95" stroke-width="1"/>
+  <circle id="wrenchord_palette_4" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ff8a00" stroke="#ff8a00" stroke-width="1"/>
+  <circle id="wrenchord_palette_5" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffe600" stroke="#ffe600" stroke-width="1"/>
+  <circle id="wrenchord_palette_6" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#3dff6a" stroke="#3dff6a" stroke-width="1"/>
+  <circle id="wrenchord_palette_7" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#00e5ff" stroke="#00e5ff" stroke-width="1"/>
+  <circle id="wrenchord_palette_8" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#3d7bff" stroke="#3d7bff" stroke-width="1"/>
+  <circle id="wrenchord_palette_9" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#b44bff" stroke="#b44bff" stroke-width="1"/>
 </g>

@@ -163,12 +163,14 @@ extern "C" u32 sdk_chord_debug(u32 track) {
 
 // What the Cherd display reads in place of the release serial: the last chord's root pitch class (4 bits), its notes as pitch
 // classes above the root (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same
-// one, else 1-based) and the left key held (5 bits: its position + 1, 0 for none).
+// one, else 1-based), the left key held (5 bits: its position + 1, 0 for none) and whether a right-hand key is down (1 bit).
 extern "C" u32 sdk_chord_probe(u32 track) {
     if (!chord_track(track)) return 0;
     const u32 to = target(track) == track ? 0 : target(track) + 1;
+    u32 sounding = 0;   // a right-hand key is down: the chord on screen is the one being played
+    for (u32 n = 0; n < 128 && !sounding; ++n) sounding = held[track][n].kind == 1;
     return ((roots[track] % 12) & 0xf) | ((masks[track] & 0xfff) << 4) | (((roots[track] >> 9) & 0x1f) << 16) | ((to & 0xf) << 21) |
-           ((last_flavor[track] & 0x1f) << 25);
+           ((last_flavor[track] & 0x1f) << 25) | (sounding << 30);
 }
 
 // Stock's note start records the note through 8d591fc4 (context, note, track, argument) when recording is armed; this

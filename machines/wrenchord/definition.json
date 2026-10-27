@@ -205,13 +205,13 @@
     "sharedBytes": 0,
     "outputPeakQ31": 1073741824,
     "display": {
-      "stateBytes": 4,
+      "stateBytes": 8,
       "stateAlignment": 4,
       "paths": 0,
       "points": 0,
       "nodes": 108,
       "texts": 0,
-      "palette": 3
+      "palette": 10
     }
   }
 }
