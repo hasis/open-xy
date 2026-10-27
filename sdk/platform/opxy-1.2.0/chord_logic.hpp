@@ -11,7 +11,7 @@ using opxy::u32;
 
 enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice };
 // The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
-const u32 left_modifier[12] = {seventh, dom7, major, minor, ninth, add9, sus2, sus4, dim, add6, borrow, spice};
+const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
 
 // Scales as semitones above the tonic. The Scale control's zone 0 is off, zones 1.. are these: major, minor, dorian, mixolydian,
 // lydian, phrygian, locrian, harmonic minor, melodic minor, phrygian dominant, major and minor pentatonic, blues, whole tone and

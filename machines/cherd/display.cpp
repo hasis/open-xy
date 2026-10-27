@@ -32,7 +32,7 @@ const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "
 const char* const names[20] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
                                "O7", "o7", "-^7", "-ADD9", "7SUS4"};
 const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*"};
-const u32 left_modifier[12] = {1, 6, 2, 4, 3, 5, 7, 8, 9, 10, 11, 12};   // chord_logic::left_modifier, as numbers
+const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
 const char* const scale_names[16] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin"};
 const char* const flow_names[3] = {"off", "color", "jazz"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
