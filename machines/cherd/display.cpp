@@ -156,8 +156,8 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // down shows alone, as a preview, in plain white, unless it is Spice, whose preview is the animation itself.
     const bool preview = held >= 1 && held <= 12 && !sounding && !spice;
     const bool nothing = (!chord || (spice && !sounding)) && !preview;
-    i32 text_left = 0, text_right = -1;                                   // where the name is drawn, to clear the background behind it
-    const i32 halo = 14;
+    i32 text_left = 0, text_right = -1;                                   // where the name is drawn, to quiet the background behind it
+    const i32 halo = 6;
     const char* label = preview ? modifier_names[left_modifier[held - 1]] : names[name];
     const bool show_root = chord && !preview && !nothing, has_flat = show_root && root_names[root][1] == 'b';
     if (nothing) {
@@ -202,16 +202,17 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         park(frame, first_name_dot, name_dots, used);
     }
 
-    // The background: a grid of dots that ripples through the seven colors while Spice is held, and is gone otherwise. A dark halo is left around the name, so the white type never sits on color.
+    // The background: a grid of dots that ripples through the seven colors while Spice is held, and is gone otherwise. Behind the name the dots shrink, so the white type stays the loudest thing on the screen.
     for (u32 row = 0; row < background_rows; ++row)
         for (u32 column = 0; column < background_columns; ++column) {
             const u32 node = first_background_dot + row * background_columns + column;
             const i32 x = 26 + static_cast<i32>(column) * 28;
-            if (!spice || (x >= text_left - halo && x <= text_right + halo)) { hide(frame, node); continue; }
+            if (!spice) { hide(frame, node); continue; }
+            const bool behind_name = x >= text_left - halo && x <= text_right + halo;
             const u32 wave = spice_phase + column + row * 2;
             const i32 pulse = triangle(spice_phase * 256 + column * 300 + row * 500);           // -1024..1024
             place(frame, node, x * unit, (36 + static_cast<i32>(row) * 18) * unit,
-                  unit / 2 + (pulse + 1024) * unit / 2 / 2048 * 2, spice_first + wave % spice_colors, fill_and_stroke);
+                  (unit / 2 + (pulse + 1024) * unit / 2 / 2048 * 2) / (behind_name ? 3 : 1), spice_first + wave % spice_colors, fill_and_stroke);
         }
 
     // Under the knobs, from what the hook itself reads, so the screen cannot disagree with the chords: the Key's note name, the
