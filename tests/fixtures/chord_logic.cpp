@@ -138,6 +138,19 @@ int main() {
         // Notes outside 0..127 are left out.
         check("clipped", voice(126, c, 0, false, nullptr, 0), {126});
     }
+    // The word the display reads packs and unpacks every field.
+    for (u32 root = 0; root < 12; ++root)
+        for (u32 name = 0; name <= n_sus4_7; ++name)
+            for (u32 held = 0; held <= 12; held += 4) {
+                Shown in = {};
+                in.root_class = root; in.notes = 0x891; in.name = name; in.target = (root % 9); in.held = held; in.sounding = (name & 1) != 0;
+                const Shown out = unpack(pack(in));
+                if (out.root_class != in.root_class || out.notes != in.notes || out.name != in.name || out.target != in.target ||
+                    out.held != in.held || out.sounding != in.sounding) {
+                    std::fprintf(stderr, "FAIL pack: root %u name %u held %u\n", root, name, held);
+                    ++failures;
+                }
+            }
     if (failures) return 1;
     std::puts("PASS: chord rules");
     return 0;

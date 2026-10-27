@@ -266,4 +266,19 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
     }
     return v;
 }
+
+// What the display is told of the last chord, in one word: the root's pitch class (4 bits), its notes as pitch classes above the root
+// (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same one, else 1-based), the left key
+// held (5 bits: its position + 1, 0 for none) and whether a right-hand key is down (1 bit).
+struct Shown { u32 root_class, notes, name, target, held; bool sounding; };
+static inline u32 pack(const Shown& s) {
+    return (s.root_class & 0xf) | ((s.notes & 0xfff) << 4) | ((s.name & 0x1f) << 16) | ((s.target & 0xf) << 21) | ((s.held & 0x1f) << 25) |
+           (s.sounding ? 1u << 30 : 0u);
+}
+static inline Shown unpack(u32 w) {
+    Shown s;
+    s.root_class = w & 0xf; s.notes = w >> 4 & 0xfff; s.name = w >> 16 & 0x1f; s.target = w >> 21 & 0xf; s.held = w >> 25 & 0x1f;
+    s.sounding = (w >> 30 & 1) != 0;
+    return s;
+}
 }

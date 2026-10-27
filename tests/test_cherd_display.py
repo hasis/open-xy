@@ -56,6 +56,15 @@ class CherdDisplay(unittest.TestCase):
                 total = letter_width + (gap + flat_width if len(root) > 1 else 0) + (2 * gap + width if label else 0)
                 self.assertLess(total, 460, '%s%s is %d pixels wide' % (root, label, total))
 
+    def test_the_screen_decodes_the_chord_word_the_way_the_logic_packs_it(self):
+        # chord_logic.hpp pack(): root class 4 bits, notes 12, name 5, target 4, held 5, sounding 1.
+        for expression in ('packed & 0xf', 'packed >> 4 & 0xfff', 'packed >> 16 & 0x1f', 'packed >> 21 & 0xf', 'packed >> 25 & 0x1f',
+                           'packed >> 30 & 1'):
+            self.assertIn(expression, DISPLAY)
+        for field in ('(s.root_class & 0xf)', '(s.notes & 0xfff) << 4', '(s.name & 0x1f) << 16', '(s.target & 0xf) << 21',
+                      '(s.held & 0x1f) << 25', '1u << 30'):
+            self.assertIn(field, LOGIC)
+
     def test_the_root_letters_fit_their_dots(self):
         rows = re.search(r'const unsigned char letters\[7\]\[7\] = \{(.*?)\};', DISPLAY, re.S).group(1)
         letters = [[int(x, 16) for x in re.findall(r'0x[0-9a-f]+', group)] for group in re.findall(r'\{([^{}]*)\}', rows)]

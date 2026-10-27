@@ -44,7 +44,8 @@ struct Held { unsigned char kind, to, count, key; unsigned char play[8]; };   //
 volatile Held held[16][24];
 volatile u32 last_flavor[16];   // 1 + position of the left key picked most recently and still down, 0 for none
 volatile u32 flavor_down[16];   // bit per left key down
-volatile u32 roots[16];         // the last chord's root note, 0x100 once there is one, and its name in bits 9..13
+volatile u32 root_class[16];    // the last chord's root pitch class and name, for the display
+volatile u32 chord_name[16];
 volatile u32 masks[16];         // the last chord as pitch classes above its root, bit 0 the root
 volatile u32 voicing_window[16];   // the last chord as the notes it sounds in a 32-semitone window starting on a C, one bit a semitone
 volatile u32 previous_notes[16][8];   // the last chord's pitches, ascending, for Smooth
@@ -129,7 +130,8 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                 }
                 voicing_window[track] = window;
             }
-            roots[track] = note | 0x100 | chord.name << 9;
+            root_class[track] = note % 12;
+            chord_name[track] = chord.name;
             masks[track] = mask;
             held[track][key].kind = 1;
             return result;
@@ -171,16 +173,17 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
     return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4, a5);
 }
 
-// What the Cherd display reads in place of the release serial: the last chord's root pitch class (4 bits), its notes as pitch
-// classes above the root (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same
-// one, else 1-based), the left key held (5 bits: its position + 1, 0 for none) and whether a right-hand key is down (1 bit).
+// What the Cherd display reads in place of the release serial: chord_logic::Shown, packed.
 extern "C" u32 sdk_chord_probe(u32 track) {
     if (!chord_track(track)) return 0;
-    const u32 to = target(track) == track ? 0 : target(track) + 1;
-    u32 sounding = 0;   // a right-hand key is down: the chord on screen is the one being played
-    for (u32 n = 0; n < 24 && !sounding; ++n) sounding = held[track][n].kind == 1;
-    return ((roots[track] % 12) & 0xf) | ((masks[track] & 0xfff) << 4) | (((roots[track] >> 9) & 0x1f) << 16) | ((to & 0xf) << 21) |
-           ((last_flavor[track] & 0x1f) << 25) | (sounding << 30);
+    chord_logic::Shown shown = {};
+    shown.root_class = root_class[track];
+    shown.notes = masks[track];
+    shown.name = chord_name[track];
+    shown.target = target(track) == track ? 0 : target(track) + 1;
+    shown.held = last_flavor[track];
+    for (u32 n = 0; n < 24 && !shown.sounding; ++n) shown.sounding = held[track][n].kind == 1;   // a right-hand key is down
+    return chord_logic::pack(shown);
 }
 
 // What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (4 bits) and

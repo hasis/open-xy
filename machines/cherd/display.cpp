@@ -157,7 +157,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
             place(frame, key, white_x(key) * unit, white_y * unit, size, shade, fill_and_stroke);
         } else {
             const u32 left_white = octave * 7 + static_cast<u32>(white_index[pc - 1]);
-            place(frame, first_black_key + octave * 5 + static_cast<u32>(black_index[pc]) - (octave == 2 ? 0 : 0), (white_x(left_white) + white_pitch / 2) * unit,
+            place(frame, first_black_key + octave * 5 + static_cast<u32>(black_index[pc]), (white_x(left_white) + white_pitch / 2) * unit,
                   black_y * unit, size, shade, fill_and_stroke);
         }
     }
