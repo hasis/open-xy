@@ -37,9 +37,10 @@ const u32 kKey = 0, kScale = 1, kSpread = 2, kTarget = 3, kFlow = 5, kSmooth = 6
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
 typedef u32 NoteEnd(u32, u32, u32, u32, u32, u32);
 
-// What a played key or a swallowed modifier key left behind, so its release undoes exactly that.
+// What a played key or a swallowed modifier key left behind, so its release undoes exactly that. Keyed by the key's position on the
+// keyboard, not its pitch, so changing the octave while a key is down cannot lose it.
 struct Held { unsigned char kind, to, count, key; unsigned char play[8]; };   // kind 1: chord (the notes that sound), 2: modifier key
-volatile Held held[16][128];
+volatile Held held[16][24];
 volatile u32 last_flavor[16];   // 1 + position of the left key picked most recently and still down, 0 for none
 volatile u32 flavor_down[16];   // bit per left key down
 volatile u32 roots[16];         // the last chord's root note, 0x100 once there is one, and its name in bits 9..13
@@ -82,8 +83,8 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
         const u32 gate = note < base || key >= 24 ? 1 : key < 12 ? 3 : 4;
         debug_word[track] = (note & 0xff) | (gate << 8);
         if (gate == 3) {   // the left octave picks a modifier and does not sound or record
-            held[track][note].kind = 2;
-            held[track][note].key = static_cast<unsigned char>(key);
+            held[track][key].kind = 2;
+            held[track][key].key = static_cast<unsigned char>(key);
             flavor_down[track] |= 1u << key;
             last_flavor[track] = key + 1;
             return 0;
@@ -102,11 +103,11 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                                                               control(track, kSmooth) >= 0x40000000, before, previous_count[track]);
             const u32 to = target(track);
             u32 result = 0, mask = 0;
-            held[track][note].to = static_cast<unsigned char>(to);
-            held[track][note].count = static_cast<unsigned char>(v.count);
+            held[track][key].to = static_cast<unsigned char>(to);
+            held[track][key].count = static_cast<unsigned char>(v.count);
             for (u32 i = 0; i < v.count; ++i) {
                 const u32 played = static_cast<u32>(v.note[i]);
-                held[track][note].play[i] = static_cast<unsigned char>(played);
+                held[track][key].play[i] = static_cast<unsigned char>(played);
                 mask |= 1u << ((played + 12 - note % 12) % 12);
                 const u32 r = stock<NoteStart>(kNoteStart)(context, to, played, a3, a4, a5, a6, a7, a8, a9, a10, a11);
                 if (i == 0) result = r;
@@ -116,7 +117,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             previous_root[track] = note % 12;
             roots[track] = note | 0x100 | chord.name << 9;
             masks[track] = mask;
-            held[track][note].kind = 1;
+            held[track][key].kind = 1;
             return result;
         }
     }
@@ -124,30 +125,33 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
 }
 
 extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5) {
-    if (track < 16 && note < 128) {
-        if (held[track][note].kind == 2) {   // a modifier key coming up: it was never played, so nothing to end
-            const u32 key = held[track][note].key;
-            held[track][note].kind = 0;
-            flavor_down[track] &= ~(1u << key);
-            if (last_flavor[track] == key + 1) {   // fall back to the highest left key still down
-                u32 next = 0;
-                for (u32 k = 0; k < 12; ++k)
-                    if (flavor_down[track] >> k & 1) next = k + 1;
-                last_flavor[track] = next;
+    if (chord_track(track) && note < 128) {
+        const u32 base = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey, stock<u32(u32)>(kOctave)(track));
+        const u32 key = note - base;
+        if (note >= base && key < 24) {
+            if (held[track][key].kind == 2) {   // a modifier key coming up: it was never played, so nothing to end
+                held[track][key].kind = 0;
+                flavor_down[track] &= ~(1u << key);
+                if (last_flavor[track] == key + 1) {   // fall back to the highest left key still down
+                    u32 next = 0;
+                    for (u32 k = 0; k < 12; ++k)
+                        if (flavor_down[track] >> k & 1) next = k + 1;
+                    last_flavor[track] = next;
+                }
+                return 0;
             }
-            return 0;
-        }
-        if (held[track][note].kind == 1) {   // end exactly the chord that started
-            const u32 to = held[track][note].to, count = held[track][note].count;
-            u32 play[8];
-            for (u32 i = 0; i < 8; ++i) play[i] = held[track][note].play[i];
-            held[track][note].kind = 0;
-            u32 result = 0;
-            for (u32 i = 0; i < count; ++i) {
-                const u32 r = stock<NoteEnd>(kNoteEnd)(context, to, play[i], a3, a4, a5);
-                if (i == 0) result = r;
+            if (held[track][key].kind == 1) {   // end exactly the chord that started
+                const u32 to = held[track][key].to, count = held[track][key].count;
+                u32 play[8];
+                for (u32 i = 0; i < 8; ++i) play[i] = held[track][key].play[i];
+                held[track][key].kind = 0;
+                u32 result = 0;
+                for (u32 i = 0; i < count; ++i) {
+                    const u32 r = stock<NoteEnd>(kNoteEnd)(context, to, play[i], a3, a4, a5);
+                    if (i == 0) result = r;
+                }
+                return result;
             }
-            return result;
         }
     }
     return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4, a5);
@@ -160,7 +164,7 @@ extern "C" u32 sdk_chord_probe(u32 track) {
     if (!chord_track(track)) return 0;
     const u32 to = target(track) == track ? 0 : target(track) + 1;
     u32 sounding = 0;   // a right-hand key is down: the chord on screen is the one being played
-    for (u32 n = 0; n < 128 && !sounding; ++n) sounding = held[track][n].kind == 1;
+    for (u32 n = 0; n < 24 && !sounding; ++n) sounding = held[track][n].kind == 1;
     return ((roots[track] % 12) & 0xf) | ((masks[track] & 0xfff) << 4) | (((roots[track] >> 9) & 0x1f) << 16) | ((to & 0xf) << 21) |
            ((last_flavor[track] & 0x1f) << 25) | (sounding << 30);
 }
