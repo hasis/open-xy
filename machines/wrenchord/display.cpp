@@ -141,26 +141,25 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
         park(frame, first_flavor_dot, flavor_dots, used);
     }
 
-    // The scale's name over the Scale position while that encoder shows it.
+    // Over the Scale position, while that encoder shows it: the scale index the hook reads, and the name the screen reads.
+    // Device debug: the two should always agree.
+    const u32 hook_scale = input.note_serial & 0xf, hook_key = input.note_serial >> 4 & 0xf;
     if (input.shown[1] == 1) {
         const u32 scale = input.slots[1] < 0 ? 0 : static_cast<u32>(input.slots[1]) >> 28;
-        text_header(frame, 1, scale_names[scale]);
-    }
-    // Temporary device debug, from the stock note-start counter's place: the note the hook saw, its gate and flag nibble
-    // (under Tone), and the stock call site that started it (under Level).
-    {
-        const u32 w = input.note_serial;
-        const u32 note = w & 0xff, gate = w >> 8 & 0xf, flags = w >> 12 & 0xf, site = w >> 16;
-        static const char hex[] = "0123456789ABCDEF";
-        char a[8] = {static_cast<char>('0' + note / 100), static_cast<char>('0' + note / 10 % 10), static_cast<char>('0' + note % 10), 'G',
-                     static_cast<char>('0' + gate % 10), 'F', hex[flags], 0};
-        char c[8] = {'R', hex[site >> 12 & 15], hex[site >> 8 & 15], hex[site >> 4 & 15], hex[site & 15], 0, 0, 0};
-        text_header(frame, 0, a);
-        text_header(frame, 2, c);
+        char label[8] = {'S', static_cast<char>('0' + hook_scale % 10), ' ', 0, 0, 0, 0, 0};
+        for (u32 i = 0; i < 4 && scale_names[scale][i]; ++i) label[3 + i] = scale_names[scale][i];
+        text_header(frame, 1, label);
     }
     if (input.shown[3] == 4) {
         const u32 key = input.slots[4] < 0 ? 0 : ((static_cast<u32>(input.slots[4]) >> 16) * 12) >> 15;
-        text_header(frame, 3, root_names[key]);
+        char label[8] = {};
+        u32 n = 0;
+        for (u32 i = 0; root_names[key][i]; ++i) label[n++] = root_names[key][i];
+        label[n++] = ' ';
+        label[n++] = 'h';
+        label[n++] = hook_key < 10 ? static_cast<char>('0' + hook_key) : hook_key == 10 ? 'A' : hook_key == 11 ? 'B' : '?';
+        label[n] = 0;
+        text_header(frame, 3, label);
     } else {
         char to[8] = {'h', 'e', 'r', 'e', 0};
         if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }

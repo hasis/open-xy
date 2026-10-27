@@ -181,10 +181,13 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
     return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4, a5);
 }
 
-// The debug word, shown in place of the stock note-start counter: note (8 bits), the gate the last note start took (4 bits:
-// 1 not a key, 3 left key, 4 right key), the low nibble of stock's flag argument and the low 16 bits of the return address,
-// which says which stock call site started the note.
-extern "C" u32 sdk_chord_debug(u32 track) { return chord_track(track) ? debug_word[track] : 0; }
+// The debug word, shown in place of the stock note-start counter: what the hook reads for the Scale (4 bits) and Key (4 bits)
+// controls right now, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key) and its note (8 bits).
+extern "C" u32 sdk_chord_debug(u32 track) {
+    if (!chord_track(track)) return 0;
+    return eighths(control(track, 1)) | (twelfths(control(track, 4)) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
+           ((debug_word[track] & 0xff) << 12);
+}
 
 // What the Cherd display reads in place of the release serial: the last chord root note (7 bits), the chord's pitch classes
 // above the root (12 bits, none before the first chord), its suffix (4 bits), the target track (4 bits, 0 for the same one,
