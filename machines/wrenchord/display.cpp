@@ -25,7 +25,8 @@ const i32 letter_pitch = 12, flat_pitch = 8, glyph_pitch = 7, letter_top = 44;
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 const char* const tokens[12] = {"", "m", "M7", "m7", "7", "a9", "m9", "M9", "s2", "s4", "d", "+"};
 const u32 left_flavor[12] = {0, 6, 1, 8, 2, 9, 3, 4, 10, 5, 11, 7};   // the flavor each left key picks, as kLeftFlavor in chord_probe.cpp
-const char* const scale_names[8] = {"off", "major", "minor", "dorian", "mixo", "lydian", "phryg", "harm"};
+const char* const scale_names[8] = {"off", "major", "minor", "dor", "mixo", "lyd", "phryg", "harm"};
+const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 
 // Rows of 5 bits, top to bottom: the letters A to G, the flat, and the flavor glyphs.
 const unsigned char letters[7][7] = {
@@ -141,35 +142,18 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
         park(frame, first_flavor_dot, flavor_dots, used);
     }
 
-    // Over the first position, the Key: the note name the screen reads, and the key number the hook reads. Over the Scale
-    // position, the scale index the hook reads, and the name the screen reads. Device debug: each pair should agree.
-    const u32 hook_scale = input.note_serial & 0xf, hook_key = input.note_serial >> 4 & 0xf;
-    if (input.shown[0] == 0) {
-        const u32 key = input.slots[0] < 0 ? 0 : ((static_cast<u32>(input.slots[0]) >> 16) * 12) >> 15;
-        char label[8] = {};
-        u32 n = 0;
-        for (u32 i = 0; root_names[key][i]; ++i) label[n++] = root_names[key][i];
-        label[n++] = ' ';
-        label[n++] = 'h';
-        label[n++] = hook_key < 10 ? static_cast<char>('0' + hook_key) : hook_key == 10 ? 'A' : hook_key == 11 ? 'B' : '?';
-        label[n] = 0;
-        text_header(frame, 0, label);
-    }
-    if (input.shown[1] == 1) {
-        const u32 scale = input.slots[1] < 0 ? 0 : static_cast<u32>(input.slots[1]) >> 28;
-        char label[8] = {'S', static_cast<char>('0' + hook_scale % 10), ' ', 0, 0, 0, 0, 0};
-        for (u32 i = 0; i < 4 && scale_names[scale][i]; ++i) label[3 + i] = scale_names[scale][i];
-        text_header(frame, 1, label);
-    }
+    // Under the knobs, from what the hook itself reads, so the screen cannot disagree with the chords: the Key's note name, the
+    // Scale's name, the Spread zone and the Target track (a track with no instrument is marked, the chord stays here then).
+    const u32 w = input.note_serial;
+    const u32 hook_scale = w & 0xf, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, empty = w >> 22 & 1, pick = w >> 23 & 7;
+    text_header(frame, 0, root_names[hook_key < 12 ? hook_key : 0]);
+    text_header(frame, 1, scale_names[hook_scale < 8 ? hook_scale : 0]);
+    text_header(frame, 2, spread_names[spread_zone]);
     {
-        const u32 seen = input.note_serial >> 20 & 0x1f;   // the last note start on another track, to find the CV track
-        if (seen) {
-            const u32 index = seen - 1;
-            char label[8] = {'S', 'e', 'e', 'n', ' ', static_cast<char>('0' + index / 10), static_cast<char>('0' + index % 10), 0};
-            text_header(frame, 2, label);
-        }
         char to[8] = {'h', 'e', 'r', 'e', 0};
-        if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
+        if (pick) {
+            to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + (pick + 1) % 10); to[5] = empty ? '?' : 0; to[6] = 0;
+        }
         text_header(frame, 3, to);
     }
 }

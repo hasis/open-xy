@@ -49,14 +49,13 @@ typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32
 typedef u32 NoteEnd(u32, u32, u32, u32, u32, u32);
 
 // What a played key or a swallowed flavor key left behind, so its release undoes exactly that.
-struct Held { unsigned char kind, to, count, root, offsets[4]; };   // kind 1: chord (root = the note that sounds); 2: left flavor key (offsets[0] its position)
+struct Held { unsigned char kind, to, count, root; signed char offsets[5]; };   // kind 1: chord (root = the note that sounds); 2: left flavor key (offsets[0] its position)
 volatile Held held[16][128];
 volatile u32 last_flavor[16];   // 1 + position of the left key picked most recently and still down, 0 for none
 volatile u32 flavor_down[16];   // bit per left key down
 volatile u32 roots[16];         // last chord root note | 0x100, and its suffix: bits 9..12
 volatile u32 masks[16];         // the last chord as pitch classes above its root, bit 0 the root
 volatile u32 steps, records;
-volatile u32 seen_track;        // 1 + the track of the last note start on a track that is not Cherd, to learn the CV track's number
 volatile u32 debug_word[16];    // the last note start on each Cherd track: note, key-0 pitch, octave, gate, count
 
 i32 control(u32 track, u32 index) { return stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, index, 1); }
@@ -106,7 +105,6 @@ u32 chord_for(u32 track, u32 degree, u32 relative, u32 flavor_position, unsigned
 
 extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7,
                                     u32 a8, u32 a9, u32 a10, u32 a11) {
-    if (track < 31 && !chord_track(track)) seen_track = track + 1;
     if (chord_track(track) && note < 128) {
         // Which key is this? Stock adds a key to its held list only after it has started the note, so that list cannot
         // say. The unit's first key plays kKeyPitch(first key, octave) and the 24 keys are consecutive pitches: a note
@@ -137,19 +135,29 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             u32 suffix = 0;
             const u32 count = chord_for(track, degree, relative, last_flavor[track], offsets, suffix);
             const u32 to = target(track);
+            // Spread opens the voicing: 1 lifts the fifth an octave, 2 also the third, 3 adds the root an octave below.
+            i32 adds[5];
+            u32 n = count;
+            for (u32 i = 0; i < count; ++i) adds[i] = offsets[i];
+            const u32 spread = eighths(control(track, 2)) >> 1;
+            if (spread >= 1 && n >= 2) adds[1] += 12;
+            if (spread >= 2 && n >= 1) adds[0] += 12;
+            if (spread >= 3) adds[n++] = -12;
             // The whole chord, root included, goes to the target track, so it sounds and records in one place.
             const u32 result = stock<NoteStart>(kNoteStart)(context, to, root, a3, a4, a5, a6, a7, a8, a9, a10, a11);
-            u32 mask = 1;
-            for (u32 i = 0; i < count; ++i) mask |= 1u << (offsets[i] % 12);
+            u32 mask = 1, kept = 0;
+            held[track][note].to = static_cast<unsigned char>(to);
+            held[track][note].root = static_cast<unsigned char>(root);
+            for (u32 i = 0; i < n; ++i) {
+                const i32 played = static_cast<i32>(root) + adds[i];
+                if (played < 0 || played > 127) continue;
+                mask |= 1u << (((adds[i] % 12) + 12) % 12);
+                held[track][note].offsets[kept++] = static_cast<signed char>(adds[i]);
+                stock<NoteStart>(kNoteStart)(context, to, static_cast<u32>(played), a3, a4, a5, a6, a7, a8, a9, a10, a11);
+            }
+            held[track][note].count = static_cast<unsigned char>(kept);
             roots[track] = root | 0x100 | suffix << 9;
             masks[track] = mask;
-            held[track][note].to = static_cast<unsigned char>(to);
-            held[track][note].count = static_cast<unsigned char>(count);
-            held[track][note].root = static_cast<unsigned char>(root);
-            for (u32 i = 0; i < count; ++i) {
-                held[track][note].offsets[i] = offsets[i];
-                stock<NoteStart>(kNoteStart)(context, to, root + offsets[i], a3, a4, a5, a6, a7, a8, a9, a10, a11);
-            }
             held[track][note].kind = 1;
             return result;
         }
@@ -173,24 +181,27 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
         }
         if (held[track][note].kind == 1) {   // end exactly the chord that started
             const u32 to = held[track][note].to, count = held[track][note].count;
-            unsigned char offsets[4];
-            for (u32 i = 0; i < 4; ++i) offsets[i] = held[track][note].offsets[i];
+            i32 offsets[5];
+            for (u32 i = 0; i < 5; ++i) offsets[i] = held[track][note].offsets[i];
             held[track][note].kind = 0;
             const u32 root = held[track][note].root;
             const u32 result = stock<NoteEnd>(kNoteEnd)(context, to, root, a3, a4, a5);
-            for (u32 i = 0; i < count; ++i) stock<NoteEnd>(kNoteEnd)(context, to, root + offsets[i], a3, a4, a5);
+            for (u32 i = 0; i < count; ++i) stock<NoteEnd>(kNoteEnd)(context, to, static_cast<u32>(static_cast<i32>(root) + offsets[i]), a3, a4, a5);
             return result;
         }
     }
     return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4, a5);
 }
 
-// The debug word, shown in place of the stock note-start counter: what the hook reads for the Scale (4 bits) and Key (4 bits)
-// controls right now, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key) and its note (8 bits).
+// What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (4 bits)
+// and Key (4 bits) controls, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key), its note
+// (8 bits), the Spread zone (2 bits), whether the Target track picked is empty (1 bit) and the pick (3 bits).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
+    const u32 pick = eighths(control(track, 3));
+    const u32 empty = pick != 0 && pick < kTracks && track_engine(pick) == kNoEngine;
     return eighths(control(track, 1)) | (twelfths(control(track, 0)) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
-           ((debug_word[track] & 0xff) << 12) | ((seen_track & 0x1f) << 20);
+           ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, 2)) >> 1) << 20) | (empty << 22) | (pick << 23);
 }
 
 // What the Cherd display reads in place of the release serial: the last chord root note (7 bits), the chord's pitch classes
