@@ -1,4 +1,4 @@
-// Adversarial check of the Cherd chord rules (sdk/platform/opxy-1.2.0/chord_logic.hpp): theory invariants over every scale, key, root,
+// Adversarial check of the Cherd chord rules (sdk/platform/opxy-1.2.1/chord_logic.hpp): theory invariants over every scale, key, root,
 // modifier, Flow setting and previous chord, rather than hand-picked examples.
 #include <cstdio>
 #include <initializer_list>

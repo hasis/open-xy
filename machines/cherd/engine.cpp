@@ -1,7 +1,7 @@
 #include "core.h"
 
 namespace cherd {
-// Silent by design. The chords come from the platform's note hook (sdk/platform/opxy-1.2.0/chord_probe.cpp) and are
+// Silent by design. The chords come from the platform's note hook (sdk/platform/opxy-1.2.1/chord_probe.cpp) and are
 // recorded on the track they are sent to; swap this track's instrument for any other synth to hear what it holds.
 static inline void start(Voice&, Shared&, opxy::u32) {}
 static inline void initialize(Voice& voice, Shared&, opxy::u32) { voice.unused = 0; }

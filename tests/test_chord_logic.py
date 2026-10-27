@@ -11,7 +11,7 @@ from test_sample_services import HOST_CXX
 
 class ChordLogic(unittest.TestCase):
     def run_fixture(self, name):
-        platform = ROOT / 'sdk/platform/opxy-1.2.0'
+        platform = ROOT / 'sdk/platform/opxy-1.2.1'
         with tempfile.TemporaryDirectory(prefix='chord-logic-') as directory:
             binary = Path(directory) / ('test.exe' if os.name == 'nt' else 'test')
             hidden = dict(creationflags=subprocess.CREATE_NO_WINDOW) if os.name == 'nt' else {}

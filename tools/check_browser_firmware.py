@@ -45,9 +45,9 @@ def main():
     definitions = {m.id: m.definition for m in configuration(package_collection(directory / 'source'))[1]}
     stock = stock_file.read_bytes()
     require(sha(stock) == kit['profile']['stock_sha256'], 'Unexpected stock input')
-    # 0x8c0c88bc measures the text using this stock width table, adding
+    # 0x8c0c7d04 measures the text using this stock width table, adding
     # one pixel per glyph. The existing draw call centers it at x=240.
-    offset = mapped_offset(ldr(stock), 0x840131c4, 96)
+    offset = mapped_offset(ldr(stock), 0x84015fb4, 96)
     widths = stock[offset:offset + 96]
     boot_label = startup_label.label(kit['version'])
     label = boot_label[:-1]
@@ -114,14 +114,23 @@ def main():
                 name = 'content/presets/' + machine['id'] + '/default.json'
                 data = (prefix / name).read_bytes()
                 preset = json.loads(data)
-                definition = definitions[machine['id']]
-                defaults = catalog_defaults(definition)
-                entry = json.loads(machine['catalog'].strip().lstrip(','))
-                require(preset['type'] == entry['type'] and preset['platform'] == 'OP-XY' and
-                        preset['version'] == 4 and preset['engine']['params'] == defaults and
-                        preset['regions'] == [] and preset['fx']['active'] is False and
-                        preset['lfo']['active'] is False, 'Default preset differs from instrument definition')
+                own = machine.get('presets', {})
+                if 'default' in own:
+                    require(preset == own['default'], 'Machine preset differs: default')
+                else:
+                    definition = definitions[machine['id']]
+                    defaults = catalog_defaults(definition)
+                    entry = json.loads(machine['catalog'].strip().lstrip(','))
+                    require(preset['type'] == entry['type'] and preset['platform'] == 'OP-XY' and
+                            preset['version'] == 4 and preset['engine']['params'] == defaults and
+                            preset['regions'] == [] and preset['fx']['active'] is False and
+                            preset['lfo']['active'] is False, 'Default preset differs from instrument definition')
                 expected_files[name] = data
+                for preset_name, document in own.items():
+                    name = 'content/presets/' + machine['id'] + '/' + preset_name + '.json'
+                    data = (prefix / name).read_bytes()
+                    require(json.loads(data) == document, 'Machine preset differs: ' + preset_name)
+                    expected_files[name] = data
             if machine.get('artwork'):
                 name = 'content/display/' + machine['asset']
                 art = screen.compose(machine['artwork'].encode())

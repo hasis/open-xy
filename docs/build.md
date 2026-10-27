@@ -1,7 +1,7 @@
 # Build your own firmware
 
 `sdk.py build` statically links every machine in the collection into exact
-stock OS 1.2.0, using the [firmware ABI](abi-1.2.0.md), and checks the result.
+stock OS 1.2.1, using the [firmware ABI](abi-1.2.1.md), and checks the result.
 It runs on Windows x86_64, Apple-silicon macOS and Linux x86_64. To choose among the curated
 machines without building, use the [browser builder](builder.md) instead. A
 machine reaches the firmware by joining the collection; read the
@@ -52,7 +52,7 @@ Native commands then use `local/toolchain` and check every tool against the
 
 ## 2. Copy the OS from your OP-XY
 
-On an OP-XY running OS 1.2.0, hold COM while switching it on to open te-boot.
+On an OP-XY running OS 1.2.1, hold COM while switching it on to open te-boot.
 It must show "3. dev menu"; if not, enable it with the
 [builder's dev menu helper](builder.md#dev-menu). Then:
 
@@ -66,14 +66,14 @@ It must show "3. dev menu"; if not, enable it with the
 3. Copy the OS into a folder outside every checkout:
 
 ```text
-stock-1.2.0/
+stock-1.2.1/
   os.ldr               from /upgrade/firmware/blackfin/bin/os.ldr
 ```
 
 4. Press track 2 for "2. exit".
 
 If the OP-XY freezes on "mtp mode active" as soon as a computer connects,
-reinstall the official OS 1.2.0 update (`.tfw`) and try again.
+reinstall the official OS 1.2.1 update (`.tfw`) and try again.
 
 For example, keep the folder in `%LOCALAPPDATA%/OPXY-SDK/private/` on Windows,
 `~/Library/Application Support/OPXY-SDK/private/` on macOS or
@@ -81,7 +81,7 @@ For example, keep the folder in `%LOCALAPPDATA%/OPXY-SDK/private/` on Windows,
 from your device; the build accepts only the exact stock OS, and an encrypted
 `.tfw` is a different format. The stock instrument catalog the build extends,
 `op1_factory.json`, is in this repository
-([`profiles/opxy-1.2.0/content/op1_factory.json`](../profiles/opxy-1.2.0/content/op1_factory.json)) and is the
+([`profiles/opxy-1.2.1/content/op1_factory.json`](../profiles/opxy-1.2.1/content/op1_factory.json)) and is the
 default `--stock-content`; pass another folder holding the same file to use
 your own copy.
 
@@ -122,7 +122,7 @@ older minor version.
 ## 4. Build
 
 ```sh
-python sdk.py build --machine <folder> --stock-os <stock-1.2.0>/os.ldr --out <builds>/mine-001
+python sdk.py build --machine <folder> --stock-os <stock-1.2.1>/os.ldr --out <builds>/mine-001
 ```
 
 The package records its collection, so verifying or exporting it needs no
@@ -157,8 +157,9 @@ prints its results as JSON, then the files to install from `<out>/candidate/`.
    When "firmware written ok!" appears, switch it off and on.
 
 The firmware writer reads `/os.ldr`, not the upgrade directory. The browser
-builder's packages also add an init preset for each instrument
-(`content/presets/<machine>/default.json`); command-line packages do not.
+builder's packages also add each instrument's presets
+(`content/presets/<machine>/`: an init preset and the machine's
+[own](api.md#presets)); command-line packages do not.
 `module.elf` and `module.bin` are development artifacts, not installable
 images. Build commands never write to a device; hardware profiling sends
 explicit diagnostic commands but does not install firmware. To select machines and
@@ -185,7 +186,7 @@ reproduces the reference bytes ([hosts](toolchain.md#hosts)). There, the
 maintainer runs:
 
 ```sh
-python sdk.py check --native-package <builds>/mine-001 --stock-os <stock-1.2.0>/os.ldr --stock-content profiles/opxy-1.2.0/content
+python sdk.py check --native-package <builds>/mine-001 --stock-os <stock-1.2.1>/os.ldr --stock-content profiles/opxy-1.2.1/content
 ```
 
 It independently rebuilds the package (`sdk.py verify`) and runs the fixture

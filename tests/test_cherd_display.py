@@ -5,7 +5,7 @@ import unittest
 from tooling.pipeline import ROOT
 
 DISPLAY = (ROOT / 'machines/cherd/display.cpp').read_text(encoding='utf-8')
-LOGIC = (ROOT / 'sdk/platform/opxy-1.2.0/chord_logic.hpp').read_text(encoding='utf-8')
+LOGIC = (ROOT / 'sdk/platform/opxy-1.2.1/chord_logic.hpp').read_text(encoding='utf-8')
 
 
 def strings(name):

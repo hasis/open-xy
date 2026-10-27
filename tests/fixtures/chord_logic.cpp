@@ -1,4 +1,4 @@
-// Host check of the Cherd chord rules (sdk/platform/opxy-1.2.0/chord_logic.hpp): the chord every degree makes in C major,
+// Host check of the Cherd chord rules (sdk/platform/opxy-1.2.1/chord_logic.hpp): the chord every degree makes in C major,
 // each modifier, the roots outside the scale, other scales and keys.
 #include <cstdio>
 #include <cstdlib>

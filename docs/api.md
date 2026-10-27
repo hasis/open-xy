@@ -30,7 +30,7 @@ fails the build or, for the artwork rule, halts the device's SVG parser.
 | Effects | State fits in 476 bytes and holds no resources (no destructor ever runs) |
 | Artwork | At most four decimal places and no exponent notation in any number; explicit paint on every leaf; no `style`, events or external references |
 
-The [firmware contract](abi-1.2.0.md) explains where each rule comes from.
+The [firmware contract](abi-1.2.1.md) explains where each rule comes from.
 
 ## Memory and limits
 
@@ -120,7 +120,8 @@ are `ratio`, `percent` (the normalized value scaled to 0.0–100.0, without a su
 percentage), `duration`, `semitones`, `enum` and `division` (SDK 1.2: one of
 stock delay's eight note lengths, below). Mappings describe
 the control for previews and the builder; the C++ applies its own mapping. Enum quantization matches the native Q31-to-Q15 path.
-Parameter order and mapping changes affect saved sounds. The stock parameter
+Parameter order and mapping changes affect saved sounds; the
+[UX conventions](ux.md) cover direction, defaults and adding parameters. The stock parameter
 page shows labels in lower case.
 
 ### Alternate controls
@@ -136,9 +137,16 @@ per track, starts on the position's own parameter and is not saved. Display
 inputs carry each position's shown value, its parameter index (`shown`) and
 every parameter's value (`slots`), so a [header value](display.md#frame)
 can format whichever is shown while dials follow their own parameters.
-Browser previews show the parameter last edited at each position. See
-[Macro Osc](https://github.com/etcetc000/open-xy-core-machines/blob/main/machines/macroosc/definition.json), whose fourth encoder
-switches between FM ratio and depth.
+Browser previews show the parameter last edited at each position.
+
+A synth with eight parameters, each position with exactly one alternate, may
+declare `"press": "page"` at the top of `definition.json` (SDK 1.3): its four
+own parameters are page 1, its alternates page 2, and pressing any encoder
+switches all four positions to the other page. `shown` tells the display
+which page is up. Browser previews show the page of the parameter last
+edited. See
+[Macro Osc](https://github.com/etcetc000/open-xy-core-machines/blob/main/machines/macroosc/definition.json),
+whose header shows one page and whose row of text slots under it the other.
 
 On instrument tracks, the Value, Random and Element LFOs can target every
 declared parameter of a custom synth or sample engine, including all eight
@@ -444,16 +452,36 @@ preset entries, its screen file, its symbol prefix and its C++ namespace. It is 
 | Field | Contract |
 | --- | --- |
 | `schema` | 1 |
-| `sdk` | The SDK version the machine targets, `"<major>.<minor>"`. This SDK is 1.1 and builds 1.0 and 1.1 machines |
+| `sdk` | The SDK version the machine targets, `"<major>.<minor>"`. This SDK is 1.3 and builds 1.0 to 1.3 machines |
 | `kind` | `synth`, `sample` or `effect` |
 | `description` | Plain text of at most 160 characters, shown by the builder and preview |
 | `identity` | The numbers it asks for: `{"engine": n, "page": p}`, or `{"effect": n, "page": 21}` for an effect; see below |
 | `sources`, `includes` | Optional extra translation units and include folders inside the machine folder; synths only, since the native plan compiles one source for the other kinds |
 | `icon` | Optional builder glyph: SVG path data in a 46 × 48 box, drawn as a stroke. The kind's glyph is used otherwise |
 | `presetDefaults` | Optional `{"amp": {...}}` overriding generated factory preset envelope values: `attack`, `decay`, `release` and `sustain`, each 0..32767. It does not rewrite existing projects or presets |
+| `presets` | Optional folder inside the machine folder holding the machine's own [presets](#presets); `sdk` 1.3, instruments only |
 
 An effect's optional `dryParameter` field names the control used by the stock
 source dry mixer, as described under [effects](#effects).
+
+### Presets
+
+The [builder](builder.md) installs an init preset for each instrument,
+`content/presets/<id>/default.json`, from its control defaults and
+`presetDefaults`. A machine can ship its own: save them on an OP-XY running
+firmware with the machine, copy the preset files into the folder `presets`
+names, and the builder installs each `<name>.json` as
+`content/presets/<id>/<name>.json`. A `default.json` there replaces the
+generated init preset. Presets store the machine's ID, so they work in any
+firmware that holds it.
+
+- A name is lowercase letters, digits, `-` and `_`, at most 24. Other files in
+  the folder, except `.md` and hidden files, are refused.
+- At most 16 presets, each at most 16 KiB.
+- Each is a version 4 OP-XY preset whose `type` is the machine's ID, with
+  eight engine `params` from 0 to 32767 and no sample `regions`, since a
+  preset never points into a user's sample library. Other fields stay as the
+  device saved them.
 
 ### Identity
 
