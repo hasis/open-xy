@@ -245,7 +245,7 @@ static inline u32 spread_tones(i32* tones, u32 n, u32 spread) {
 // root_note is the key's pitch. spread is as above. With smooth set, and a previous chord (its pitches, ascending), the inversions that
 // leave the root, third or fifth lowest, each an octave either way, are tried and the one nearest the previous chord is played, voice by
 // voice, so chords change by steps (with Spread at close; a wider Spread keeps its shape). Each inversion costs ten semitones of movement, so the bass stays on the root unless that would mean a
-// real leap, and a candidate is allowed only if its centre of gravity is within seven semitones of the plain voicing's: Smooth follows the
+// real leap, and a candidate is allowed only if its centre of gravity is within nine semitones of the plain voicing's: Smooth follows the
 // previous chord but never wanders from the key that was pressed. Pitches outside 0..127 are left out.
 static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
     i32 shaped[8];
@@ -271,7 +271,7 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
             bool clean = true;
             for (u32 i = 0; i < m; ++i) { sum += tones[i]; if (i && tones[i] == tones[i - 1]) clean = false; }
             const i32 off = sum - reference;
-            if (leading && (!clean || off > 7 * static_cast<i32>(m) || off < -7 * static_cast<i32>(m))) continue;
+            if (leading && (!clean || off > 9 * static_cast<i32>(m) || off < -9 * static_cast<i32>(m))) continue;
             i32 notes[9];
             u32 count = 0;
             for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) notes[count++] = root_note + tones[i];
