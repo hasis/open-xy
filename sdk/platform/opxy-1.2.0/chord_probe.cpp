@@ -3,7 +3,7 @@
 // octave each key is a chord root by the note it sounds. With no left key held, a root that is in the machine's Key and
 // Scale gets that degree's diatonic chord, so the right hand alone plays the right chords; a root outside it gets a
 // diminished or borrowed major chord. A left key always overrides.
-// Stock's note start (8d593a70) and note end (8d593758) take (context, track, note) then stack arguments (nine and two words);
+// Stock's note start (8d593a70) and note end (8d593758) take (context, track, note) then stack arguments (nine and three words);
 // every call site is redirected here, and the unchanged stock function runs once for the played note and once for each
 // added one, so the recorder stores the whole chord. A note that is not a held key (a recorded step, MIDI) passes through.
 #include <opxy/types.hpp>
@@ -13,7 +13,7 @@
 extern "C" {
 opxy::u32 sdk_chord_note_start(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32,
                                opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_start");
-opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
+opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
 opxy::u32 sdk_chord_probe(opxy::u32) __asm__("sdk_chord_probe");
 opxy::u32 sdk_chord_debug(opxy::u32) __asm__("sdk_chord_debug");
 opxy::u32 sdk_chord_record(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_record");
@@ -45,7 +45,7 @@ const u32 kScales[7][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2
                            {0, 2, 4, 6, 7, 9, 11}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11}};
 
 typedef u32 NoteStart(u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
-typedef u32 NoteEnd(u32, u32, u32, u32, u32);
+typedef u32 NoteEnd(u32, u32, u32, u32, u32, u32);
 
 // What a played key or a swallowed flavor key left behind, so its release undoes exactly that.
 struct Held { unsigned char kind, to, count, root, offsets[4]; };   // kind 1: chord (root = the note that sounds); 2: left flavor key (offsets[0] its position)
@@ -110,12 +110,15 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
         // passes through. With a note key down that matches nothing we know, it is treated as a right-hand key.
         const u32 octave = stock<u32(u32)>(kOctave)(track);
         const u32 base = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey, octave);
-        u32 key = 99, gate = 1;
+        u32 key = 99, gate = 1, best = 1000;
         bool any_down = false;
         for (u32 k = 0; k < 24; ++k)
             if (stock<u32(u32)>(kKeyHeld)(kFirstKey + k)) {
                 any_down = true;
-                if (stock<u32(u32, u32)>(kKeyPitch)(kFirstKey + k, octave) == note) { key = k; break; }
+                // The held key that sounds this pitch class, nearest in pitch: exact when the octave arithmetic agrees.
+                const u32 pitch = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey + k, octave);
+                const u32 distance = pitch > note ? pitch - note : note - pitch;
+                if (distance % 12 == 0 && distance < best) { best = distance; key = k; }
             }
         if (key < 24) gate = key < 12 ? 3 : 4;
         else if (any_down) { key = 12; gate = 2; }
@@ -160,7 +163,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
     return stock<NoteStart>(kNoteStart)(context, track, note, a3, a4, a5, a6, a7, a8, a9, a10, a11);
 }
 
-extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 a4) {
+extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5) {
     if (track < 16 && note < 128) {
         if (held[track][note].kind == 2) {   // a flavor key coming up: it was never played, so nothing to end
             const u32 key = held[track][note].offsets[0];
@@ -180,12 +183,12 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
             for (u32 i = 0; i < 4; ++i) offsets[i] = held[track][note].offsets[i];
             held[track][note].kind = 0;
             const u32 root = held[track][note].root;
-            const u32 result = stock<NoteEnd>(kNoteEnd)(context, track, root, a3, a4);
-            for (u32 i = 0; i < count; ++i) stock<NoteEnd>(kNoteEnd)(context, to, root + offsets[i], a3, a4);
+            const u32 result = stock<NoteEnd>(kNoteEnd)(context, track, root, a3, a4, a5);
+            for (u32 i = 0; i < count; ++i) stock<NoteEnd>(kNoteEnd)(context, to, root + offsets[i], a3, a4, a5);
             return result;
         }
     }
-    return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4);
+    return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4, a5);
 }
 
 // The debug word, shown in place of the stock note-start counter: note (8 bits), the pitch of the first key (8 bits), the

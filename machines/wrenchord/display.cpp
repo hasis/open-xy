@@ -24,6 +24,7 @@ const i32 letter_pitch = 12, flat_pitch = 8, glyph_pitch = 7, letter_top = 44;
 // (major, minor, maj7, min7, dominant 7, add9, min9, maj9, sus2, sus4, dim, aug); scale names for the header.
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 const char* const tokens[12] = {"", "m", "M7", "m7", "7", "a9", "m9", "M9", "s2", "s4", "d", "+"};
+const u32 left_flavor[12] = {0, 6, 1, 8, 2, 9, 3, 4, 10, 5, 11, 7};   // the flavor each left key picks, as kLeftFlavor in chord_probe.cpp
 const char* const scale_names[8] = {"off", "major", "minor", "dorian", "mixo", "lydian", "phryg", "harm"};
 
 // Rows of 5 bits, top to bottom: the letters A to G, the flat, and the flavor glyphs.
@@ -101,23 +102,29 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
         }
     }
 
-    // The chord's name, centred: the root letter large, a flat and the flavor raised beside it, all in dots.
+    // The chord's name, centred: the root letter large, a flat and the flavor raised beside it, all in dots. A flavor held in the
+    // left hand shows at once, with the last root if there is one, or alone before the first chord.
+    if (flavor && flavor <= 12) suffix = left_flavor[flavor - 1];
     const char* name = root_names[root];
     const char* token = tokens[suffix];
-    const bool has_flat = name[1] == 'b';
+    const bool show_root = chord, has_flat = show_root && name[1] == 'b';
     u32 token_length = 0;
     while (token[token_length]) ++token_length;
-    if (!chord) {
+    if (!show_root && !(flavor && flavor <= 12)) {
         park(frame, first_letter_dot, letter_dots, 0);
         park(frame, first_flat_dot, flat_dots, 0);
         park(frame, first_flavor_dot, flavor_dots, 0);
     } else {
         const i32 letter_width = 4 * letter_pitch + 10, flat_width = 2 * flat_pitch + 6, glyph_width = 4 * glyph_pitch + 6;
-        const i32 total = letter_width + (has_flat ? 6 + flat_width : 0) +
-                          (token_length ? 8 + static_cast<i32>(token_length) * glyph_width + static_cast<i32>(token_length - 1) * 4 : 0);
+        const i32 token_width = token_length ? static_cast<i32>(token_length) * glyph_width + static_cast<i32>(token_length - 1) * 4 : 0;
+        const i32 total = (show_root ? letter_width : 0) + (has_flat ? 6 + flat_width : 0) + (token_length ? (show_root ? 8 : 0) + token_width : 0);
         i32 x = (480 - total) / 2 + 5;
-        park(frame, first_letter_dot, letter_dots, glyph(frame, first_letter_dot, letter_dots, 0, letters[name[0] - 'A'], 7, 5, x, letter_top, letter_pitch));
-        x += letter_width;
+        if (show_root) {
+            park(frame, first_letter_dot, letter_dots, glyph(frame, first_letter_dot, letter_dots, 0, letters[name[0] - 'A'], 7, 5, x, letter_top, letter_pitch));
+            x += letter_width;
+        } else {
+            park(frame, first_letter_dot, letter_dots, 0);
+        }
         if (has_flat) {
             x += 6;
             park(frame, first_flat_dot, flat_dots, glyph(frame, first_flat_dot, flat_dots, 0, flat, 5, 3, x, letter_top, flat_pitch));
@@ -126,7 +133,7 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
             park(frame, first_flat_dot, flat_dots, 0);
         }
         u32 used = 0;
-        x += 8;
+        x += show_root ? 8 : 0;
         for (u32 i = 0; i < token_length; ++i) {
             used = glyph(frame, first_flavor_dot, flavor_dots, used, flavor_glyph(token[i]), 5, 5, x, letter_top, glyph_pitch);
             x += glyph_width + 4;
