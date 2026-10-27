@@ -27,7 +27,7 @@
     },
     {
       "id": "level",
-      "label": "Level",
+      "label": "Spare 1",
       "default": 0.65,
       "mapping": {
         "kind": "linear",
@@ -49,7 +49,7 @@
     },
     {
       "id": "tone",
-      "label": "Tone",
+      "label": "Spare 2",
       "default": 0.5,
       "mapping": {
         "kind": "linear",
@@ -61,7 +61,7 @@
     },
     {
       "id": "sub",
-      "label": "Sub",
+      "label": "Spare 3",
       "default": 0.2,
       "mapping": {
         "kind": "linear",
@@ -73,7 +73,7 @@
     },
     {
       "id": "motion",
-      "label": "Motion",
+      "label": "Spare 4",
       "default": 0.3,
       "mapping": {
         "kind": "linear",
@@ -85,7 +85,7 @@
     },
     {
       "id": "drive",
-      "label": "Drive",
+      "label": "Spare 5",
       "default": 0.15,
       "mapping": {
         "kind": "linear",
@@ -199,11 +199,11 @@
     }
   },
   "resources": {
-    "voiceBytes": 32,
+    "voiceBytes": 4,
     "voiceAlignment": 4,
     "voiceCapacity": 128,
     "sharedBytes": 0,
-    "outputPeakQ31": 1431655764,
+    "outputPeakQ31": 1073741824,
     "display": {
       "stateBytes": 4,
       "stateAlignment": 4,

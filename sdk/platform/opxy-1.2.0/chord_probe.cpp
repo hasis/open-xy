@@ -56,6 +56,7 @@ volatile u32 flavor_down[16];   // bit per left key down
 volatile u32 roots[16];         // last chord root note | 0x100, and its suffix: bits 9..12
 volatile u32 masks[16];         // the last chord as pitch classes above its root, bit 0 the root
 volatile u32 steps, records;
+volatile u32 seen_track;        // 1 + the track of the last note start on a track that is not Cherd, to learn the CV track's number
 volatile u32 debug_word[16];    // the last note start on each Cherd track: note, key-0 pitch, octave, gate, count
 
 i32 control(u32 track, u32 index) { return stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, index, 1); }
@@ -105,6 +106,7 @@ u32 chord_for(u32 track, u32 degree, u32 relative, u32 flavor_position, unsigned
 
 extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7,
                                     u32 a8, u32 a9, u32 a10, u32 a11) {
+    if (track < 31 && !chord_track(track)) seen_track = track + 1;
     if (chord_track(track) && note < 128) {
         // Which key is this? Stock adds a key to its held list only after it has started the note, so that list cannot
         // say. The unit's first key plays kKeyPitch(first key, octave) and the 24 keys are consecutive pitches: a note
@@ -188,7 +190,7 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
     return eighths(control(track, 1)) | (twelfths(control(track, 0)) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
-           ((debug_word[track] & 0xff) << 12);
+           ((debug_word[track] & 0xff) << 12) | ((seen_track & 0x1f) << 20);
 }
 
 // What the Cherd display reads in place of the release serial: the last chord root note (7 bits), the chord's pitch classes

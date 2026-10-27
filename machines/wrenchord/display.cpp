@@ -162,6 +162,12 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
         text_header(frame, 1, label);
     }
     {
+        const u32 seen = input.note_serial >> 20 & 0x1f;   // the last note start on another track, to find the CV track
+        if (seen) {
+            const u32 index = seen - 1;
+            char label[8] = {'S', 'e', 'e', 'n', ' ', static_cast<char>('0' + index / 10), static_cast<char>('0' + index % 10), 0};
+            text_header(frame, 2, label);
+        }
         char to[8] = {'h', 'e', 'r', 'e', 0};
         if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
         text_header(frame, 3, to);
