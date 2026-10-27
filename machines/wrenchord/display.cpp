@@ -20,7 +20,10 @@ const u32 white_position[7] = {0, 2, 4, 6, 7, 9, 11};      // key position withi
 const u32 black_position[5] = {1, 3, 5, 8, 10};
 const u32 black_after[5] = {0, 1, 2, 4, 5};                // the white key each black key sits to the right of
 const u32 first_letter_dot = 24, letter_dots = 20, first_flat_dot = 44, flat_dots = 8, first_name_dot = 52, name_dots = 56;
-const i32 letter_pitch = 12, flat_pitch = 8, glyph_pitch = 7, letter_top = 44;
+const u32 first_background_dot = 108, background_columns = 16, background_rows = 6;
+const i32 letter_pitch = 16, flat_pitch = 11, glyph_pitch = 9, letter_top = 36;     // the type is a third larger than it was
+const i32 dot_scale = unit * 7 / 5;                                                // its dots are drawn at 1.4 times the artwork's
+const i32 dot_diameter = 8, glyph_gap = 6;                                         // a dot as drawn, and the space between letters
 
 // Root names, flats as on the Orchid; chord names in jazz notation, in the order of Name in chord_logic.hpp; the name shown
 // for each modifier while its left key is held, by Modifier; scale names that fit the header.
@@ -74,18 +77,15 @@ static inline i32 triangle(u32 phase) {
 
 static inline i32 white_x(u32 index) { return key_x + static_cast<i32>(index) * white_step + (index >= 7 ? notch : 0); }
 
-// Lights the dots of one glyph from a pool of nodes, continuing at `used`; returns the new count.
+// Lights the dots of one glyph from a pool of nodes, continuing at `used`; returns the new count. `size` is the dots' scale, which
+// a chord name grows through as it fills in.
 static inline u32 glyph(Frame& frame, u32 first, u32 pool, u32 used, const unsigned char* rows, u32 row_count, u32 columns, i32 x, i32 y,
-                        i32 pitch, u32 spice_phase, bool spice) {
+                        i32 pitch, i32 size) {
     for (u32 r = 0; r < row_count; ++r)
         for (u32 c = 0; c < columns; ++c)
-            if (rows[r] >> (columns - 1 - c) & 1 && used < pool) {
-                // Under Spice each dot takes the color of its place in a wave that runs across and down, and bobs with it.
-                const u32 wave = spice_phase + (x + static_cast<i32>(c) * pitch) / 6 + r * 2;
-                const i32 bob = spice ? triangle(wave * 256) * 3 / 1024 : 0;
-                place(frame, first + used++, (x + static_cast<i32>(c) * pitch) * unit, (y + static_cast<i32>(r) * pitch + bob) * unit, unit,
-                      spice ? spice_first + wave % spice_colors : strong, fill_and_stroke);
-            }
+            if (rows[r] >> (columns - 1 - c) & 1 && used < pool)
+                place(frame, first + used++, (x + static_cast<i32>(c) * pitch) * unit, (y + static_cast<i32>(r) * pitch) * unit, size, strong,
+                      fill_and_stroke);
     return used;
 }
 static inline void park(Frame& frame, u32 first, u32 pool, u32 used) {
@@ -93,12 +93,12 @@ static inline void park(Frame& frame, u32 first, u32 pool, u32 used) {
 }
 static inline i32 text_width(const char* text) {
     i32 total = 0;
-    for (u32 i = 0; text[i]; ++i) total += static_cast<i32>(glyph_of(text[i]).width - 1) * glyph_pitch + 6 + (text[i + 1] ? 4 : 0);
+    for (u32 i = 0; text[i]; ++i) total += static_cast<i32>(glyph_of(text[i]).width - 1) * glyph_pitch + dot_diameter + (text[i + 1] ? glyph_gap : 0);
     return total;
 }
 }
 
-static inline void display_reset(DisplayState& state) { state.init = 0; state.clock = 0; }
+static inline void display_reset(DisplayState& state) { state.init = 0; state.clock = 0; state.fill = 0; }
 
 static inline void display(DisplayState& state, const opxy::draw::Input& input, Frame& frame) {
     const u32 packed = input.note_off_serial;
@@ -109,13 +109,28 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
     const bool chord = mask != 0;                                         // nothing to name before the first chord
 
-    // Spice held in the left hand: the screen comes alive. Time runs only while it is held, and not at all with reduced motion.
+    // Spice held in the left hand: the whole background comes alive. Time runs only while it is held, and not at all with reduced
+    // motion. The chord name pops in over it, in a third of a second, when a right-hand key joins.
     const bool spice = held == spice_position + 1;
     const i32 step = input.elapsed < 0 ? 0 : input.elapsed > 64 ? 64 : input.elapsed;
     if (spice && !input.reduced_motion) state.clock += static_cast<u32>(step);
+    if (sounding) state.fill = state.fill + static_cast<u32>(step) > 1024 ? 1024 : state.fill + static_cast<u32>(step);
+    else state.fill = 0;
     const u32 spice_phase = state.clock >> 6;                             // about 16 steps a second
+    const i32 fill_scale = dot_scale / 4 + static_cast<i32>(static_cast<u32>(dot_scale) * 3 / 4 * (state.fill > 340 ? 340 : state.fill) / 340);
 
-    // The keyboard. Position j (0 = F) sounds pitch class (5 + j) % 12.
+    // The background: a grid of dots that ripples through the seven colors while Spice is held, and is gone otherwise.
+    for (u32 row = 0; row < background_rows; ++row)
+        for (u32 column = 0; column < background_columns; ++column) {
+            const u32 node = first_background_dot + row * background_columns + column;
+            if (!spice) { hide(frame, node); continue; }
+            const u32 wave = spice_phase + column + row * 2;
+            const i32 pulse = triangle(spice_phase * 256 + column * 300 + row * 500);           // -1024..1024
+            place(frame, node, (26 + static_cast<i32>(column) * 28) * unit, (36 + static_cast<i32>(row) * 18) * unit,
+                  unit / 2 + (pulse + 1024) * unit / 2 / 2048 * 2, spice_first + wave % spice_colors, fill_and_stroke);
+        }
+
+    // The keyboard. Position j (0 = F) sounds pitch class (5 + j) % 12. Under Spice its lit keys take the colors and pulse too.
     for (u32 octave = 0; octave < 2; ++octave) {
         for (u32 w = 0; w < 7; ++w) {
             const u32 j = white_position[w], pc = (5 + j) % 12;
@@ -145,39 +160,42 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     }
 
     // The chord's name, centred, in dots: the root letter large, a flat and the name raised beside it. While a right-hand key is
-    // down it is the chord being played. A modifier held with no right-hand key down shows alone, as a preview, so you see
-    // what you are about to play before you play it.
-    const bool preview = held >= 1 && held <= 12 && !sounding;
+    // down it is the chord being played, and under Spice it fills in over the animation. A modifier held with no right-hand key
+    // down shows alone, as a preview, in plain white, unless it is Spice, whose preview is the animation itself.
+    const bool preview = held >= 1 && held <= 12 && !sounding && !spice;
+    const bool nothing = (!chord || (spice && !sounding)) && !preview;
     const char* label = preview ? modifier_names[left_modifier[held - 1]] : names[name];
-    const bool show_root = chord && !preview, has_flat = show_root && root_names[root][1] == 'b';
-    if (!show_root && !preview) {
+    const bool show_root = chord && !preview && !nothing, has_flat = show_root && root_names[root][1] == 'b';
+    if (nothing) {
         park(frame, first_letter_dot, letter_dots, 0);
         park(frame, first_flat_dot, flat_dots, 0);
         park(frame, first_name_dot, name_dots, 0);
     } else {
-        const i32 letter_width = 4 * letter_pitch + 10, flat_width = 2 * flat_pitch + 6;
+        const i32 letter_width = 4 * letter_pitch + dot_diameter + 4, flat_width = 2 * flat_pitch + dot_diameter;
         const i32 label_width = text_width(label);
-        const i32 total = (show_root ? letter_width : 0) + (has_flat ? 6 + flat_width : 0) + (label_width ? (show_root ? 8 : 0) + label_width : 0);
-        i32 x = (480 - total) / 2 + 5;
+        const i32 total = (show_root ? letter_width : 0) + (has_flat ? glyph_gap + flat_width : 0) +
+                          (label_width ? (show_root ? 2 * glyph_gap : 0) + label_width : 0);
+        i32 x = (480 - total) / 2 + dot_diameter / 2;
         if (show_root) {
-            park(frame, first_letter_dot, letter_dots, glyph(frame, first_letter_dot, letter_dots, 0, letters[root_names[root][0] - 'A'], 7, 5, x, letter_top, letter_pitch, spice_phase, spice));
+            park(frame, first_letter_dot, letter_dots,
+                 glyph(frame, first_letter_dot, letter_dots, 0, letters[root_names[root][0] - 'A'], 7, 5, x, letter_top, letter_pitch, fill_scale));
             x += letter_width;
         } else {
             park(frame, first_letter_dot, letter_dots, 0);
         }
         if (has_flat) {
-            x += 6;
-            park(frame, first_flat_dot, flat_dots, glyph(frame, first_flat_dot, flat_dots, 0, flat, 5, 3, x, letter_top, flat_pitch, spice_phase, spice));
+            x += glyph_gap;
+            park(frame, first_flat_dot, flat_dots, glyph(frame, first_flat_dot, flat_dots, 0, flat, 5, 3, x, letter_top, flat_pitch, fill_scale));
             x += flat_width;
         } else {
             park(frame, first_flat_dot, flat_dots, 0);
         }
         u32 used = 0;
-        x += show_root ? 8 : 0;
+        x += show_root ? 2 * glyph_gap : 0;
         for (u32 i = 0; label[i]; ++i) {
             const Glyph g = glyph_of(label[i]);
-            used = glyph(frame, first_name_dot, name_dots, used, g.rows, 5, g.width, x, letter_top, glyph_pitch, spice_phase, spice);
-            x += static_cast<i32>(g.width - 1) * glyph_pitch + 6 + 4;
+            used = glyph(frame, first_name_dot, name_dots, used, g.rows, 5, g.width, x, letter_top, glyph_pitch, fill_scale);
+            x += static_cast<i32>(g.width - 1) * glyph_pitch + dot_diameter + glyph_gap;
         }
         park(frame, first_name_dot, name_dots, used);
     }

@@ -3,6 +3,6 @@
 
 namespace wrenchord {
 // Matches resources.display in definition.json: paths, points, nodes, texts, palette.
-using Frame = opxy::draw::Frame<0, 0, 108, 0, 10>;
-struct DisplayState { opxy::u32 init, clock; };   // clock: animation time in Q10 seconds
+using Frame = opxy::draw::Frame<0, 0, 204, 0, 10>;
+struct DisplayState { opxy::u32 init, clock, fill; };   // clock: Spice animation time and fill: chord name pop-in time, in Q10 seconds
 }
