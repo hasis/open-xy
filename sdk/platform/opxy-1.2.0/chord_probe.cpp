@@ -4,8 +4,9 @@
 // Scale gets that degree's diatonic chord, so the right hand alone plays the right chords; a root outside it gets a
 // diminished or borrowed major chord. A left key always overrides.
 // Stock's note start (8d593a70) and note end (8d593758) take (context, track, note) then stack arguments (nine and three words);
-// every call site is redirected here, and the unchanged stock function runs once for the played note and once for each
-// added one, so the recorder stores the whole chord. A note that is not a held key (a recorded step, MIDI) passes through.
+// every call site is redirected here, and the unchanged stock function runs once for the root and once for each added
+// note, all on the target track (the Cherd track itself when the Target control is "here"), so the recorder stores the whole
+// chord in one place. A note that is not a held key (a recorded step, MIDI) passes through.
 #include <opxy/types.hpp>
 #include "stock.hpp"
 
@@ -134,7 +135,8 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             u32 suffix = 0;
             const u32 count = chord_for(track, degree, relative, last_flavor[track], offsets, suffix);
             const u32 to = target(track);
-            const u32 result = stock<NoteStart>(kNoteStart)(context, track, root, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+            // The whole chord, root included, goes to the target track, so it sounds and records in one place.
+            const u32 result = stock<NoteStart>(kNoteStart)(context, to, root, a3, a4, a5, a6, a7, a8, a9, a10, a11);
             u32 mask = 1;
             for (u32 i = 0; i < count; ++i) mask |= 1u << (offsets[i] % 12);
             roots[track] = root | 0x100 | suffix << 9;
@@ -173,7 +175,7 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
             for (u32 i = 0; i < 4; ++i) offsets[i] = held[track][note].offsets[i];
             held[track][note].kind = 0;
             const u32 root = held[track][note].root;
-            const u32 result = stock<NoteEnd>(kNoteEnd)(context, track, root, a3, a4, a5);
+            const u32 result = stock<NoteEnd>(kNoteEnd)(context, to, root, a3, a4, a5);
             for (u32 i = 0; i < count; ++i) stock<NoteEnd>(kNoteEnd)(context, to, root + offsets[i], a3, a4, a5);
             return result;
         }
