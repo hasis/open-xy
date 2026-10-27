@@ -130,17 +130,6 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 spice_phase = state.clock >> 6;                             // about 16 steps a second
     const i32 fill_scale = dot_scale / 4 + static_cast<i32>(static_cast<u32>(dot_scale) * 3 / 4 * (state.fill > 340 ? 340 : state.fill) / 340);
 
-    // The background: a grid of dots that ripples through the seven colors while Spice is held, and is gone otherwise.
-    for (u32 row = 0; row < background_rows; ++row)
-        for (u32 column = 0; column < background_columns; ++column) {
-            const u32 node = first_background_dot + row * background_columns + column;
-            if (!spice) { hide(frame, node); continue; }
-            const u32 wave = spice_phase + column + row * 2;
-            const i32 pulse = triangle(spice_phase * 256 + column * 300 + row * 500);           // -1024..1024
-            place(frame, node, (26 + static_cast<i32>(column) * 28) * unit, (36 + static_cast<i32>(row) * 18) * unit,
-                  unit / 2 + (pulse + 1024) * unit / 2 / 2048 * 2, spice_first + wave % spice_colors, fill_and_stroke);
-        }
-
     // The keyboard: the notes of the last chord as it sounds. Under Spice its lit keys take the colors and pulse too.
     const u32 sounded = chord ? input.held_notes : 0;
     for (u32 m = 0; m < key_semitones; ++m) {
@@ -167,6 +156,8 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // down shows alone, as a preview, in plain white, unless it is Spice, whose preview is the animation itself.
     const bool preview = held >= 1 && held <= 12 && !sounding && !spice;
     const bool nothing = (!chord || (spice && !sounding)) && !preview;
+    i32 text_left = 0, text_right = -1;                                   // where the name is drawn, to clear the background behind it
+    const i32 halo = 14;
     const char* label = preview ? modifier_names[left_modifier[held - 1]] : names[name];
     const bool show_root = chord && !preview && !nothing, has_flat = show_root && root_names[root][1] == 'b';
     if (nothing) {
@@ -185,6 +176,8 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         const i32 total = (show_root ? letter_width : 0) + (has_flat ? glyph_gap + flat_width : 0) +
                           (label_width ? (show_root ? 2 * glyph_gap : 0) + label_width : 0);
         i32 x = (480 - total) / 2 + dot_diameter / 2;
+        text_left = x;
+        text_right = x + total;
         if (show_root) {
             park(frame, first_letter_dot, letter_dots,
                  glyph(frame, first_letter_dot, letter_dots, 0, letters[root_names[root][0] - 'A'], 7, 5, x, letter_top, letter_pitch, fill_scale));
@@ -208,6 +201,18 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
         }
         park(frame, first_name_dot, name_dots, used);
     }
+
+    // The background: a grid of dots that ripples through the seven colors while Spice is held, and is gone otherwise. A dark halo is left around the name, so the white type never sits on color.
+    for (u32 row = 0; row < background_rows; ++row)
+        for (u32 column = 0; column < background_columns; ++column) {
+            const u32 node = first_background_dot + row * background_columns + column;
+            const i32 x = 26 + static_cast<i32>(column) * 28;
+            if (!spice || (x >= text_left - halo && x <= text_right + halo)) { hide(frame, node); continue; }
+            const u32 wave = spice_phase + column + row * 2;
+            const i32 pulse = triangle(spice_phase * 256 + column * 300 + row * 500);           // -1024..1024
+            place(frame, node, x * unit, (36 + static_cast<i32>(row) * 18) * unit,
+                  unit / 2 + (pulse + 1024) * unit / 2 / 2048 * 2, spice_first + wave % spice_colors, fill_and_stroke);
+        }
 
     // Under the knobs, from what the hook itself reads, so the screen cannot disagree with the chords: the Key's note name, the
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
