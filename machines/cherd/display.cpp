@@ -1,6 +1,6 @@
 #include "display.h"
 
-namespace wrenchord {
+namespace cherd {
 namespace {
 using opxy::i32;
 using opxy::u32;

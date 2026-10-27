@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "id": "wrenchord",
-  "name": "Wrenchord",
+  "id": "cherd",
+  "name": "Cherd",
   "parameters": [
     {
       "id": "key",
