@@ -1232,24 +1232,6 @@
       "call": true
     },
     {
-      "kind": "hook",
-      "address": "0x8d594030",
-      "file_offset": "0x1cb40c",
-      "length": 4,
-      "before": "ffe3caef",
-      "symbol": "sdk_chord_record",
-      "call": true
-    },
-    {
-      "kind": "hook",
-      "address": "0x8d594004",
-      "file_offset": "0x1cb3e0",
-      "length": 4,
-      "before": "ffe308f7",
-      "symbol": "sdk_chord_step",
-      "call": true
-    },
-    {
       "kind": "startup",
       "name": "Boot-screen version label",
       "address": "0x8c0b9114",

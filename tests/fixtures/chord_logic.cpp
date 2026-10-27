@@ -9,8 +9,9 @@ namespace {
 using namespace chord_logic;
 int failures = 0;
 
-void expect(const char* what, u32 scale, u32 key, u32 root, u32 modifier, u32 name, std::initializer_list<int> above) {
-    const Chord c = make(scale, key, root, modifier);
+void expect(const char* what, u32 scale, u32 key, u32 root, u32 modifier, u32 name, std::initializer_list<int> above, u32 flow = 0,
+            u32 previous_root = 12) {
+    const Chord c = make(scale, key, root, modifier, flow, previous_root);
     bool ok = c.name == name && c.count == above.size();
     u32 i = 0;
     for (int note : above) ok = ok && i < c.count && c.above[i++] == note;
@@ -75,6 +76,68 @@ int main() {
     expect("C minor III", 2, 0, 3, none, n_major, {4, 7});
     // A modifier on a root outside the scale stacks on a major scale from that root.
     expect("off Dmaj7", 0, 0, 2, seventh, n_maj7, {4, 7, 11});
+    // The other scales (zones: 7 locrian, 8 harmonic minor, 9 melodic minor, 10 phrygian dominant, 11 major pentatonic, 12 minor
+    // pentatonic, 13 blues, 14 whole tone, 15 diminished): stacking steps works for five, six and eight notes too.
+    expect("pent C6", 11, 0, 0, none, n_six, {4, 9});
+    expect("pent Dsus4", 11, 0, 2, none, n_sus4, {5, 10});
+    expect("minor pent Csus4", 12, 0, 0, none, n_sus4, {5, 10});
+    expect("minor pent Eb6", 12, 0, 3, none, n_six, {4, 9});
+    expect("blues Csus4", 13, 0, 0, none, n_sus4, {5, 7});
+    expect("whole tone Caug", 14, 0, 0, none, n_aug, {4, 8});
+    expect("whole tone Daug", 14, 0, 2, none, n_aug, {4, 8});
+    expect("diminished Cdim", 15, 0, 0, none, n_dim, {3, 6});
+    expect("diminished Cdim7", 15, 0, 0, seventh, n_dim7, {3, 6, 9});
+    expect("harmonic minor Cm", 8, 0, 0, none, n_minor, {3, 7});
+    expect("harmonic minor G", 8, 0, 7, none, n_major, {4, 7});
+    expect("harmonic minor Bdim", 8, 0, 11, none, n_dim, {3, 6});
+    expect("melodic minor Adim", 9, 0, 9, none, n_dim, {3, 6});
+    expect("phrygian dominant C", 10, 0, 0, none, n_major, {4, 7});
+    expect("phrygian dominant Db", 10, 0, 1, none, n_major, {4, 7});
+    expect("locrian Cdim", 7, 0, 0, none, n_dim, {3, 6});
+    expect("locrian Cm7b5", 7, 0, 0, seventh, n_m7b5, {3, 6, 10});
+    // Flow 1: the fifth takes its flat seventh, a root a fifth under the last takes its seventh (a resolution).
+    expect("flow1 G7", 1, 0, 7, none, n_dom7, {4, 7, 10}, 1, 0);
+    expect("flow1 G7 without a previous chord", 1, 0, 7, none, n_dom7, {4, 7, 10}, 1, 12);
+    expect("flow1 G to C", 1, 0, 0, none, n_maj7, {4, 7, 11}, 1, 7);
+    expect("flow1 A to Dm7", 1, 0, 2, none, n_min7, {3, 7, 10}, 1, 9);
+    expect("flow1 C to F", 1, 0, 5, none, n_maj7, {4, 7, 11}, 1, 0);
+    expect("flow1 E plain", 1, 0, 4, none, n_minor, {3, 7}, 1, 0);
+    expect("flow1 C plain", 1, 0, 0, none, n_major, {4, 7}, 1, 12);
+    // Flow 2: seventh chords with ninths, diminished sevenths and dominant sevenths outside the scale.
+    expect("flow2 Cmaj9", 1, 0, 0, none, n_maj9, {4, 7, 11, 14}, 2, 12);
+    expect("flow2 Dm9", 1, 0, 2, none, n_min9, {3, 7, 10, 14}, 2, 12);
+    expect("flow2 Em7", 1, 0, 4, none, n_min7, {3, 7, 10}, 2, 12);
+    expect("flow2 G9", 1, 0, 7, none, n_nine, {4, 7, 10, 14}, 2, 12);
+    expect("flow2 Bm7b5", 1, 0, 11, none, n_m7b5, {3, 6, 10}, 2, 12);
+    expect("flow2 C#dim7", 1, 0, 1, none, n_dim7, {3, 6, 9}, 2, 12);
+    expect("flow2 Eb7", 1, 0, 3, none, n_dom7, {4, 7, 10}, 2, 12);
+    // A modifier overrides Flow.
+    expect("modifier over flow", 1, 0, 0, add9, n_add9, {4, 7, 14}, 2, 7);
+    // Voicing: close, Spread zones, and Smooth.
+    {
+        const Chord c = make(1, 0, 0, none);
+        auto check = [&](const char* what, const Voicing& v, std::initializer_list<int> notes) {
+            bool ok = v.count == notes.size();
+            u32 i = 0;
+            for (int n : notes) ok = ok && i < v.count && v.note[i++] == n;
+            if (!ok) {
+                std::fprintf(stderr, "FAIL %s:", what);
+                for (u32 k = 0; k < v.count; ++k) std::fprintf(stderr, " %d", v.note[k]);
+                std::fprintf(stderr, "\n");
+                ++failures;
+            }
+        };
+        check("close", voice(60, c, 0, false, nullptr, 0), {60, 64, 67});
+        check("open", voice(60, c, 1, false, nullptr, 0), {60, 64, 79});
+        check("wide", voice(60, c, 2, false, nullptr, 0), {60, 76, 79});
+        check("bass", voice(60, c, 3, false, nullptr, 0), {48, 60, 76, 79});
+        check("smooth without a previous chord", voice(60, c, 0, true, nullptr, 0), {60, 64, 67});
+        // From C major (60 64 67) to F major: F A C an inversion lower, C F A.
+        const i32 c_major[3] = {60, 64, 67};
+        check("smooth C to F", voice(65, make(1, 0, 5, none), 0, true, c_major, 3), {60, 65, 69});
+        // Notes outside 0..127 are left out.
+        check("clipped", voice(126, c, 0, false, nullptr, 0), {126});
+    }
     if (failures) return 1;
     std::puts("PASS: chord rules");
     return 0;
