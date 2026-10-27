@@ -105,26 +105,16 @@ u32 chord_for(u32 track, u32 degree, u32 relative, u32 flavor_position, unsigned
 extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7,
                                     u32 a8, u32 a9, u32 a10, u32 a11) {
     if (chord_track(track) && note < 128) {
-        // Which key is this? A note that matches a note key held down right now is that key; the unit's first key plays
-        // kKeyPitch(first key, octave). A note matching no held key, with no note key down at all, is a recorded step or MIDI and
-        // passes through. With a note key down that matches nothing we know, it is treated as a right-hand key.
+        // Which key is this? Stock adds a key to its held list only after it has started the note, so that list cannot
+        // say. The unit's first key plays kKeyPitch(first key, octave) and the 24 keys are consecutive pitches: a note
+        // in that span is a key. TODO: a recorded step also lands here, so a chord's added notes expand again on playback.
         const u32 octave = stock<u32(u32)>(kOctave)(track);
         const u32 base = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey, octave);
-        u32 key = 99, gate = 1, best = 1000;
-        bool any_down = false;
-        for (u32 k = 0; k < 24; ++k)
-            if (stock<u32(u32)>(kKeyHeld)(kFirstKey + k)) {
-                any_down = true;
-                // The held key that sounds this pitch class, nearest in pitch: exact when the octave arithmetic agrees.
-                const u32 pitch = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey + k, octave);
-                const u32 distance = pitch > note ? pitch - note : note - pitch;
-                if (distance % 12 == 0 && distance < best) { best = distance; key = k; }
-            }
-        if (key < 24) gate = key < 12 ? 3 : 4;
-        else if (any_down) { key = 12; gate = 2; }
-        debug_word[track] = (note & 0xff) | ((base & 0xff) << 8) | ((octave & 0xff) << 16) | (gate << 24) |
-                            ((((debug_word[track] >> 28) + 1) & 0xf) << 28);
-        if (key < 24) {
+        const u32 key = note - base;
+        const u32 gate = note < base || key >= 24 ? 1 : key < 12 ? 3 : 4;
+        debug_word[track] = (note & 0xff) | (gate << 8) | ((a10 & 0xf) << 12) |
+                            ((reinterpret_cast<u32>(__builtin_return_address(0)) & 0xffff) << 16);
+        if (gate != 1) {
             if (key < 12) {   // the left octave picks a flavor and does not sound or record
                 held[track][note].kind = 2;
                 held[track][note].offsets[0] = static_cast<unsigned char>(key);
@@ -191,9 +181,9 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
     return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4, a5);
 }
 
-// The debug word, shown in place of the stock note-start counter: note (8 bits), the pitch of the first key (8 bits), the
-// octave setting (8 bits), the gate the last note start took (4 bits: 1 no note key held, 2 held but unmatched, 3 left key,
-// 4 right key) and a running count (4 bits).
+// The debug word, shown in place of the stock note-start counter: note (8 bits), the gate the last note start took (4 bits:
+// 1 not a key, 3 left key, 4 right key), the low nibble of stock's flag argument and the low 16 bits of the return address,
+// which says which stock call site started the note.
 extern "C" u32 sdk_chord_debug(u32 track) { return chord_track(track) ? debug_word[track] : 0; }
 
 // What the Cherd display reads in place of the release serial: the last chord root note (7 bits), the chord's pitch classes
