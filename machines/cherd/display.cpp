@@ -222,15 +222,10 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
     const u32 w = input.note_serial;
     const u32 hook_scale = w & 0xf, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
-    // The Key's name, then S while Smooth is on, F while Flow is on and L while lead mode plays single notes locked to the scale. Smooth and Flow make a
-    // chord depend on the ones before it, and L changes what every key means, so all three are always on screen, whichever encoder page is showing.
+    // The Key's name.
     char key_text[8];
     u32 k = 0;
     for (const char* r = root_names[hook_key < 12 ? hook_key : 0]; *r; ++r) key_text[k++] = *r;
-    if ((smooth || flow_zone || locked) && k == 1) key_text[k++] = ' ';
-    if (smooth) key_text[k++] = 'S';
-    if (flow_zone) key_text[k++] = 'F';
-    if (locked) key_text[k++] = 'L';
     key_text[k] = 0;
     header(frame, 0, key_text);
     header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale]);
