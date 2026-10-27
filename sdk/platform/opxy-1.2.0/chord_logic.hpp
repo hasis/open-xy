@@ -228,45 +228,54 @@ static inline void sort_up(i32* tones, u32 n) {
         for (u32 j = i; j > 0 && tones[j - 1] > tones[j]; --j) { const i32 t = tones[j]; tones[j] = tones[j - 1]; tones[j - 1] = t; }
 }
 
-// root_note is the key's pitch. spread is 0 close, 1 lifts the fifth an octave, 2 lifts the third and fifth, 3 also adds a bass
-// an octave under the lowest note. With smooth set, and a previous chord (its pitches, ascending), the chord is inverted and
-// moved by octaves to sit nearest it, voice by voice, so chords change by steps. Pitches outside 0..127 are left out.
-static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
-    i32 tones[7];
-    u32 n = 0;
-    tones[n++] = 0;
-    for (u32 i = 0; i < chord.count && n < 6; ++i) tones[n++] = chord.above[i];
-    if (smooth && previous_count) {
-        i32 best[7];
-        i32 best_cost = 1 << 30;
-        for (u32 k = 0; k < n; ++k)
-            for (i32 shift = -12; shift <= 12; shift += 12) {
-                i32 candidate[7], notes[7];
-                for (u32 i = 0; i < n; ++i) {
-                    candidate[i] = tones[i] + (i < k ? 12 : 0) + shift;
-                    notes[i] = root_note + candidate[i];
-                }
-                sort_up(notes, n);
-                const i32 cost = leading_cost(notes, n, previous, previous_count);
-                if (cost < best_cost) {
-                    best_cost = cost;
-                    for (u32 i = 0; i < n; ++i) best[i] = candidate[i];
-                }
-            }
-        for (u32 i = 0; i < n; ++i) tones[i] = best[i];
-    }
-    sort_up(tones, n);
+// Spread opens a chord's tones (ascending, in semitones above the root): 1 lifts the fifth an octave, 2 lifts the third and fifth too, 3 also
+// adds a bass an octave under the lowest note. Returns how many tones.
+static inline u32 spread_tones(i32* tones, u32 n, u32 spread) {
     if (spread >= 1 && n >= 3) tones[2] += 12;
     if (spread >= 2 && n >= 2) tones[1] += 12;
     sort_up(tones, n);
     if (spread >= 3) { for (u32 i = n; i > 0; --i) tones[i] = tones[i - 1]; tones[0] = tones[1] - 12; ++n; }
-    // A voicing is never wider than three octaves above the key: if Smooth and Spread have lifted it higher, bring it down an octave.
-    while (tones[n - 1] > 36) for (u32 i = 0; i < n; ++i) tones[i] -= 12;
-    Voicing v = {};
-    for (u32 i = 0; i < n; ++i) {
-        const i32 pitch = root_note + tones[i];
-        if (pitch >= 0 && pitch <= 127) v.note[v.count++] = pitch;
+    return n;
+}
+
+// root_note is the key's pitch. spread is as above. With smooth set, and a previous chord (its pitches, ascending), every inversion and
+// octave of the chord, with Spread applied, is tried and the one nearest the previous chord is played, voice by voice, so chords change by
+// steps. Spread is applied inside the choice so Smooth judges the voicing that will really sound, and the chord is held to a register
+// around the key (no lower than two octaves under it, no higher than three over it) so it cannot drift. Pitches outside 0..127 are left out.
+static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
+    i32 base[7];
+    u32 n = 0;
+    base[n++] = 0;
+    for (u32 i = 0; i < chord.count && n < 6; ++i) base[n++] = chord.above[i];
+    i32 best[8];
+    u32 best_count = 0;
+    i32 best_cost = 1 << 30;
+    const bool leading = smooth && previous_count;
+    for (u32 k = 0; k < (leading ? n : 1); ++k)
+        for (i32 shift = leading ? -12 : 0; shift <= (leading ? 12 : 0); shift += 12) {
+            i32 tones[8];
+            for (u32 i = 0; i < n; ++i) tones[i] = base[i] + (i < k ? 12 : 0) + shift;
+            sort_up(tones, n);
+            const u32 m = spread_tones(tones, n, spread);
+            if (leading && (tones[0] < -24 || tones[m - 1] > 36)) continue;
+            i32 notes[8];
+            u32 count = 0;
+            for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) notes[count++] = root_note + tones[i];
+            const i32 cost = leading ? leading_cost(notes, count, previous, previous_count) : 0;
+            if (cost < best_cost) {
+                best_cost = cost;
+                best_count = count;
+                for (u32 i = 0; i < count; ++i) best[i] = notes[i];
+            }
+        }
+    if (best_count == 0) {   // every candidate was out of the register: the plain chord
+        i32 tones[8];
+        for (u32 i = 0; i < n; ++i) tones[i] = base[i];
+        const u32 m = spread_tones(tones, n, spread);
+        for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) best[best_count++] = root_note + tones[i];
     }
+    Voicing v = {};
+    for (u32 i = 0; i < best_count; ++i) v.note[v.count++] = best[i];
     return v;
 }
 

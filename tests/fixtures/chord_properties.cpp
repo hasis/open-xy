@@ -125,18 +125,25 @@ int main() {
     for (u32 run = 0; run < 400; ++run) {
         i32 previous[8];
         u32 previous_count = 0, previous_root = 12;
+        i32 last_root = 0;
+        const u32 spread = next() % 4;   // a performer turns Spread between phrases, not between chords
         const u32 scale = next() % (scale_count + 1), key = next() % 12;
         for (u32 step_number = 0; step_number < 60; ++step_number) {
             const i32 root = 53 + static_cast<i32>(next() % 24);
-            const u32 modifier = next() % 13, flow = next() % 3, spread = next() % 4;
+            const u32 modifier = next() % 13, flow = next() % 3;
             const Chord c = make(scale, key, static_cast<u32>(root) % 12, modifier, flow, previous_root);
             const Voicing v = voice(root, c, spread, true, previous, previous_count);
             bool ok = v.count >= 2 && v.count <= 7;
             for (u32 i = 0; i < v.count; ++i)
                 ok = ok && v.note[i] >= root - 24 && v.note[i] <= root + 40 && (i == 0 || v.note[i] > v.note[i - 1]);
             if (!ok) fail("progression voicing", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
+            // Smooth must not leap: on a small key move, no octave in the bass or top between chords, whatever the Spread
+            if (previous_count && root - last_root <= 4 && last_root - root <= 4 && (v.note[0] - previous[0] >= 12 || previous[0] - v.note[0] >= 12 ||
+                                   v.note[v.count - 1] - previous[previous_count - 1] >= 12 || previous[previous_count - 1] - v.note[v.count - 1] >= 12))
+                fail("smooth octave jump", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
             for (u32 i = 0; i < v.count; ++i) previous[i] = v.note[i];
             previous_count = v.count;
+            last_root = root;
             previous_root = static_cast<u32>(root) % 12;
         }
     }
