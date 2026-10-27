@@ -97,7 +97,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             // leaves the chord the Key and Scale give that degree.
             const u32 flow = thirds(control(track, kFlow));
             const chord_logic::Chord chord = chord_logic::make(
-                sixteenths(control(track, kScale)), twelfths(control(track, kKey)), note % 12,
+                sixteenths(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), note % 12,
                 last_flavor[track] ? chord_logic::left_modifier[last_flavor[track] - 1] : static_cast<u32>(chord_logic::none), flow,
                 previous_count[track] ? previous_root[track] : 12);
             i32 before[8];
@@ -191,7 +191,7 @@ extern "C" u32 sdk_chord_probe(u32 track) {
 // the Spread zone (2 bits), whether Smooth is on (1 bit) and the Flow zone (2 bits).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
-    return sixteenths(control(track, kScale)) | (twelfths(control(track, kKey)) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
+    return sixteenths(control(track, kScale)) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
            ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23);
 }

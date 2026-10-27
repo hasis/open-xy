@@ -281,4 +281,8 @@ static inline Shown unpack(u32 w) {
     s.sounding = (w >> 30 & 1) != 0;
     return s;
 }
+
+// The Key control walks the circle of fifths: zone 0 is C, then G, D, A, E, B, F#, Db, Ab, Eb, Bb, F, so a step of the knob is a
+// neighbouring key. Returns the key's pitch class.
+static inline u32 key_of_zone(u32 zone) { return (zone % 12) * 7 % 12; }
 }

@@ -151,6 +151,16 @@ int main() {
                     ++failures;
                 }
             }
+    // The Key control walks the circle of fifths and reaches every key once.
+    {
+        const u32 expected[12] = {0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5};
+        u32 seen = 0;
+        for (u32 z = 0; z < 12; ++z) {
+            if (key_of_zone(z) != expected[z]) { std::fprintf(stderr, "FAIL key zone %u\n", z); ++failures; }
+            seen |= 1u << key_of_zone(z);
+        }
+        if (seen != 0xfff) { std::fprintf(stderr, "FAIL key zones miss a key\n"); ++failures; }
+    }
     if (failures) return 1;
     std::puts("PASS: chord rules");
     return 0;
