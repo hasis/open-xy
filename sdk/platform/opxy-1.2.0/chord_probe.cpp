@@ -17,6 +17,7 @@ opxy::u32 sdk_chord_note_start(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy:
 opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
 opxy::u32 sdk_chord_probe(opxy::u32) __asm__("sdk_chord_probe");
 opxy::u32 sdk_chord_debug(opxy::u32) __asm__("sdk_chord_debug");
+opxy::u32 sdk_chord_voicing(opxy::u32) __asm__("sdk_chord_voicing");
 }
 
 namespace {
@@ -45,6 +46,7 @@ volatile u32 last_flavor[16];   // 1 + position of the left key picked most rece
 volatile u32 flavor_down[16];   // bit per left key down
 volatile u32 roots[16];         // the last chord's root note, 0x100 once there is one, and its name in bits 9..13
 volatile u32 masks[16];         // the last chord as pitch classes above its root, bit 0 the root
+volatile u32 voicing_window[16];   // the last chord as the notes it sounds in a 32-semitone window starting on a C, one bit a semitone
 volatile u32 previous_notes[16][8];   // the last chord's pitches, ascending, for Smooth
 volatile u32 previous_count[16];
 volatile u32 previous_root[16];       // and its root's pitch class, 12 before the first chord, for Flow
@@ -115,6 +117,18 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             for (u32 i = 0; i < v.count; ++i) previous_notes[track][i] = static_cast<u32>(v.note[i]);
             previous_count[track] = v.count;
             previous_root[track] = note % 12;
+            if (v.count) {   // the window starts on the C under the lowest note, or higher when the chord is wider than it
+                u32 start = (static_cast<u32>(v.note[0]) / 12) * 12;
+                const u32 top = static_cast<u32>(v.note[v.count - 1]);
+                if (top > start + 31) start += 12 * ((top - start - 31 + 11) / 12);
+                if (start > static_cast<u32>(v.note[0])) start = (static_cast<u32>(v.note[0]) / 12) * 12;
+                u32 window = 0;
+                for (u32 i = 0; i < v.count; ++i) {
+                    const u32 n = static_cast<u32>(v.note[i]);
+                    if (n >= start && n < start + 32) window |= 1u << (n - start);
+                }
+                voicing_window[track] = window;
+            }
             roots[track] = note | 0x100 | chord.name << 9;
             masks[track] = mask;
             held[track][key].kind = 1;
@@ -178,3 +192,6 @@ extern "C" u32 sdk_chord_debug(u32 track) {
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
            ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23);
 }
+
+// The notes the last chord sounds, for the display's keyboard: one bit a semitone from a C, 32 semitones. 0 before the first chord.
+extern "C" u32 sdk_chord_voicing(u32 track) { return chord_track(track) ? voicing_window[track] : 0; }

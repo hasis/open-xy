@@ -13,14 +13,14 @@ using namespace opxy::draw;
 const u32 unlit = 0, tone_shade = 1, strong = 2, spice_first = 3, spice_colors = 7;
 const u32 spice_position = 11;                              // the left key that picks Spice (E)
 
-// The unit's note keys run F to E twice with a notch between the octaves: the left octave shows which modifier is held, the
-// right octave which notes the chord plays (as the notes those keys sound). White keys in a bottom row, black above.
-const i32 key_x = 52, white_step = 28, notch = 12, white_y = 196, black_y = 170;
-const u32 white_position[7] = {0, 2, 4, 6, 7, 9, 11};      // key position within an octave (0 = F) of each white key
-const u32 black_position[5] = {1, 3, 5, 8, 10};
-const u32 black_after[5] = {0, 1, 2, 4, 5};                // the white key each black key sits to the right of
-const u32 first_letter_dot = 24, letter_dots = 20, first_flat_dot = 44, flat_dots = 8, first_name_dot = 52, name_dots = 56;
-const u32 first_background_dot = 108, background_columns = 16, background_rows = 6;
+// The keyboard is a view of the chord as it sounds: 32 semitones from a C, nineteen white keys and thirteen black, one dot each. The
+// last chord's notes are lit; the window moves with the voicing, so an open or smooth-led chord shows as it is.
+const i32 white_pitch = 23, key_x = 36, white_y = 196, black_y = 170;
+const u32 key_semitones = 32, first_black_key = 19;
+const int white_index[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};     // by pitch class from C: the white key's place in its octave
+const int black_index[12] = {-1, 0, -1, 1, -1, -1, 2, -1, 3, -1, 4, -1};   // and the black key's
+const u32 first_letter_dot = 32, letter_dots = 20, first_flat_dot = 52, flat_dots = 8, first_name_dot = 60, name_dots = 56;
+const u32 first_background_dot = 116, background_columns = 16, background_rows = 6;
 const i32 letter_pitch = 16, flat_pitch = 11, glyph_pitch = 9, letter_top = 36;     // the type is a third larger than it was
 const i32 dot_scale = unit * 7 / 5;                                                // its dots are drawn at 1.4 times the artwork's
 const i32 dot_diameter = 8, glyph_gap = 6;                                         // a dot as drawn, and the space between letters
@@ -85,7 +85,8 @@ static inline i32 triangle(u32 phase) {
     return phase < 2048 ? static_cast<i32>(phase) - 1024 : 3071 - static_cast<i32>(phase);
 }
 
-static inline i32 white_x(u32 index) { return key_x + static_cast<i32>(index) * white_step + (index >= 7 ? notch : 0); }
+// The x of a white key, by its number from the left.
+static inline i32 white_x(u32 index) { return key_x + static_cast<i32>(index) * white_pitch; }
 
 // Lights the dots of one glyph from a pool of nodes, continuing at `used`; returns the new count. `size` is the dots' scale, which
 // a chord name grows through as it fills in.
@@ -140,32 +141,24 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
                   unit / 2 + (pulse + 1024) * unit / 2 / 2048 * 2, spice_first + wave % spice_colors, fill_and_stroke);
         }
 
-    // The keyboard. Position j (0 = F) sounds pitch class (5 + j) % 12. Under Spice its lit keys take the colors and pulse too.
-    for (u32 octave = 0; octave < 2; ++octave) {
-        for (u32 w = 0; w < 7; ++w) {
-            const u32 j = white_position[w], pc = (5 + j) % 12;
-            u32 shade = unlit;
-            if (octave == 0) { if (held == j + 1) shade = strong; }
-            else if (chord && mask >> ((pc + 12 - root) % 12) & 1) shade = pc == root ? strong : tone_shade;
-            i32 size = unit;
-            if (spice && shade != unlit) {
-                shade = spice_first + (spice_phase + j) % spice_colors;
-                size = unit + triangle((spice_phase + j) * 256) * unit / 8 / 1024 + unit / 8;
-            }
-            place(frame, octave * 7 + w, white_x(octave * 7 + w) * unit, white_y * unit, size, shade, fill_and_stroke);
+    // The keyboard: the notes of the last chord as it sounds. Under Spice its lit keys take the colors and pulse too.
+    const u32 sounded = chord ? input.held_notes : 0;
+    for (u32 m = 0; m < key_semitones; ++m) {
+        const u32 pc = m % 12, octave = m / 12;
+        const bool lit_key = sounded >> m & 1;
+        u32 shade = lit_key ? (pc == root ? strong : tone_shade) : unlit;
+        i32 size = unit;
+        if (spice && lit_key) {
+            shade = spice_first + (spice_phase + m) % spice_colors;
+            size = unit + triangle((spice_phase + m) * 256) * unit / 8 / 1024 + unit / 8;
         }
-        for (u32 b = 0; b < 5; ++b) {
-            const u32 j = black_position[b], pc = (5 + j) % 12;
-            u32 shade = unlit;
-            if (octave == 0) { if (held == j + 1) shade = strong; }
-            else if (chord && mask >> ((pc + 12 - root) % 12) & 1) shade = pc == root ? strong : tone_shade;
-            i32 size = unit;
-            if (spice && shade != unlit) {
-                shade = spice_first + (spice_phase + j) % spice_colors;
-                size = unit + triangle((spice_phase + j) * 256) * unit / 8 / 1024 + unit / 8;
-            }
-            place(frame, 14 + octave * 5 + b, (white_x(octave * 7 + black_after[b]) + white_step / 2) * unit, black_y * unit, size, shade,
-                  fill_and_stroke);
+        if (white_index[pc] >= 0) {
+            const u32 key = octave * 7 + static_cast<u32>(white_index[pc]);
+            place(frame, key, white_x(key) * unit, white_y * unit, size, shade, fill_and_stroke);
+        } else {
+            const u32 left_white = octave * 7 + static_cast<u32>(white_index[pc - 1]);
+            place(frame, first_black_key + octave * 5 + static_cast<u32>(black_index[pc]) - (octave == 2 ? 0 : 0), (white_x(left_white) + white_pitch / 2) * unit,
+                  black_y * unit, size, shade, fill_and_stroke);
         }
     }
 

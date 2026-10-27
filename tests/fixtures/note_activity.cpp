@@ -7,6 +7,7 @@
 // The chord probe lives in its own unit; no track runs its engine here.
 extern "C" opxy::u32 sdk_chord_probe(opxy::u32) { return 0; }
 extern "C" opxy::u32 sdk_chord_debug(opxy::u32) { return 0; }
+extern "C" opxy::u32 sdk_chord_voicing(opxy::u32) { return 0; }
 
 namespace {
 unsigned char gates[16 * 128];
