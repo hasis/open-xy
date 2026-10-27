@@ -128,9 +128,9 @@ int main() {
             }
         };
         check("close", voice(60, c, 0, false, nullptr, 0), {60, 64, 67});
-        check("open", voice(60, c, 1, false, nullptr, 0), {60, 64, 79});
-        check("wide", voice(60, c, 2, false, nullptr, 0), {60, 76, 79});
-        check("bass", voice(60, c, 3, false, nullptr, 0), {48, 60, 76, 79});
+        check("open", voice(60, c, 1, false, nullptr, 0), {60, 67, 76});
+        check("wide", voice(60, c, 2, false, nullptr, 0), {60, 67, 76, 79});
+        check("bass", voice(60, c, 3, false, nullptr, 0), {48, 60, 67, 76, 79});
         check("smooth without a previous chord", voice(60, c, 0, true, nullptr, 0), {60, 64, 67});
         // From C major (60 64 67) to F major: F A C an inversion lower, C F A.
         const i32 c_major[3] = {60, 64, 67};

@@ -137,9 +137,14 @@ int main() {
             for (u32 i = 0; i < v.count; ++i)
                 ok = ok && v.note[i] >= root - 24 && v.note[i] <= root + 40 && (i == 0 || v.note[i] > v.note[i - 1]);
             if (!ok) fail("progression voicing", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
-            // Smooth must not leap: on a small key move, no octave in the bass, or in the top while the chord keeps its size, between chords, whatever the Spread
+            // no hole wider than an octave inside the chord (the octave under the key in Bass aside): a wider gap sounds like a voice that has left
+            for (u32 i = spread == 3 ? 2 : 1; i < v.count; ++i)
+                if (v.note[i] - v.note[i - 1] > 12) { fail("hole in the voicing", scale, key, static_cast<u32>(root), modifier, flow, spread, c); break; }
+            // Smooth follows the last chord but stays near the key that was pressed: at Close the bass is within an octave of it
+            if (spread == 0 && (v.note[0] < root - 12 || v.note[0] > root + 12)) fail("smooth wandered from the key", scale, key, static_cast<u32>(root), modifier, flow, spread, c);
+            // Smooth must not leap: on a small key move, no octave in the bass between chords, and none in the top while the chord keeps its size (Wide moves its extensions an octave with the chord type)
             if (previous_count && root - last_root <= 4 && last_root - root <= 4 && (v.note[0] - previous[0] >= 12 || previous[0] - v.note[0] >= 12 ||
-                                   (v.count == previous_count && (v.note[v.count - 1] - previous[previous_count - 1] >= 12 || previous[previous_count - 1] - v.note[v.count - 1] >= 12))))
+                                   (spread < 2 && v.count == previous_count && (v.note[v.count - 1] - previous[previous_count - 1] >= 12 || previous[previous_count - 1] - v.note[v.count - 1] >= 12))))
                 fail("smooth octave jump", scale, key, static_cast<u32>(root), modifier, flow, step_number, c);
             for (u32 i = 0; i < v.count; ++i) previous[i] = v.note[i];
             previous_count = v.count;
