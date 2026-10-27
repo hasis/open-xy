@@ -4,9 +4,9 @@
   "name": "Wrenchord",
   "parameters": [
     {
-      "id": "tone",
-      "label": "Tone",
-      "default": 0.5,
+      "id": "key",
+      "label": "Key",
+      "default": 0.0,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -15,7 +15,7 @@
       "display": "percent"
     },
     {
-      "id": "width",
+      "id": "scale",
       "label": "Scale",
       "default": 0.15,
       "mapping": {
@@ -37,9 +37,9 @@
       "display": "percent"
     },
     {
-      "id": "hue",
+      "id": "target",
       "label": "Target",
-      "default": 0.1,
+      "default": 0.0,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -48,9 +48,9 @@
       "display": "percent"
     },
     {
-      "id": "detune",
-      "label": "Key",
-      "default": 0.0,
+      "id": "tone",
+      "label": "Tone",
+      "default": 0.5,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -98,101 +98,101 @@
   ],
   "presets": {
     "A Real Wren-o": {
-      "tone": 0.45,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.65,
-      "hue": 0.35,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.45,
       "sub": 0.25,
       "motion": 0.3,
       "drive": 0.2
     },
     "Light My Fire-wren": {
-      "tone": 0.85,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.55,
-      "hue": 0.02,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.85,
       "sub": 0.1,
       "motion": 0.2,
       "drive": 0.5
     },
     "Smooth Wrenminal": {
-      "tone": 0.3,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.7,
-      "hue": 0.62,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.3,
       "sub": 0.5,
       "motion": 0.45,
       "drive": 0.1
     },
     "Blinding Wrens": {
-      "tone": 1,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.5,
-      "hue": 0.85,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 1,
       "sub": 0,
       "motion": 0.15,
       "drive": 0.6
     },
     "Wren Like the Wind": {
-      "tone": 0.55,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.65,
-      "hue": 0.05,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.55,
       "sub": 0.3,
       "motion": 0.7,
       "drive": 0.15
     },
     "Wren Up That Hill": {
-      "tone": 0.7,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.55,
-      "hue": 0.3,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.7,
       "sub": 0.35,
       "motion": 0.25,
       "drive": 0.3
     },
     "Sunset Boul-wren-vard": {
-      "tone": 0.5,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.6,
-      "hue": 0.6,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.5,
       "sub": 0.2,
       "motion": 0.5,
       "drive": 0.25
     },
     "Night Wren-call": {
-      "tone": 0.15,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.7,
-      "hue": 0.85,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.15,
       "sub": 0.6,
       "motion": 0.35,
       "drive": 0.05
     },
     "Wrenegade Laser": {
-      "tone": 0.9,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.45,
-      "hue": 0.3,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.9,
       "sub": 0,
       "motion": 0.1,
       "drive": 0.8
     },
     "Heart of Glass Wren": {
-      "tone": 0.75,
-      "width": 0.15,
+      "key": 0.0,
+      "scale": 0.15,
       "level": 0.55,
-      "hue": 0.05,
-      "detune": 0.0,
+      "target": 0.0,
+      "tone": 0.75,
       "sub": 0.15,
       "motion": 0.6,
       "drive": 0.1

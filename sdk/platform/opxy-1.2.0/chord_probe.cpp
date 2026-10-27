@@ -127,7 +127,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             const u32 root = note;
             u32 degree = 7;
             const u32 scale = eighths(control(track, 1));
-            const u32 relative = (root + 12 - twelfths(control(track, 4))) % 12;   // semitones above the Key
+            const u32 relative = (root + 12 - twelfths(control(track, 0))) % 12;   // semitones above the Key
             if (scale >= 1 && scale <= 7)
                 for (u32 d = 0; d < 7; ++d)
                     if (kScales[scale - 1][d] == relative) degree = d;
@@ -187,7 +187,7 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
 // controls right now, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key) and its note (8 bits).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
-    return eighths(control(track, 1)) | (twelfths(control(track, 4)) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
+    return eighths(control(track, 1)) | (twelfths(control(track, 0)) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12);
 }
 

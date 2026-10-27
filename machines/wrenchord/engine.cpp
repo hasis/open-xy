@@ -109,7 +109,7 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
     const i32 motion = nonnegative(p[6]);
     const i32 drive = nonnegative(p[7]);
     for (unsigned base = 0; base < opxy::block_frames; base += control_period) {
-        v.cutoff += multiply(nonnegative(p[0]) - v.cutoff, smooth_rate);
+        v.cutoff += multiply(nonnegative(p[4]) - v.cutoff, smooth_rate);
         v.env -= multiply(v.env, bloom_decay);
         v.lfo += lfo_step * control_period;
         const i32 sweep = 2 * triangle(v.lfo);                       // -1..1, in 31 bits
