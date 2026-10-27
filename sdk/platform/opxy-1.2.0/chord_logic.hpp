@@ -204,9 +204,12 @@ struct Voicing { i32 note[8]; u32 count; };
 
 static inline i32 distance(i32 a, i32 b) { return a < b ? b - a : a - b; }
 
-// How far a set of notes is from the last chord's, voice by voice when there are as many, otherwise each note to its nearest.
+// How far a set of notes (ascending) is from the last chord's, voice by voice when there are as many, otherwise each note to its
+// nearest, plus a penalty for every pair of neighbours a semitone apart: a close maj7 such as C E F A is harsh, and Smooth should
+// not choose one when it has a choice.
 static inline i32 leading_cost(const i32* notes, u32 n, const i32* previous, u32 previous_count) {
     i32 cost = 0;
+    for (u32 i = 1; i < n; ++i) if (notes[i] - notes[i - 1] == 1) cost += 3;
     if (n == previous_count) {
         for (u32 i = 0; i < n; ++i) cost += distance(notes[i], previous[i]);
         return cost;
