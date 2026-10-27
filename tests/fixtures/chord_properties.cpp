@@ -193,32 +193,35 @@ int main() {
         for (u32 i = 0; same && i < first.count; ++i) same = first.note[i] == again.note[i];
         if (!same) fail("a repeated key sounded different", scale, key, static_cast<u32>(root), modifier, 0, trial, c);
     }
-    // Scale mode: the 14 white keys are scale degrees in ascending pitch, every one in the scale, the key on a C is the tonic nearest the C, and
-    // the 10 black keys are exactly the 10 modifier keys.
+    // Lead mode: the 14 white keys are scale degrees in ascending pitch, every one in the scale, the key on a C is the tonic nearest the C, and
+    // each black key sits at or above the white key under it and below the one over it.
     {
         const i32 natural[14] = {53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76};   // F G A B C D E, twice, around a first-octave C of 60
         for (u32 scale = 0; scale <= scale_count; ++scale)
             for (u32 key = 0; key < 12; ++key) {
                 i32 last = -1000;
                 for (u32 position = 0; position < 24; ++position) {
+                    const i32 note = lead_note(position, key, scale, 60);
                     const i32 white = white_index(position);
+                    if (note < last || (white >= 0 && note == last)) fail("lead notes do not ascend", scale, key, position, 0, 0, 0, Chord());
+                    last = note;
                     if (white < 0) {
-                        if (scale_modifier[position] == 0) fail("black key without a modifier", scale, key, position, 0, 0, 0, Chord());
+                        if (note < lead_note(position - 1, key, scale, 60) || note > lead_note(position + 1, key, scale, 60)) fail("black key outside its neighbours", scale, key, position, 0, 0, 0, Chord());
                         continue;
                     }
-                    if (scale_modifier[position] != 0) fail("white key with a modifier", scale, key, position, 0, 0, 0, Chord());
-                    const i32 root = scale_root(white, key, scale, 60);
-                    if (root <= last) fail("scale roots do not ascend", scale, key, position, 0, 0, 0, Chord());
-                    last = root;
-                    if (!in_scale_set(scales[(scale ? scale : 1) - 1], key, static_cast<u32>(root % 12 + 12) % 12))
-                        fail("scale root outside the scale", scale, key, position, 0, 0, 0, Chord());
+                    if (!in_scale_set(scales[(scale ? scale : 1) - 1], key, static_cast<u32>(note % 12 + 12) % 12)) fail("lead note outside the scale", scale, key, position, 0, 0, 0, Chord());
                     if (white == 4) {   // the C key: the tonic, nearest the C
-                        const i32 offset = root - 60;
+                        const i32 offset = note - 60;
                         if (offset < -6 || offset > 6 || static_cast<u32>((offset + 12) % 12) != key) fail("the C key is not the tonic", scale, key, position, 0, 0, 0, Chord());
                     }
-                    if ((scale == 0 || scale == 1) && key == 0 && root != natural[white]) fail("scale mode is not the white keys in C major", scale, key, position, 0, 0, 0, Chord());
+                    if ((scale == 0 || scale == 1) && key == 0 && note != natural[white]) fail("lead mode is not the white keys in C major", scale, key, position, 0, 0, 0, Chord());
                 }
             }
+        // in C major the black keys are the black keys
+        const i32 black_c[10] = {54, 56, 58, 61, 63, 66, 68, 70, 73, 75};
+        u32 at = 0;
+        for (u32 position = 0; position < 24; ++position)
+            if (white_index(position) < 0 && lead_note(position, 0, 1, 60) != black_c[at++]) fail("lead mode black keys in C major", 1, 0, position, 0, 0, 0, Chord());
     }
     if (failures) {
         for (int i = 0; i < kind_count; ++i) std::fprintf(stderr, "%8d  %s\n", kinds[i].count, kinds[i].what);

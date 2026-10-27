@@ -13,12 +13,9 @@ enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4
 // The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
 const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
 
-// Scale mode: the whole keyboard plays the scale. Its 14 white keys are scale degrees, the key under C always the tonic, so the finger
-// pattern is the same in every Key and with Key C and a major scale it is exactly what the chromatic mode plays. Its 10 black keys are the
-// silent modifier keys, by position from the first key: the lower octave holds the in-key flavors and Spice, the upper octave the moves
-// that leave the key, in the same order as their notes in the chromatic mode's left octave.
-const u32 scale_modifier[24] = {0, seventh, 0, ninth, 0, sus4, 0, 0, add9, 0, spice, 0,
-                                0, dim, 0, minor, 0, major, 0, 0, borrow, 0, dom7, 0};
+// Lead mode: the whole keyboard plays single notes locked to the scale, for lead lines. Its 14 white keys are scale degrees, the key under C
+// always the tonic, so the finger pattern is the same in every Key and with Key C and a major scale it is exactly the white keys. Each black key
+// plays the chromatic note a semitone over the white key below it (the same note when the next degree is only a semitone up).
 // The place of a key among the white keys, 0..13 from the first key (an F), or -1 for a black key.
 static inline i32 white_index(u32 position) {
     static const i32 within[12] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6};
@@ -336,10 +333,10 @@ static inline Shown unpack(u32 w) {
 // neighbouring key. Returns the key's pitch class.
 static inline u32 key_of_zone(u32 zone) { return (zone % 12) * 7 % 12; }
 
-// Scale mode's root for a white key: its place among the 14 (white_index), the Key (pitch class), the Scale zone (0 off plays the major
+// Lead mode's note for a white key: its place among the 14 (white_index), the Key (pitch class), the Scale zone (0 off plays the major
 // scale) and the pitch of the first key's C (the 8th key). The white key on a C is degree 0 of the Key, nearest the C; the others follow
 // in scale steps up and down, wrapping at the scale's size, whatever it is.
-static inline i32 scale_root(i32 white, u32 key, u32 scale_zone, i32 c_pitch) {
+static inline i32 white_note(i32 white, u32 key, u32 scale_zone, i32 c_pitch) {
     const Scale& scale = scales[scale_zone >= 1 && scale_zone <= scale_count ? scale_zone - 1 : major_scale];
     const i32 size = static_cast<i32>(scale.size);
     const i32 n = white - 4;                         // steps from the C (white key 4 is the first C)
@@ -348,5 +345,14 @@ static inline i32 scale_root(i32 white, u32 key, u32 scale_zone, i32 c_pitch) {
     const i32 octave = (n - degree) / size;
     const i32 tonic = c_pitch + (key > 6 ? static_cast<i32>(key) - 12 : static_cast<i32>(key));
     return tonic + static_cast<i32>(scale.rows[degree]) + 12 * octave;
+}
+
+// Lead mode's pitch for any of the 24 keys: a white key's scale note, a black key the semitone over the white key below it.
+static inline i32 lead_note(u32 position, u32 key, u32 scale_zone, i32 c_pitch) {
+    const i32 white = white_index(position);
+    if (white >= 0) return white_note(white, key, scale_zone, c_pitch);
+    const i32 below = white_note(white_index(position - 1), key, scale_zone, c_pitch);
+    const i32 above = white_note(white_index(position + 1), key, scale_zone, c_pitch);
+    return below + 1 < above ? below + 1 : below;
 }
 }

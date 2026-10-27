@@ -33,8 +33,7 @@ const char* const names[20] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SU
                                "O7", "o7", "-^7", "-ADD9", "7SUS4"};
 const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
-// and scale mode's modifier keys over the whole keyboard, chord_logic::scale_modifier as numbers
-const u32 scale_modifier[24] = {0, 1, 0, 3, 0, 8, 0, 0, 5, 0, 12, 0, 0, 9, 0, 4, 0, 2, 0, 0, 11, 0, 6, 0};
+
 const char* const scale_names[16] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin"};
 const char* const flow_names[3] = {"off", "color", "jazz"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
@@ -124,8 +123,8 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
 
     // Spice held in the left hand: the whole background comes alive. Time runs only while it is held, and not at all with reduced
     // motion. The chord name pops in over it, in a third of a second, when a right-hand key joins.
-    const bool locked = input.note_serial >> 25 & 1;                      // scale mode, from the hook
-    const u32 held_modifier = held >= 1 && held <= 24 ? (locked ? scale_modifier[held - 1] : held <= 12 ? left_modifier[held - 1] : 0) : 0;
+    const bool locked = input.note_serial >> 25 & 1;                      // lead mode, from the hook
+    const u32 held_modifier = held >= 1 && held <= 12 ? left_modifier[held - 1] : 0;
     const bool spice = held_modifier == spice_modifier;
     const i32 step = input.elapsed < 0 ? 0 : input.elapsed > 64 ? 64 : input.elapsed;
     if (spice && !input.reduced_motion) state.clock += static_cast<u32>(step);
@@ -223,7 +222,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
     const u32 w = input.note_serial;
     const u32 hook_scale = w & 0xf, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
-    // The Key's name, then S while Smooth is on, F while Flow is on and L while scale mode locks the white keys to the scale. Smooth and Flow make a
+    // The Key's name, then S while Smooth is on, F while Flow is on and L while lead mode plays single notes locked to the scale. Smooth and Flow make a
     // chord depend on the ones before it, and L changes what every key means, so all three are always on screen, whichever encoder page is showing.
     char key_text[8];
     u32 k = 0;
@@ -238,6 +237,6 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 3 ? flow_zone : 0] : spread_names[spread_zone]);
     char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
-    header(frame, 3, input.shown[3] == 4 ? (locked ? "scale" : "notes") : to);
+    header(frame, 3, input.shown[3] == 4 ? (locked ? "lead" : "chord") : to);
 }
 }

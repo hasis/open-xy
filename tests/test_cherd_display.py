@@ -47,7 +47,7 @@ class CherdDisplay(unittest.TestCase):
         def display_table(name):
             return [int(item) for item in re.search(r'const u32 ' + name + r'\[\d+\] = \{(.*?)\};', DISPLAY, re.S).group(1).split(',')]
 
-        for name in ('left_modifier', 'scale_modifier'):
+        for name in ('left_modifier',):
             self.assertEqual(display_table(name), logic_table(name), name)
         self.assertEqual(len(strings('modifier_names')), len(number))
 

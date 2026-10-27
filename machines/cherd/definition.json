@@ -217,7 +217,7 @@
       "smooth": 0.0,
       "drive": 0.15
     },
-    "Scale Lock Pop": {
+    "Lead D Major": {
       "key": 0.2083,
       "scale": 0.0938,
       "spread": 0.125,
@@ -227,14 +227,14 @@
       "smooth": 0.0,
       "drive": 0.15
     },
-    "Scale Lock Jazz": {
+    "Lead Bb Dorian": {
       "key": 0.875,
       "scale": 0.2188,
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
-      "flow": 0.8333,
-      "smooth": 1.0,
+      "flow": 0.1667,
+      "smooth": 0.0,
       "drive": 0.15
     }
   },
