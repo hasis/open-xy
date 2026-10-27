@@ -223,6 +223,69 @@ int main() {
         for (u32 position = 0; position < 24; ++position)
             if (white_index(position) < 0 && lead_note(position, 0, 1, 60) != black_c[at++]) fail("lead mode black keys in C major", 1, 0, position, 0, 0, 0, Chord());
     }
+    // Every voicing at every pitch is sorted, in range, without a hole wider than an octave, and has at most six notes (a chord is recorded
+    // note by note, and stock allows only so many recording notes at once).
+    for (u32 scale = 0; scale < 16; ++scale)
+        for (u32 key = 0; key < 12; key += 5)
+            for (u32 modifier = 0; modifier < 13; ++modifier)
+                for (u32 flow = 0; flow < 3; ++flow)
+                    for (u32 spread = 0; spread < 4; ++spread)
+                        for (i32 root = 0; root < 128; ++root) {
+                            const Chord c = make(scale, key, static_cast<u32>(root) % 12, modifier, flow, 12);
+                            const Voicing v = voice(root, c, spread, false, nullptr, 0);
+                            bool ok = v.count >= 1 && v.count <= 6;
+                            for (u32 i = 0; i < v.count; ++i)
+                                ok = ok && v.note[i] >= 0 && v.note[i] <= 127 && (!i || (v.note[i] > v.note[i - 1] && v.note[i] - v.note[i - 1] <= 12));
+                            if (!ok) fail("voicing is sorted, in range, no wide hole, at most six notes", scale, key, static_cast<u32>(root), modifier, flow, spread, c);
+                        }
+    // Against theory: in every seven-note scale the plain chord of each degree is the triad its stacked thirds make, and the 7th modifier adds
+    // the stacked seventh.
+    for (u32 zone = 1; zone < 16; ++zone) {
+        const Scale& sc = scales[zone - 1];
+        if (sc.size != 7) continue;
+        for (u32 key = 0; key < 12; ++key)
+            for (u32 d = 0; d < 7; ++d) {
+                auto at = [&](u32 n) { const u32 i = d + n; return static_cast<i32>(sc.rows[i % 7] + 12 * (i / 7)) - static_cast<i32>(sc.rows[d]); };
+                const i32 third = at(2), fifth = at(4), sev = at(6);
+                const u32 root = (key + sc.rows[d]) % 12;
+                const u32 want_triad = third == 4 ? (fifth == 7 ? n_major : n_aug) : (fifth == 7 ? n_minor : n_dim);
+                const Chord triad = make(zone, key, root, none, 0, 12);
+                if (triad.name != want_triad) fail("diatonic triad matches stacked thirds", zone, key, root, none, 0, d, triad);
+                if (third == 3 || fifth == 7) {
+                    const Chord sv = make(zone, key, root, seventh, 0, 12);
+                    const u32 want = third == 4 ? (sev == 11 ? n_maj7 : n_dom7)
+                                                : fifth == 7 ? (sev == 10 ? n_min7 : n_minmaj7) : (sev == 10 ? n_m7b5 : n_dim7);
+                    if (sv.name != want) fail("diatonic seventh matches stacked thirds", zone, key, root, seventh, 0, d, sv);
+                }
+            }
+    }
+    // Smooth through key and scale changes: changing the Key or Scale between hits never makes the bass move by more than the keys did (plus an
+    // octave for an inversion).
+    {
+        unsigned seed = 11;
+        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+        long bass_jumps = 0;
+        i32 prev_key = 0;
+        for (int run = 0; run < 2000; ++run) {
+            i32 prev[8];
+            u32 pc = 0, prev_root = 12, scale = 1 + rnd() % 15, key = rnd() % 12;
+            for (int s = 0; s < 30; ++s) {
+                if (rnd() % 3 == 0) { key = rnd() % 12; if (rnd() % 2) scale = 1 + rnd() % 15; }
+                const i32 root = 65 + static_cast<i32>(rnd() % 12);
+                const Chord c = make(scale, key, static_cast<u32>(root) % 12, rnd() % 5 == 0 ? 1 + rnd() % 12 : 0, rnd() % 3, prev_root);
+                const Voicing v = voice(root, c, 0, true, prev, pc);
+                if (pc) {
+                    const i32 b = v.note[0] - prev[0], moved = root > prev_key ? root - prev_key : prev_key - root;
+                    if ((b < 0 ? -b : b) > moved + 12) ++bass_jumps;
+                }
+                prev_key = root;
+                for (u32 i = 0; i < v.count; ++i) prev[i] = v.note[i];
+                pc = v.count;
+                prev_root = static_cast<u32>(root) % 12;
+            }
+        }
+        if (bass_jumps) fail("Smooth across key and scale changes follows the keys", 0, 0, 0, 0, 0, static_cast<u32>(bass_jumps), Chord());
+    }
     if (failures) {
         for (int i = 0; i < kind_count; ++i) std::fprintf(stderr, "%8d  %s\n", kinds[i].count, kinds[i].what);
         return 1;
