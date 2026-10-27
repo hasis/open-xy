@@ -2,6 +2,7 @@
 #include "stock.hpp"
 
 extern "C" opxy::u32 sdk_chord_probe(opxy::u32 track) __asm__("sdk_chord_probe");
+extern "C" opxy::u32 sdk_chord_debug(opxy::u32 track) __asm__("sdk_chord_debug");
 
 namespace {
 // Stock 8d5b5e88 reads map[track * 128 + note]; 8d5b5ecc sets it,
@@ -26,6 +27,7 @@ extern "C" void sdk_display_note_activity(opxy::u32 track, opxy::draw::Input* in
     input->held_notes = 0;
     input->note_off_serial = track < kTracks ? releases[track] : 0;
     if (const opxy::u32 probe = sdk_chord_probe(track)) input->note_off_serial = probe;   // chord probe experiment
+    if (const opxy::u32 debug = sdk_chord_debug(track)) input->note_serial = debug;
     if (track >= kTracks) return;
     for (opxy::u32 note = 0; note < 128; ++note)
         if (byte(kNoteMap + track * 128 + note)) ++input->held_notes;

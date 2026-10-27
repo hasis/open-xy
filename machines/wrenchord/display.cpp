@@ -134,11 +134,17 @@ static inline void display(DisplayState&, const opxy::draw::Input& input, Frame&
         park(frame, first_flavor_dot, flavor_dots, used);
     }
 
-    // Under the knobs: the scale's name over the Scale position, and over the fourth position either the Target track or the
-    // Key, whichever that encoder is showing. An empty string keeps the stock value.
-    if (input.shown[1] == 1) {
-        const u32 scale = input.slots[1] < 0 ? 0 : static_cast<u32>(input.slots[1]) >> 28;
-        text_header(frame, 1, scale_names[scale]);
+    // Temporary device debug, from the stock note-start counter's place: the note the hook saw (under Tone), the pitch it
+    // expects of the first key (under Level), and the gate and octave (under Scale).
+    {
+        const u32 w = input.note_serial;
+        const u32 note = w & 0xff, base = w >> 8 & 0xff, octave = w >> 16 & 0xff, gate = w >> 24 & 0xf;
+        char a[4] = {static_cast<char>('0' + note / 100), static_cast<char>('0' + note / 10 % 10), static_cast<char>('0' + note % 10), 0};
+        char b2[4] = {static_cast<char>('0' + base / 100), static_cast<char>('0' + base / 10 % 10), static_cast<char>('0' + base % 10), 0};
+        char c[8] = {'G', static_cast<char>('0' + gate % 10), ' ', 'O', static_cast<char>('0' + octave / 10 % 10), static_cast<char>('0' + octave % 10), 0, 0};
+        text_header(frame, 0, a);
+        text_header(frame, 1, c);
+        text_header(frame, 2, b2);
     }
     if (input.shown[3] == 4) {
         const u32 key = input.slots[4] < 0 ? 0 : ((static_cast<u32>(input.slots[4]) >> 16) * 12) >> 15;

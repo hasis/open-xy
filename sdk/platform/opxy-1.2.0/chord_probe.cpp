@@ -15,6 +15,7 @@ opxy::u32 sdk_chord_note_start(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy:
                                opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_start");
 opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
 opxy::u32 sdk_chord_probe(opxy::u32) __asm__("sdk_chord_probe");
+opxy::u32 sdk_chord_debug(opxy::u32) __asm__("sdk_chord_debug");
 opxy::u32 sdk_chord_record(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_record");
 opxy::u32 sdk_chord_step(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_step");
 }
@@ -54,6 +55,7 @@ volatile u32 flavor_down[16];   // bit per left key down
 volatile u32 roots[16];         // last chord root note | 0x100, and its suffix: bits 9..12
 volatile u32 masks[16];         // the last chord as pitch classes above its root, bit 0 the root
 volatile u32 steps, records;
+volatile u32 debug_word[16];    // the last note start on each Cherd track: note, key-0 pitch, octave, gate, count
 
 i32 control(u32 track, u32 index) { return stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, index, 1); }
 u32 twelfths(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 12) >> 15; }
@@ -103,11 +105,23 @@ u32 chord_for(u32 track, u32 degree, u32 relative, u32 flavor_position, unsigned
 extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7,
                                     u32 a8, u32 a9, u32 a10, u32 a11) {
     if (chord_track(track) && note < 128) {
-        // Which key is this? The keyboard's first key plays kKeyPitch(first key, octave); a note that is not a key held
-        // down right now is a recorded step or MIDI and passes through untouched.
-        const u32 base = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey, stock<u32(u32)>(kOctave)(track));
-        const u32 key = note - base;
-        if (note >= base && key < 24 && stock<u32(u32)>(kKeyHeld)(kFirstKey + key)) {
+        // Which key is this? A note that matches a note key held down right now is that key; the unit's first key plays
+        // kKeyPitch(first key, octave). A note matching no held key, with no note key down at all, is a recorded step or MIDI and
+        // passes through. With a note key down that matches nothing we know, it is treated as a right-hand key.
+        const u32 octave = stock<u32(u32)>(kOctave)(track);
+        const u32 base = stock<u32(u32, u32)>(kKeyPitch)(kFirstKey, octave);
+        u32 key = 99, gate = 1;
+        bool any_down = false;
+        for (u32 k = 0; k < 24; ++k)
+            if (stock<u32(u32)>(kKeyHeld)(kFirstKey + k)) {
+                any_down = true;
+                if (stock<u32(u32, u32)>(kKeyPitch)(kFirstKey + k, octave) == note) { key = k; break; }
+            }
+        if (key < 24) gate = key < 12 ? 3 : 4;
+        else if (any_down) { key = 12; gate = 2; }
+        debug_word[track] = (note & 0xff) | ((base & 0xff) << 8) | ((octave & 0xff) << 16) | (gate << 24) |
+                            ((((debug_word[track] >> 28) + 1) & 0xf) << 28);
+        if (key < 24) {
             if (key < 12) {   // the left octave picks a flavor and does not sound or record
                 held[track][note].kind = 2;
                 held[track][note].offsets[0] = static_cast<unsigned char>(key);
@@ -173,6 +187,11 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
     }
     return stock<NoteEnd>(kNoteEnd)(context, track, note, a3, a4);
 }
+
+// The debug word, shown in place of the stock note-start counter: note (8 bits), the pitch of the first key (8 bits), the
+// octave setting (8 bits), the gate the last note start took (4 bits: 1 no note key held, 2 held but unmatched, 3 left key,
+// 4 right key) and a running count (4 bits).
+extern "C" u32 sdk_chord_debug(u32 track) { return chord_track(track) ? debug_word[track] : 0; }
 
 // What the Cherd display reads in place of the release serial: the last chord root note (7 bits), the chord's pitch classes
 // above the root (12 bits, none before the first chord), its suffix (4 bits), the target track (4 bits, 0 for the same one,
