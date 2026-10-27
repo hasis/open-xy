@@ -57,6 +57,11 @@ class CherdDisplay(unittest.TestCase):
             for char in label:
                 self.assertIn(char, known, 'no dot glyph for %r in %r' % (char, label))
 
+    def test_the_flat_and_the_sharp_fit_their_dots(self):
+        for glyph in ('flat', 'sharp'):
+            rows = re.search(r'unsigned char %s\[5\] = \{([^}]*)\}' % glyph, DISPLAY).group(1)
+            self.assertLessEqual(bits([int(r, 16) for r in rows.split(",")]), constant('flat_dots'))
+
     def test_every_name_fits_its_dots_and_the_screen(self):
         known = glyphs()
         pitch, dot, gap = constant('glyph_pitch'), constant('dot_diameter'), constant('glyph_gap')
@@ -72,12 +77,12 @@ class CherdDisplay(unittest.TestCase):
                 self.assertLess(total, 460, '%s%s is %d pixels wide' % (root, label, total))
 
     def test_the_screen_decodes_the_chord_word_the_way_the_logic_packs_it(self):
-        # chord_logic.hpp pack(): root class 4 bits, notes 12, name 5, target 4, held 5, sounding 1.
-        for expression in ('packed & 0xf', 'packed >> 4 & 0xfff', 'packed >> 16 & 0x1f', 'packed >> 21 & 0xf', 'packed >> 25 & 0x1f',
-                           'packed >> 30 & 1'):
+        # chord_logic.hpp pack(): root class 4 bits, notes 12, name 5, target 4, held 4, sharp 1, sounding 1.
+        for expression in ('packed & 0xf', 'packed >> 4 & 0xfff', 'packed >> 16 & 0x1f', 'packed >> 21 & 0xf', 'packed >> 25 & 0xf',
+                           'packed >> 29 & 1', 'packed >> 30 & 1'):
             self.assertIn(expression, DISPLAY)
         for field in ('(s.root_class & 0xf)', '(s.notes & 0xfff) << 4', '(s.name & 0x1f) << 16', '(s.target & 0xf) << 21',
-                      '(s.held & 0x1f) << 25', '1u << 30'):
+                      '(s.held & 0xf) << 25', '1u << 29', '1u << 30'):
             self.assertIn(field, LOGIC)
 
     def test_the_root_letters_fit_their_dots(self):

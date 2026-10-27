@@ -23,20 +23,27 @@ static inline i32 white_index(u32 position) {
 }
 
 // Scales as semitones above the tonic. The Scale control's zone 0 is off, zones 1.. are these: major, minor, dorian, mixolydian,
-// lydian, phrygian, locrian, harmonic minor, melodic minor, phrygian dominant, major and minor pentatonic, blues, whole tone and
-// the whole-half diminished scale.
+// lydian, phrygian, locrian, harmonic minor, melodic minor, phrygian dominant, major and minor pentatonic, blues, whole tone,
+// the whole-half diminished scale, then major blues, harmonic major, lydian dominant, altered, the half-whole diminished scale,
+// hungarian minor, double harmonic, hirajoshi, in sen, iwato and kumoi.
 struct Scale { u32 size; u32 rows[8]; };
-const u32 scale_count = 15;
+const u32 scale_count = 26;
 const Scale scales[scale_count] = {
     {7, {0, 2, 4, 5, 7, 9, 11}}, {7, {0, 2, 3, 5, 7, 8, 10}}, {7, {0, 2, 3, 5, 7, 9, 10}}, {7, {0, 2, 4, 5, 7, 9, 10}},
     {7, {0, 2, 4, 6, 7, 9, 11}}, {7, {0, 1, 3, 5, 7, 8, 10}}, {7, {0, 1, 3, 5, 6, 8, 10}}, {7, {0, 2, 3, 5, 7, 8, 11}},
     {7, {0, 2, 3, 5, 7, 9, 11}}, {7, {0, 1, 4, 5, 7, 8, 10}}, {5, {0, 2, 4, 7, 9}},       {5, {0, 3, 5, 7, 10}},
-    {6, {0, 3, 5, 6, 7, 10}},    {6, {0, 2, 4, 6, 8, 10}},    {8, {0, 2, 3, 5, 6, 8, 9, 11}}};
+    {6, {0, 3, 5, 6, 7, 10}},    {6, {0, 2, 4, 6, 8, 10}},    {8, {0, 2, 3, 5, 6, 8, 9, 11}},
+    {6, {0, 2, 3, 4, 7, 9}},     {7, {0, 2, 4, 5, 7, 8, 11}}, {7, {0, 2, 4, 6, 7, 9, 10}}, {7, {0, 1, 3, 4, 6, 8, 10}},
+    {8, {0, 1, 3, 4, 6, 7, 9, 10}}, {7, {0, 2, 3, 6, 7, 8, 11}}, {7, {0, 1, 4, 5, 7, 8, 11}}, {5, {0, 2, 3, 7, 8}},
+    {5, {0, 1, 5, 7, 10}},       {5, {0, 1, 5, 6, 10}},       {5, {0, 2, 3, 7, 9}}};
+// The Scale control's zones: off and the scales.
+const u32 scale_zones = scale_count + 1;
+static inline u32 scale_zone_of(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * scale_zones) >> 15; }
 const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes into scales, for roots outside the chosen one
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
-                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7 };
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4 };
 
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
@@ -60,7 +67,7 @@ static inline u32 name_of(const i32* above, u32 count) {
         else if (o == 10 || o == 11) seventh_note = o;
         else if (o >= 13 && o <= 15) ninth_note = true;
     }
-    if (!third) return second ? n_sus2 : fourth ? (seventh_note == 10 ? n_sus4_7 : n_sus4) : n_major;
+    if (!third) return second ? (fifth == 6 ? n_sus2b5 : n_sus2) : fourth ? (seventh_note == 10 ? n_sus4_7 : sixth_or_augmented == 9 && !fifth ? n_6sus4 : n_sus4) : n_major;
     bool six = false;
     if (sixth_or_augmented == 8 && !fifth) fifth = 8;   // a lone 8 is an augmented fifth
     else if (sixth_or_augmented) six = true;
@@ -71,7 +78,8 @@ static inline u32 name_of(const i32* above, u32 count) {
         if (six) return n_min6;
         return ninth_note ? n_minadd9 : n_minor;
     }
-    if (fifth == 8) return n_aug;
+    if (fifth == 8) return seventh_note == 11 ? n_maj7s5 : n_aug;
+    if (fifth == 6) return seventh_note == 10 ? n_7b5 : n_b5;
     if (seventh_note == 11) return ninth_note ? n_maj9 : n_maj7;
     if (seventh_note == 10) return ninth_note ? n_nine : n_dom7;
     if (six) return n_six;
@@ -114,6 +122,7 @@ static inline u32 name_notes(u32 name) {
         case n_sus2: return 0x085;    case n_sus4: return 0x0a1;    case n_dim: return 0x049;    case n_aug: return 0x111;
         case n_six: return 0x291;     case n_min6: return 0x289;    case n_nine: return 0x495 | 0x0;  case n_m7b5: return 0x449;
         case n_dim7: return 0x249;    case n_minmaj7: return 0x889; case n_minadd9: return 0x08d; case n_sus4_7: return 0x4a1;
+        case n_maj7s5: return 0x911;  case n_b5: return 0x051;      case n_7b5: return 0x451;     case n_sus2b5: return 0x045;  case n_6sus4: return 0x221;
         default: return 1;
     }
 }
@@ -122,17 +131,46 @@ static inline u32 chord_notes(const Chord& c) {
     for (u32 i = 0; i < c.count; ++i) m |= 1u << ((c.above[i] % 12 + 12) % 12);
     return m;
 }
+static inline u32 chord_notes_of(const i32* above, u32 count) {
+    u32 m = 1;
+    for (u32 i = 0; i < count; ++i) m |= 1u << ((above[i] % 12 + 12) % 12);
+    return m;
+}
 // Names the chord, dropping its highest note while the name does not describe every note, so the screen never names a chord wrongly.
-static inline void settle(Chord& c) {
+// A chord that still has no name falls back to the best-named pair of the scale's own notes above its root (a third and a fifth when
+// the scale has them, else a suspension) and only then to the nearest plain chord.
+static inline void settle(Chord& c, const Scale* scale = nullptr, u32 degree = 0) {
+    const Chord stacked = c;
     c.name = name_of(c.above, c.count);
     while (c.count > 2 && (chord_notes(c) & ~name_notes(c.name))) { --c.count; c.name = name_of(c.above, c.count); }
-    if (chord_notes(c) & ~name_notes(c.name)) {   // still no name: the nearest plain chord, by its first note
-        const i32 first = c.above[0];
-        c.above[0] = first == 5 || first == 2 || first == 3 ? first : 4;
-        c.above[1] = 7;
-        c.count = 2;
-        c.name = name_of(c.above, c.count);
+    if (!(chord_notes(c) & ~name_notes(c.name))) return;
+    if (scale) {
+        i32 best_pair[2] = {0, 0};
+        u32 best_name = 0, best_score = 0;
+        i32 tones[16];
+        u32 n = 0;
+        for (u32 k = 1; k <= scale->size && n < 16; ++k) tones[n++] = step(*scale, degree, k);   // the scale's notes above the root
+        for (u32 i = 0; i < n; ++i)
+            for (u32 j = i + 1; j < n; ++j) {
+                const i32 pair[2] = {tones[i], tones[j]};
+                if (pair[0] > 11 || pair[1] > 11) continue;
+                const u32 name = name_of(pair, 2);
+                if (chord_notes_of(pair, 2) & ~name_notes(name)) continue;
+                // A major or minor triad, then a diminished or augmented one, then a suspension; the lowest notes win a tie.
+                const u32 score = name == n_major || name == n_minor ? 4 : name == n_dim || name == n_aug ? 3 : 2;
+                if (score > best_score) { best_score = score; best_pair[0] = pair[0]; best_pair[1] = pair[1]; best_name = name; }
+            }
+        if (best_score) {
+            c = stacked;
+            c.above[0] = best_pair[0]; c.above[1] = best_pair[1]; c.count = 2; c.name = best_name;
+            return;
+        }
     }
+    const i32 first = stacked.above[0];   // still no name: the nearest plain chord, by its first note
+    c.above[0] = first == 5 || first == 2 || first == 3 ? first : 4;
+    c.above[1] = 7;
+    c.count = 2;
+    c.name = name_of(c.above, c.count);
 }
 
 // The chord for a root pitch class in a Key and a Scale zone (0 off), with a modifier. A root in the scale gets its degree's
@@ -213,7 +251,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
             break;
         }
     }
-    settle(c);
+    settle(c, in_scale ? scale : nullptr, degree);
     return c;
 }
 
@@ -317,17 +355,60 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
 // What the display is told of the last chord, in one word: the root's pitch class (4 bits), its notes as pitch classes above the root
 // (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same one, else 1-based), the left key
 // held (5 bits: its position + 1, 0 for none) and whether a right-hand key is down (1 bit).
-struct Shown { u32 root_class, notes, name, target, held; bool sounding; };
+struct Shown { u32 root_class, notes, name, target, held; bool sounding, sharp; };   // sharp: the root is spelled with a sharp, not a flat
 static inline u32 pack(const Shown& s) {
-    return (s.root_class & 0xf) | ((s.notes & 0xfff) << 4) | ((s.name & 0x1f) << 16) | ((s.target & 0xf) << 21) | ((s.held & 0x1f) << 25) |
+    return (s.root_class & 0xf) | ((s.notes & 0xfff) << 4) | ((s.name & 0x1f) << 16) | ((s.target & 0xf) << 21) | ((s.held & 0xf) << 25) | (s.sharp ? 1u << 29 : 0u) |
            (s.sounding ? 1u << 30 : 0u);
 }
 static inline Shown unpack(u32 w) {
     Shown s;
-    s.root_class = w & 0xf; s.notes = w >> 4 & 0xfff; s.name = w >> 16 & 0x1f; s.target = w >> 21 & 0xf; s.held = w >> 25 & 0x1f;
+    s.root_class = w & 0xf; s.notes = w >> 4 & 0xfff; s.name = w >> 16 & 0x1f; s.target = w >> 21 & 0xf; s.held = w >> 25 & 0xf;
+    s.sharp = (w >> 29 & 1) != 0;
     s.sounding = (w >> 30 & 1) != 0;
     return s;
 }
+
+// Spelling: a note in a Key and Scale gets the letter its degree owns, so G major has F# and D minor has Bb. A seven-note scale gives each
+// degree its own letter (the tonic spelled so that no note needs a double sharp or flat, and the fewest need any; Gb over F# on a tie);
+// other scales take the major scale's spelling of the Key. A note outside the scale is a sharp when the Key leans sharp, else a flat.
+struct Spelled { u32 letter; i32 accidental; };   // letter 0..6 is C D E F G A B; accidental -1, 0 or 1
+static inline Spelled spell(u32 scale_zone, u32 key, u32 pc) {
+    static const u32 natural[7] = {0, 2, 4, 5, 7, 9, 11};
+    const Scale& s = scale_zone >= 1 && scale_zone <= scale_count && scales[scale_zone - 1].size == 7 ? scales[scale_zone - 1] : scales[major_scale];
+    const u32 size = s.size == 7 ? 7 : scales[major_scale].size;
+    bool found = false;
+    u32 best_letter = 0, best_cost = 99;
+    i32 best_lean = 0;
+    for (i32 a = -1; a <= 1; ++a)
+        for (u32 tonic = 0; tonic < 7; ++tonic) {
+            if ((static_cast<i32>(natural[tonic]) + a + 12) % 12 != static_cast<i32>(key)) continue;
+            u32 cost = 0;
+            i32 lean = 0;
+            bool ok = true;
+            for (u32 d = 0; d < size && ok; ++d) {
+                const u32 letter = (tonic + d) % 7;
+                const i32 acc = static_cast<i32>((key + s.rows[d] + 12 - natural[letter] + 6) % 12) - 6;
+                if (acc < -1 || acc > 1) ok = false;
+                cost += acc < 0 ? static_cast<u32>(-acc) : static_cast<u32>(acc);
+                lean += acc;
+            }
+            if (ok && cost < best_cost) { found = true; best_cost = cost; best_letter = tonic; best_lean = lean; }
+        }
+    if (found)
+        for (u32 d = 0; d < size; ++d)
+            if ((key + s.rows[d]) % 12 == pc) {
+                const u32 letter = (best_letter + d) % 7;
+                return Spelled{letter, static_cast<i32>((pc + 12 - natural[letter] + 6) % 12) - 6};
+            }
+    for (u32 letter = 0; letter < 7; ++letter)
+        if (natural[letter] == pc) return Spelled{letter, 0};
+    const bool sharp = found && best_lean > 0;
+    const u32 neighbour = sharp ? (pc + 11) % 12 : (pc + 1) % 12;
+    for (u32 letter = 0; letter < 7; ++letter)
+        if (natural[letter] == neighbour) return Spelled{letter, sharp ? 1 : -1};
+    return Spelled{0, 0};
+}
+static inline bool spelled_sharp(u32 scale_zone, u32 key, u32 pc) { return spell(scale_zone, key, pc).accidental > 0; }
 
 // The Key control walks the circle of fifths: zone 0 is C, then G, D, A, E, B, F#, Db, Ab, Eb, Bb, F, so a step of the knob is a
 // neighbouring key. Returns the key's pitch class.

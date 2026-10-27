@@ -1,9 +1,5 @@
 <g id="cherd_panel">
   <rect x="0" y="20" width="480" height="200" fill="#000000"/>
-  <circle id="cherd_node_116" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
-  <circle id="cherd_node_117" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
-  <circle id="cherd_node_118" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
-  <circle id="cherd_node_119" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_120" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_121" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_122" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
@@ -96,6 +92,10 @@
   <circle id="cherd_node_209" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_210" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_211" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
+  <circle id="cherd_node_212" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
+  <circle id="cherd_node_213" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
+  <circle id="cherd_node_214" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
+  <circle id="cherd_node_215" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_0" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="6" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="6" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_node_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="6" fill="#383838" stroke="#383838" stroke-width="1"/>
@@ -212,6 +212,10 @@
   <circle id="cherd_node_113" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="cherd_node_114" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="cherd_node_115" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="cherd_node_116" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="cherd_node_117" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="cherd_node_118" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+  <circle id="cherd_node_119" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
   <circle id="cherd_palette_0" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#383838" stroke="#383838" stroke-width="1"/>
   <circle id="cherd_palette_1" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#a8a8a8" stroke="#a8a8a8" stroke-width="1"/>
   <circle id="cherd_palette_2" transform="matrix(1 0 0 1 640 120)" cx="0" cy="0" r="1" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>

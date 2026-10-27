@@ -57,7 +57,6 @@ volatile u32 debug_word[16];    // the last note start on each Cherd track: note
 i32 control(u32 track, u32 index) { return stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, index, 1); }
 u32 twelfths(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 12) >> 15; }
 u32 eighths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 28; }
-u32 sixteenths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 27; }
 u32 thirds(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 3) >> 15; }
 // Lead mode (the Mode control at or past half): the keyboard plays single notes locked to the scale instead of chords.
 bool lead_mode(u32 track) { return control(track, kMode) >= 0x40000000; }
@@ -99,7 +98,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
         if (gate == 4) {
             // The right octave plays the notes it sounds as chord roots. The held left key picks the modifier, none held leaves the chord the
             // Key and Scale give that degree. In lead mode every key plays its one note, locked to the scale, and nothing about chords applies.
-            const u32 scale_zone = sixteenths(control(track, kScale)), key_pc = chord_logic::key_of_zone(twelfths(control(track, kKey)));
+            const u32 scale_zone = chord_logic::scale_zone_of(control(track, kScale)), key_pc = chord_logic::key_of_zone(twelfths(control(track, kKey)));
             chord_logic::Chord chord = {};
             chord_logic::Voicing v = {};
             i32 root_pitch = static_cast<i32>(note);
@@ -201,18 +200,20 @@ extern "C" u32 sdk_chord_probe(u32 track) {
     shown.name = chord_name[track];
     shown.target = target(track) == track ? 0 : target(track) + 1;
     shown.held = last_flavor[track];
+    shown.sharp = chord_logic::spelled_sharp(chord_logic::scale_zone_of(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), root_class[track] % 12);
     for (u32 n = 0; n < 24 && !shown.sounding; ++n) shown.sounding = held[track][n].kind == 1;   // a right-hand key is down
     return chord_logic::pack(shown);
 }
 
-// What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (4 bits) and
-// Key (4 bits) controls, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key), its note (8 bits),
+// What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (5 bits, below the top) and
+// Key (4 bits) controls, and in the top bit whether the Key is spelled with a sharp, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key), its note (8 bits),
 // the Spread zone (2 bits), whether Smooth is on (1 bit), the Flow zone (2 bits) and whether lead mode is on (1 bit).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
-    return sixteenths(control(track, kScale)) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
+    return (chord_logic::scale_zone_of(control(track, kScale)) << 26) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
-           ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23) | (lead_mode(track) ? 1u << 25 : 0u);
+           ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23) | (lead_mode(track) ? 1u << 25 : 0u) |
+           (chord_logic::spelled_sharp(chord_logic::scale_zone_of(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), chord_logic::key_of_zone(twelfths(control(track, kKey)))) ? 1u << 31 : 0u);
 }
 
 // The notes the last chord sounds, for the display's keyboard: one bit a semitone from a C, 32 semitones. 0 before the first chord.
