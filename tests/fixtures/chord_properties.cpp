@@ -42,6 +42,7 @@ u32 name_set(u32 name) {
         case n_maj7s5: return bits({4, 8, 11});       case n_b5: return bits({4, 6});
         case n_7b5: return bits({4, 6, 10});          case n_sus2b5: return bits({2, 6});
         case n_6sus4: return bits({5, 9});
+        case n_thirteen: return bits({4, 7, 10, 14, 21}); case n_maj13: return bits({4, 7, 11, 14, 21}); case n_min11: return bits({3, 7, 10, 14, 17});
         default: return 0;
     }
 }
@@ -61,8 +62,8 @@ int main() {
                         for (u32 previous = 0; previous <= 12; ++previous) {
                             const Chord c = make(scale, key, root, modifier, flow, previous);
                             // 1. Shape: ascending, no repeats, a sane span, a name that exists.
-                            bool ok = c.count >= 2 && c.count <= 5 && c.name <= n_6sus4;
-                            for (u32 i = 0; i < c.count; ++i) ok = ok && c.above[i] >= 1 && c.above[i] <= 16 && (i == 0 || c.above[i] > c.above[i - 1]);
+                            bool ok = c.count >= 2 && c.count <= 5 && c.name <= n_min11;
+                            for (u32 i = 0; i < c.count; ++i) ok = ok && c.above[i] >= 1 && c.above[i] <= 21 && (i == 0 || c.above[i] > c.above[i - 1]);
                             if (!ok) { fail("shape", scale, key, root, modifier, flow, previous, c); continue; }
                             // 2. The name says what the notes are: no note outside the named chord.
                             if ((chord_set(c) & ~name_set(c.name)) != 0) fail("name does not cover the notes", scale, key, root, modifier, flow, previous, c);

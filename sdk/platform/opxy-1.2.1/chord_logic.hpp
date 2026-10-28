@@ -51,7 +51,7 @@ const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes int
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
-                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4 };
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11 };
 
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
@@ -64,7 +64,7 @@ static inline i32 step(const Scale& scale, u32 degree, u32 n) {
 // The name of a chord from its notes above the root.
 static inline u32 name_of(const i32* above, u32 count) {
     i32 third = 0, fifth = 0, seventh_note = 0, sixth_or_augmented = 0;
-    bool second = false, fourth = false, ninth_note = false;
+    bool second = false, fourth = false, ninth_note = false, eleventh_note = false, thirteenth_note = false;
     for (u32 i = 0; i < count; ++i) {
         const i32 o = above[i];
         if (o == 3 || o == 4) third = o;
@@ -74,6 +74,8 @@ static inline u32 name_of(const i32* above, u32 count) {
         else if (o == 8 || o == 9) sixth_or_augmented = o;
         else if (o == 10 || o == 11) seventh_note = o;
         else if (o >= 13 && o <= 15) ninth_note = true;
+        else if (o == 17) eleventh_note = true;
+        else if (o == 21) thirteenth_note = true;
     }
     if (!third) return second ? (fifth == 6 ? n_sus2b5 : n_sus2) : fourth ? (seventh_note == 10 ? n_sus4_7 : sixth_or_augmented == 9 && !fifth ? n_6sus4 : n_sus4) : n_major;
     bool six = false;
@@ -82,14 +84,14 @@ static inline u32 name_of(const i32* above, u32 count) {
     if (third == 3) {
         if (fifth == 6) return seventh_note == 10 ? n_m7b5 : (six && !seventh_note) ? n_dim7 : n_dim;
         if (seventh_note == 11) return n_minmaj7;
-        if (seventh_note == 10) return ninth_note ? n_min9 : n_min7;
+        if (seventh_note == 10) return ninth_note && eleventh_note ? n_min11 : ninth_note ? n_min9 : n_min7;
         if (six) return n_min6;
         return ninth_note ? n_minadd9 : n_minor;
     }
     if (fifth == 8) return seventh_note == 11 ? n_maj7s5 : n_aug;
     if (fifth == 6) return seventh_note == 10 ? n_7b5 : n_b5;
-    if (seventh_note == 11) return ninth_note ? n_maj9 : n_maj7;
-    if (seventh_note == 10) return ninth_note ? n_nine : n_dom7;
+    if (seventh_note == 11) return ninth_note && thirteenth_note ? n_maj13 : ninth_note ? n_maj9 : n_maj7;
+    if (seventh_note == 10) return ninth_note && thirteenth_note ? n_thirteen : ninth_note ? n_nine : n_dom7;
     if (six) return n_six;
     return ninth_note ? n_add9 : n_major;
 }
@@ -107,12 +109,12 @@ static inline void put(Chord& c, i32 note) {
 
 // The seventh (n = 6) and ninth (n = 8) above a degree. Seven-note scales stack steps; the others have no such thirds, so the note
 // is found by its distance from the root: a seventh is 10 or 11 semitones above it, a ninth 14 or 15 (a flat ninth, 13, is an
-// avoid note and left out). 0 means there is none.
+// avoid note and left out), an eleventh 17 or 18 and a thirteenth 20 or 21. 0 means there is none.
 static inline i32 tone(const Scale& scale, u32 degree, u32 n) {
     i32 found = 0;
-    if (scale.size == 7 || (n != 6 && n != 8)) found = step(scale, degree, n);
+    if (scale.size == 7 || (n != 6 && n != 8 && n != 10 && n != 12)) found = step(scale, degree, n);
     else {
-        const i32 low = n == 6 ? 9 : 13, high = n == 6 ? 11 : 15;
+        const i32 low = n == 6 ? 9 : n == 8 ? 13 : n == 10 ? 17 : 20, high = n == 6 ? 11 : n == 8 ? 15 : n == 10 ? 18 : 21;
         for (u32 k = 1; k <= 2 * scale.size; ++k) {
             const i32 o = step(scale, degree, k);
             if (o >= low && o <= high) { found = o; break; }
@@ -131,6 +133,7 @@ static inline u32 name_notes(u32 name) {
         case n_six: return 0x291;     case n_min6: return 0x289;    case n_nine: return 0x495 | 0x0;  case n_m7b5: return 0x449;
         case n_dim7: return 0x249;    case n_minmaj7: return 0x889; case n_minadd9: return 0x08d; case n_sus4_7: return 0x4a1;
         case n_maj7s5: return 0x911;  case n_b5: return 0x051;      case n_7b5: return 0x451;     case n_sus2b5: return 0x045;  case n_6sus4: return 0x221;
+        case n_thirteen: return 0x615 | 0x80; case n_maj13: return 0xa15 | 0x80; case n_min11: return 0x42d | 0x80;
         default: return 1;
     }
 }
@@ -234,9 +237,17 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
             put(c, 7);
             break;
         }
-        case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished
-            put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6));
-            if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
+        case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished; a major or dominant
+                         // chord with a natural thirteenth takes it and a minor one with a perfect eleventh takes that, both without the fifth
+            const i32 third = step(*scale, degree, 2), fifth = step(*scale, degree, 4), seventh = tone(*scale, degree, 6), ninth = tone(*scale, degree, 8);
+            if (fifth == 7 && ninth && third == 4 && (seventh == 10 || seventh == 11) && tone(*scale, degree, 12) == 21) {
+                put(c, third); put(c, seventh); put(c, ninth); put(c, 21);
+            } else if (fifth == 7 && ninth && third == 3 && seventh == 10 && tone(*scale, degree, 10) == 17) {
+                put(c, third); put(c, seventh); put(c, ninth); put(c, 17);
+            } else {
+                put(c, third); put(c, fifth); put(c, seventh);
+                if (fifth != 6) put(c, ninth);
+            }
             break;
         }
         default: {
