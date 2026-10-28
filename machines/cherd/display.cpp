@@ -121,7 +121,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 packed = input.note_off_serial;
     const u32 root = packed & 0xf, mask = packed >> 4 & 0xfff;
     u32 name = packed >> 16 & 0x1f;
-    if (name > 24) name = 0;
+    if (name > 27) name = 0;
     const u32 target = packed >> 21 & 0xf, held = packed >> 25 & 0xf;   // held: the left key down, its position + 1
     const bool root_sharp = packed >> 29 & 1;                             // the root is spelled with a sharp
     const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
