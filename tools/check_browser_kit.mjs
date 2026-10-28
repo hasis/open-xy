@@ -26,4 +26,4 @@ for (let mask = 1; mask < 2 ** kit.machines.length; mask++) {
   writeFileSync(prefix + '.json', JSON.stringify(result)); results.push(result);
   console.log('GNU link parity:', selected.join(' + '), linked.sizes.allocated, 'bytes');
 }
-writeFileSync(resolve(destination, 'selections.json'), JSON.stringify(results, null, 2));
+writeFileSync(resolve(destination, 'selections.json'), JSON.stringify(results));
