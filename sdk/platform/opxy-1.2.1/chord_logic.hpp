@@ -25,9 +25,9 @@ static inline i32 white_index(u32 position) {
 // Scales as semitones above the tonic. The Scale control's zone 0 is off, zones 1.. are these: major, minor, dorian, mixolydian,
 // lydian, phrygian, locrian, harmonic minor, melodic minor, phrygian dominant, major and minor pentatonic, blues, whole tone,
 // the whole-half diminished scale, then major blues, harmonic major, lydian dominant, altered, the half-whole diminished scale,
-// hungarian minor, double harmonic, hirajoshi, in sen, iwato and kumoi.
+// hungarian minor, double harmonic, hirajoshi, in sen, iwato, kumoi and nikriz.
 struct Scale { u32 size; u32 rows[8]; };
-const u32 scale_count = 26;
+const u32 scale_count = 27;
 const Scale scales[scale_count] = {
     {7, {0, 2, 4, 5, 7, 9, 11}}, {7, {0, 2, 3, 5, 7, 8, 10}}, {7, {0, 2, 3, 5, 7, 9, 10}}, {7, {0, 2, 4, 5, 7, 9, 10}},
     {7, {0, 2, 4, 6, 7, 9, 11}}, {7, {0, 1, 3, 5, 7, 8, 10}}, {7, {0, 1, 3, 5, 6, 8, 10}}, {7, {0, 2, 3, 5, 7, 8, 11}},
@@ -35,7 +35,8 @@ const Scale scales[scale_count] = {
     {6, {0, 3, 5, 6, 7, 10}},    {6, {0, 2, 4, 6, 8, 10}},    {8, {0, 2, 3, 5, 6, 8, 9, 11}},
     {6, {0, 2, 3, 4, 7, 9}},     {7, {0, 2, 4, 5, 7, 8, 11}}, {7, {0, 2, 4, 6, 7, 9, 10}}, {7, {0, 1, 3, 4, 6, 8, 10}},
     {8, {0, 1, 3, 4, 6, 7, 9, 10}}, {7, {0, 2, 3, 6, 7, 8, 11}}, {7, {0, 1, 4, 5, 7, 8, 11}}, {5, {0, 2, 3, 7, 8}},
-    {5, {0, 1, 5, 7, 10}},       {5, {0, 1, 5, 6, 10}},       {5, {0, 2, 3, 7, 9}}};
+    {5, {0, 1, 5, 7, 10}},       {5, {0, 1, 5, 6, 10}},       {5, {0, 2, 3, 7, 9}},
+    {7, {0, 2, 3, 6, 7, 9, 10}}};
 // The Scale control's zones: off and the scales.
 const u32 scale_zones = scale_count + 1;
 static inline u32 scale_zone_of(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * scale_zones) >> 15; }
