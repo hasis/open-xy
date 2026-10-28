@@ -82,7 +82,8 @@ EFFECT_BUFFER_LIMIT = 524288
 DISPLAY_FORMATS = ('ratio', 'percent', 'bipolar', 'duration', 'semitones', 'enum', 'division')
 # Every kind's parameters occupy the stock eight-word parameter vector in order.
 # A synth's first four fill the four-control page; up to four more are alternates
-# (see control_positions). Sample engines and effects use one to eight.
+# (see control_positions). Sample engines and effects use one to eight; an
+# effect's after the first four are alternates on the send page.
 CONTROLS = {'synth': (4, 8), 'sample': (1, 8), 'effect': (1, 8)}
 # Stock voice indices: a voice object for each, 0..255.
 STOCK_VOICES = 256
@@ -93,10 +94,11 @@ def control_positions(definition):
     """The synth page position (encoder) that edits each parameter, in parameter order.
 
     The first four parameters are the positions' own; each later one names the
-    position it alternates on with `control`. Pressing an encoder cycles its
-    position through its own parameter, then its alternates in parameter order.
+    position it alternates on with `control`, which an effect may leave out to
+    alternate on position i - 4. Pressing an encoder cycles its position through
+    its own parameter, then its alternates in parameter order.
     """
-    return [parameter.get('control', i) for i, parameter in enumerate(definition['parameters'])]
+    return [parameter.get('control', i % SYNTH_POSITIONS) for i, parameter in enumerate(definition['parameters'])]
 
 
 def paged(definition):
@@ -146,16 +148,16 @@ def validate_definition(value, kind):
             f'Control count outside {low}..{high} for this kind')
     names = set()
     for i, parameter in enumerate(parameters):
-        alternate = kind == 'synth' and i >= SYNTH_POSITIONS
-        validate_parameter(parameter, alternate)
+        alternate = kind in ('synth', 'effect') and i >= SYNTH_POSITIONS
+        validate_parameter(parameter, alternate, required=kind == 'synth')
         require(parameter['id'] not in names, 'Duplicate parameter identity')
         names.add(parameter['id'])
-    # A paged synth's eight parameters are two pages of four: each position has
-    # exactly one alternate, and a press of any encoder switches all four.
+    # Two pages share positions with no alternate; no duplicate saved parameters.
     if 'press' in value:
-        require(kind == 'synth' and value['press'] == 'page' and len(parameters) == 8 and
-                sorted(control_positions(value)[SYNTH_POSITIONS:]) == list(range(SYNTH_POSITIONS)),
-                '"press": "page" is for a synth with eight parameters: each position has exactly one alternate')
+        alternates = control_positions(value)[SYNTH_POSITIONS:]
+        require(kind == 'synth' and value['press'] == 'page' and 5 <= len(parameters) <= 8 and
+                len(set(alternates)) == len(alternates),
+                '"press": "page" needs five to eight synth parameters and at most one alternate per position')
     require(isinstance(value['presets'], dict) and len(value['presets']) <= 64, 'Invalid presets')
     for name, preset in value['presets'].items():
         label(name); keys(preset, names, 'preset')
@@ -191,10 +193,12 @@ def validate_display(display):
             'Display state must occupy aligned whole words')
 
 
-def validate_parameter(parameter, alternate=False):
-    # A synth's parameters after the first four are alternates of one control position.
-    keys(parameter, ('id', 'label', 'default', 'mapping', 'display', *(('control',) if alternate else ())), 'parameter')
-    if alternate:
+def validate_parameter(parameter, alternate=False, required=True):
+    # A synth's or effect's parameters after the first four are alternates of one
+    # control position, which a synth's must name.
+    named = alternate and (required or 'control' in parameter)
+    keys(parameter, ('id', 'label', 'default', 'mapping', 'display', *(('control',) if named else ())), 'parameter')
+    if named:
         require(type(parameter['control']) is int and 0 <= parameter['control'] < SYNTH_POSITIONS,
                 'An alternate parameter names its control position 0..3')
     identifier(parameter['id']); control_label(parameter['label'])
