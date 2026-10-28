@@ -205,12 +205,13 @@ extern "C" u32 sdk_chord_probe(u32 track) {
     return chord_logic::pack(shown);
 }
 
-// What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (5 bits, below the top) and
+// What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (6 bits: five below the top, the sixth in the lowest bit) and
 // Key (4 bits) controls, and in the top bit whether the Key is spelled with a sharp, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key), its note (8 bits),
 // the Spread zone (2 bits), whether Smooth is on (1 bit), the Flow zone (2 bits) and whether lead mode is on (1 bit).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
-    return (chord_logic::scale_zone_of(control(track, kScale)) << 26) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
+    const u32 scale = chord_logic::scale_zone_of(control(track, kScale));
+    return ((scale & 0x1f) << 26) | (scale >> 5) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
            ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23) | (lead_mode(track) ? 1u << 25 : 0u) |
            (chord_logic::spelled_sharp(chord_logic::scale_zone_of(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), chord_logic::key_of_zone(twelfths(control(track, kKey)))) ? 1u << 31 : 0u);

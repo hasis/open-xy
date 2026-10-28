@@ -229,7 +229,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Under the knobs, from what the hook itself reads, so the screen cannot disagree with the chords: the Key's note name, the
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
     const u32 w = input.note_serial;
-    const u32 hook_scale = w >> 26 & 0x1f, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
+    const u32 hook_scale = (w >> 26 & 0x1f) | (w & 1) << 5, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
     // The Key's name.
     char key_text[8];
     u32 k = 0;
