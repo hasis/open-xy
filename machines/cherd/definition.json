@@ -17,7 +17,7 @@
     {
       "id": "scale",
       "label": "Scale",
-      "default": 0.0536,
+      "default": 0.0429,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -99,7 +99,7 @@
   "presets": {
     "Pop Majors": {
       "key": 0.0417,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -109,7 +109,7 @@
     },
     "Minor Mood": {
       "key": 0.2917,
-      "scale": 0.0893,
+      "scale": 0.0714,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -119,7 +119,7 @@
     },
     "Jazz Smooth": {
       "key": 0.0417,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -129,7 +129,7 @@
     },
     "Color Flow": {
       "key": 0.0417,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -139,7 +139,7 @@
     },
     "Open Keys": {
       "key": 0.0417,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
@@ -149,7 +149,7 @@
     },
     "Wide Ballad": {
       "key": 0.0417,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.625,
       "target": 0.0,
       "mode": 0.0,
@@ -159,7 +159,7 @@
     },
     "Bass Hall": {
       "key": 0.0417,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.875,
       "target": 0.0,
       "mode": 0.0,
@@ -169,7 +169,7 @@
     },
     "Dorian Groove": {
       "key": 0.2083,
-      "scale": 0.1250,
+      "scale": 0.1000,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -179,7 +179,7 @@
     },
     "Blues Twelve Bar": {
       "key": 0.0417,
-      "scale": 0.4821,
+      "scale": 0.3857,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -189,7 +189,7 @@
     },
     "Harmonic Spice": {
       "key": 0.2917,
-      "scale": 0.3036,
+      "scale": 0.2429,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
@@ -199,7 +199,7 @@
     },
     "Lydian Lift": {
       "key": 0.9583,
-      "scale": 0.1964,
+      "scale": 0.1571,
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
@@ -209,7 +209,7 @@
     },
     "Pentatonic Calm": {
       "key": 0.0417,
-      "scale": 0.4107,
+      "scale": 0.3286,
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
@@ -219,7 +219,7 @@
     },
     "Lead D Major": {
       "key": 0.2083,
-      "scale": 0.0536,
+      "scale": 0.0429,
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
@@ -229,7 +229,7 @@
     },
     "Lead Bb Dorian": {
       "key": 0.875,
-      "scale": 0.1250,
+      "scale": 0.1000,
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
