@@ -25,11 +25,11 @@ using opxy::u32;
 using opxy::i32;
 using namespace opxy::platform;
 const u32 kChordEngine = 42;          // Cherd's engine number in its layout
-const u32 kNoteStart = 0x8d593a70, kNoteEnd = 0x8d593758;
-const u32 kOctave = 0x8d58da64;       // (track): the track's octave setting
-const u32 kKeyPitch = 0x8d5b6b24;     // (key code, octave): the note that key plays
+const u32 kNoteStart = 0x8d595738, kNoteEnd = 0x8d595420;
+const u32 kOctave = 0x8d58f65c;       // (track): the track's octave setting
+const u32 kKeyPitch = 0x8d5b89ac;     // (key code, octave): the note that key plays
 const u32 kFirstKey = 26;             // key code of the keyboard's first key; 24 note keys follow
-const u32 kParameterState = 0x86bd9f38, kParameter = 0x8d5aad0c;   // (state, track, index, 1): a control's live value
+const u32 kParameterState = 0x86bd027c, kParameter = 0x8d5ac9dc;   // (state, track, index, 1): a control's live value
 
 // Cherd's controls, by slot: Key, Scale, Spread, Target on the four main knobs; Flow behind a click of Spread's and Smooth
 // behind Scale's.
