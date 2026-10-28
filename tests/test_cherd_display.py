@@ -35,6 +35,8 @@ class CherdDisplay(unittest.TestCase):
         count = int(re.search(r'scale_count = (\d+)', LOGIC).group(1))
         self.assertEqual(len(strings('scale_names')), count + 1)
         self.assertEqual(len(strings('root_names')), 12)
+        # and the screen's guard against a name it does not have lets every one through
+        self.assertEqual(int(re.search(r'if \(name > (\d+)\) name = 0;', DISPLAY).group(1)), len(strings('names')) - 1)
 
     def test_the_modifier_key_tables_agree_with_the_chord_rules(self):
         enum = re.search(r'enum Modifier : u32 \{(.*?)\};', LOGIC, re.S).group(1)
