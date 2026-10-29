@@ -193,6 +193,9 @@ static inline void settle(Chord& c, const Scale* scale = nullptr, u32 degree = 0
 //           resolution) takes its seventh.
 //   Flow 2: every chord is a seventh chord with the ninth where it is not a flat ninth; passing diminished chords become
 //           diminished sevenths and borrowed major chords dominant sevenths.
+// Spice is the one modifier Flow shapes. Its level is 3 (the seventh, ninth and the thirteenth or eleventh), 2 (seventh and ninth) or
+// 1 (the seventh). With Flow off it is always 3. With Flow on it follows the chord's job: 3 on the key's fifth and on a chord that
+// resolves a fifth down from the last one, 2 on the tonic and the fourth, 1 on the rest.
 static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flow = 0, u32 previous_root = 12) {
     Chord c = {};
     const u32 relative = (root_class + 12 - key) % 12;
@@ -239,14 +242,19 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         }
         case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished; a major or dominant
                          // chord with a natural thirteenth takes it and a minor one with a perfect eleventh takes that, both without the fifth
+            u32 level = 3;
+            if (flow) {
+                const bool resolves = previous_root < 12 && (previous_root + 12 - root_class) % 12 == 7;
+                level = relative == 7 || resolves ? 3 : relative == 0 || relative == 5 ? 2 : 1;
+            }
             const i32 third = step(*scale, degree, 2), fifth = step(*scale, degree, 4), seventh = tone(*scale, degree, 6), ninth = tone(*scale, degree, 8);
-            if (fifth == 7 && ninth && third == 4 && (seventh == 10 || seventh == 11) && tone(*scale, degree, 12) == 21) {
+            if (level == 3 && fifth == 7 && ninth && third == 4 && (seventh == 10 || seventh == 11) && tone(*scale, degree, 12) == 21) {
                 put(c, third); put(c, seventh); put(c, ninth); put(c, 21);
-            } else if (fifth == 7 && ninth && third == 3 && seventh == 10 && tone(*scale, degree, 10) == 17) {
+            } else if (level == 3 && fifth == 7 && ninth && third == 3 && seventh == 10 && tone(*scale, degree, 10) == 17) {
                 put(c, third); put(c, seventh); put(c, ninth); put(c, 17);
             } else {
                 put(c, third); put(c, fifth); put(c, seventh);
-                if (fifth != 6) put(c, ninth);
+                if (level >= 2 && fifth != 6) put(c, ninth);
             }
             break;
         }

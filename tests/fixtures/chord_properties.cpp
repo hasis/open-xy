@@ -87,7 +87,7 @@ int main() {
                                 for (u32 i = 0; i < c.count; ++i) if (c.above[i] == 13) fail("flat ninth", scale, key, root, modifier, flow, previous, c);
                             }
                             // 6. Flow never touches a chord a left key chose.
-                            if (modifier != none) {
+                            if (modifier != none && modifier != spice) {   // Spice is the one modifier Flow shapes
                                 const Chord plain = make(scale, key, root, modifier, 0, 12);
                                 bool unchanged = plain.count == c.count;
                                 for (u32 i = 0; unchanged && i < c.count; ++i) unchanged = plain.above[i] == c.above[i];
