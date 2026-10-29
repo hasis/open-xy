@@ -10,9 +10,10 @@ void sdk_extensions_key(const opxy::u32*) __asm__("sdk_extensions_key");
 opxy::u32 sdk_extensions_key_queue(const opxy::u32*) __asm__("sdk_extensions_key_queue");
 void sdk_extensions_recorder_tick(opxy::u32, opxy::u32) __asm__("sdk_extensions_recorder_tick");
 void sdk_extensions_stop(opxy::u32) __asm__("sdk_extensions_stop");
+// Cherd's note hooks (chord_probe.cpp), which take the event pointer as a 32-bit word: same call, same registers.
 opxy::u32 sdk_chord_note_start(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32,
-                               opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_start");
-opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_chord_note_end");
+                               opxy::u32, opxy::u32, opxy::u32, const void*) __asm__("sdk_chord_note_start");
+opxy::u32 sdk_chord_note_end(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, const void*) __asm__("sdk_chord_note_end");
 void sdk_extensions_note_accepted(opxy::u32, opxy::u32) __asm__("sdk_extensions_note_accepted");
 void sdk_extensions_live_note_on(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32,
     opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32, const void*)
@@ -151,7 +152,7 @@ void sdk_extensions_live_note_on(u32 controller, u32 track, u32 note, u32 a3, u3
     live_input = {track, note, velocity, flags, true};
     // Cherd's note hook sits between this call site and stock's note start: it plays a whole chord for a key on its own track and
     // passes every other note through to stock unchanged.
-    sdk_chord_note_start(controller,track,note,a3,a4,velocity,a6,a7,low,high,flags,reinterpret_cast<u32>(event));
+    sdk_chord_note_start(controller,track,note,a3,a4,velocity,a6,a7,low,high,flags,event);
     live_input = previous;
 }
 void sdk_extensions_note_accepted(u32 track, u32 note) {
@@ -165,7 +166,7 @@ void sdk_extensions_note_accepted(u32 track, u32 note) {
 void sdk_extensions_live_note_off(u32 controller, u32 track, u32 note, u32 a3, u32 flags,
                          const void* event) {
     extensions_selected_note_off(track, note);
-    sdk_chord_note_end(controller,track,note,a3,flags,reinterpret_cast<u32>(event));   // Cherd's hook, then stock's note end
+    sdk_chord_note_end(controller,track,note,a3,flags,event);   // Cherd's hook, then stock's note end
 }
 void sdk_extensions_key(const u32* event) {
     extensions_sync();
