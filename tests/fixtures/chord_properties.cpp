@@ -43,6 +43,7 @@ u32 name_set(u32 name) {
         case n_7b5: return bits({4, 6, 10});          case n_sus2b5: return bits({2, 6});
         case n_6sus4: return bits({5, 9});
         case n_power: return bits({7});
+        case n_six9: return bits({4, 7, 9, 14}); case n_maj7s11: return bits({4, 7, 11, 18}); case n_7b9: return bits({4, 7, 10, 13});
         case n_thirteen: return bits({4, 7, 10, 14, 21}); case n_maj13: return bits({4, 7, 11, 14, 21}); case n_min11: return bits({3, 7, 10, 14, 17});
         default: return 0;
     }
@@ -58,12 +59,12 @@ int main() {
     for (u32 scale = 0; scale <= scale_count; ++scale)
         for (u32 key = 0; key < 12; ++key)
             for (u32 root = 0; root < 12; ++root)
-                for (u32 modifier = none; modifier <= power; ++modifier)
+                for (u32 modifier = none; modifier <= dom7b9; ++modifier)
                     for (u32 flow = 0; flow < flow_zones; ++flow)
                         for (u32 previous = 0; previous <= 12; ++previous) {
                             const Chord c = make(scale, key, root, modifier, flow, previous);
                             // 1. Shape: ascending, no repeats, a sane span, a name that exists.
-                            bool ok = c.count >= (c.name == n_power ? 1u : 2u) && c.count <= 5 && c.name <= n_power;
+                            bool ok = c.count >= (c.name == n_power ? 1u : 2u) && c.count <= 5 && c.name <= n_7b9;
                             for (u32 i = 0; i < c.count; ++i) ok = ok && c.above[i] >= 1 && c.above[i] <= 21 && (i == 0 || c.above[i] > c.above[i - 1]);
                             if (!ok) { fail("shape", scale, key, root, modifier, flow, previous, c); continue; }
                             // 2. The name says what the notes are: no note outside the named chord.
@@ -76,7 +77,7 @@ int main() {
                             // 4. The diatonic modifiers cannot leave the key (Flow's and the spice sevenths are diatonic too).
                             const bool diatonic = modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
                                                   modifier == sus4 || modifier == add6 || modifier == spice;
-                            if (scale >= 1 && scale != 13 && diatonic && !(flow == first_genre + 5 && modifier == none) && in_scale_set(scales[scale - 1], key, root)) {   // the blues genre's dominant sevenths leave the key too   // the blues chords are dominant, and leave the scale on purpose
+                            if (scale >= 1 && scale != 13 && diatonic && !((flow == first_genre + 5 || flow == first_genre + 7) && modifier == none) && in_scale_set(scales[scale - 1], key, root)) {   // the blues and monk genres leave the key on purposent, and leave the scale on purpose
                                 const bool exempt = modifier == none && flow == 1 && previous < 12 && (previous + 12 - root) % 12 == 7;
                                 (void)exempt;
                                 for (u32 i = 0; i < c.count; ++i)
@@ -89,7 +90,7 @@ int main() {
                             }
                             // 6. Flow never touches a chord a left key chose.
                             if (modifier != none && modifier != spice) {   // Spice is the one modifier Flow shapes
-                                const Chord plain = make(scale, key, root, modifier, 0, 12);
+                                const Chord plain = make(effective_zone(scale, flow), key, root, modifier, 0, 12);   // with Scale off a genre plays in its home scale
                                 bool unchanged = plain.count == c.count;
                                 for (u32 i = 0; unchanged && i < c.count; ++i) unchanged = plain.above[i] == c.above[i];
                                 if (!unchanged) fail("flow changed a modified chord", scale, key, root, modifier, flow, previous, c);
@@ -98,7 +99,7 @@ int main() {
     // Voicing: pitch classes kept, ascending, no repeats, Smooth never worse than leaving the chord alone.
     const u32 roots_to_try[] = {0, 1, 24, 53, 60, 64, 71, 100, 120, 126, 127};
     for (u32 scale = 0; scale <= scale_count; scale += 3)
-        for (u32 modifier = none; modifier <= power; ++modifier)
+        for (u32 modifier = none; modifier <= dom7b9; ++modifier)
             for (u32 spread = 0; spread < 4; ++spread)
                 for (u32 smooth = 0; smooth < 2; ++smooth)
                     for (u32 r = 0; r < sizeof roots_to_try / sizeof roots_to_try[0]; ++r) {
@@ -136,7 +137,7 @@ int main() {
         const u32 scale = next() % (scale_count + 1), key = next() % 12;
         for (u32 step_number = 0; step_number < 60; ++step_number) {
             const i32 root = 53 + static_cast<i32>(next() % 24);
-            const u32 modifier = next() % 14, flow = next() % flow_zones;
+            const u32 modifier = next() % 17, flow = next() % flow_zones;
             const Chord c = make(scale, key, static_cast<u32>(root) % 12, modifier, flow, previous_root);
             const Voicing v = voice(root, c, spread, true, previous, previous_count);
             bool ok = v.count >= 2 && v.count <= 7;
@@ -171,7 +172,7 @@ int main() {
     }
     // With Smooth and Flow off, a key is the same chord every time, whatever was played before it.
     for (u32 trial = 0; trial < 20000; ++trial) {
-        const u32 scale = next() % (scale_count + 1), key = next() % 12, modifier = next() % 14, spread = next() % 4;
+        const u32 scale = next() % (scale_count + 1), key = next() % 12, modifier = next() % 17, spread = next() % 4;
         const i32 root = 53 + static_cast<i32>(next() % 24);
         const Chord first = make(scale, key, static_cast<u32>(root) % 12, modifier, 0, 12);
         const Chord later = make(scale, key, static_cast<u32>(root) % 12, modifier, 0, next() % 12);
@@ -185,7 +186,7 @@ int main() {
     }
     // Smooth: a key struck again sounds exactly as it did, however its first voicing was reached.
     for (u32 trial = 0; trial < 20000; ++trial) {
-        const u32 scale = next() % (scale_count + 1), key = next() % 12, modifier = next() % 14;
+        const u32 scale = next() % (scale_count + 1), key = next() % 12, modifier = next() % 17;
         const i32 root = 53 + static_cast<i32>(next() % 24);
         const Chord c = make(scale, key, static_cast<u32>(root) % 12, modifier, 0, 12);
         i32 junk[8];

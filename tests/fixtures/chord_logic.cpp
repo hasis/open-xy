@@ -25,6 +25,24 @@ void expect(const char* what, u32 scale, u32 key, u32 root, u32 modifier, u32 na
 }
 
 int main() {
+    // Genres play by a root's job in the key, so any scale has them, and with Scale off they play in their own home scale.
+    expect("rock with Scale off: C5", 0, 0, 0, none, n_power, {7}, 9);
+    expect("rock with Scale off: G5", 0, 0, 7, none, n_power, {7}, 9);
+    expect("rock with Scale off: Bb is a plain major triad (mixolydian)", 0, 0, 10, none, n_major, {4, 7}, 9);
+    expect("Scale off without a genre stays chromatic: no genre on D", 0, 0, 2, none, n_major, {4, 7}, 1);
+    expect("soul with Scale off: dorian Dm7 on the one", 0, 2, 2, none, n_min7, {3, 7, 10}, 4);
+    expect("pop on a major pentatonic: C 6/9 (its stacked chord with the ninth)", 11, 0, 0, none, n_six9, {4, 9, 14}, 3);
+    expect("monk one: C 6/9", 1, 0, 0, none, n_six9, {4, 9, 14}, 10);
+    expect("monk four: F maj7#11", 1, 0, 5, none, n_maj7s11, {4, 7, 11, 18}, 10);
+    expect("monk five: G 7b9", 1, 0, 7, none, n_7b9, {4, 10, 13}, 10);
+    expect("monk with Scale off plays in major", 0, 0, 7, none, n_7b9, {4, 10, 13}, 10);
+    {   // the genre stays under held keys
+        auto is = [&](const char* what, Chord c, u32 name) { if (c.name != name) { std::fprintf(stderr, "FAIL %s: name %u\n", what, c.name); ++failures; } };
+        is("soul with minor held: m7", make_held(1, 0, 0, minor, 0, 4), n_min7);
+        is("gospel five with 7TH held: 7sus4", make_held(1, 0, 7, none, 1u << seventh, 5), n_sus4_7);
+        is("pop one with 7TH held: maj9-ish add9 + 7", make_held(1, 0, 0, none, 1u << seventh, 3), n_maj9);
+        is("rock with nothing held", make_held(1, 0, 0, none, 0, 9), n_power);
+    }
     {   // accumulation: left keys add up
         auto held = [](u32 q, u32 e, u32 root) { return make_held(1, 0, root, q, e); };
         const u32 s7 = 1u << seventh, n9 = 1u << ninth, a6 = 1u << add6, a9 = 1u << add9;
@@ -119,7 +137,7 @@ int main() {
     expect("rock IV is a power chord", 1, 0, 5, none, n_power, {7}, 9);
     expect("rock vi is a minor triad", 1, 0, 9, none, n_minor, {3, 7}, 9);
     expect("a left key beats the genre", 1, 0, 0, seventh, n_maj7, {4, 7, 11}, 8);
-    expect("a genre needs a seven-note scale", 12, 0, 0, none, n_sus4_7, {5, 10}, 8);   // the minor pentatonic chord, as with Flow off
+    expect("a genre plays on any scale: blues on the minor pentatonic", 12, 0, 0, none, n_dom7, {4, 7, 10}, 8);
     expect("minor pentatonic with Flow off", 12, 0, 0, none, n_sus4_7, {5, 10}, 0);
     // Another key and scale: G major, D is the V; C minor, Eb is the III.
     expect("G major V", 1, 7, 2, none, n_major, {4, 7});

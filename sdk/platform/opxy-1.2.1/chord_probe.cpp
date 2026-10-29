@@ -212,7 +212,9 @@ extern "C" u32 sdk_chord_probe(u32 track) {
 // the Spread zone (2 bits), whether Smooth is on (1 bit), the Flow zone (4 bits: two below the lead bit, two in bits 1 and 2) and whether lead mode is on (1 bit).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
-    const u32 scale = chord_logic::scale_zone_of(control(track, kScale));
+    const u32 flow = chord_logic::flow_zone_of(control(track, kFlow));
+    // With Scale off a genre plays in its own scale, and the header shows that one (lead mode ignores genres).
+    const u32 scale = lead_mode(track) ? chord_logic::scale_zone_of(control(track, kScale)) : chord_logic::effective_zone(chord_logic::scale_zone_of(control(track, kScale)), flow);
     return ((scale & 0x1f) << 26) | (scale >> 5) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
            ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | ((chord_logic::flow_zone_of(control(track, kFlow)) & 3) << 23) | ((chord_logic::flow_zone_of(control(track, kFlow)) >> 2) << 1) | (lead_mode(track) ? 1u << 25 : 0u) |

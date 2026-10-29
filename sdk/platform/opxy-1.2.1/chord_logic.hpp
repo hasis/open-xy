@@ -9,7 +9,7 @@ namespace chord_logic {
 using opxy::i32;
 using opxy::u32;
 
-enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice, power };   // power: genres only, no left key
+enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice, power, six9, maj7s11, dom7b9 };   // power onwards: genres only, no left key
 // The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
 const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
 // Held together, the left keys add up: a quality (the triad's base) is one key, the latest held; an extension adds notes and any number
@@ -29,9 +29,11 @@ static inline u32 quality_key_of(u32 down) {
 }
 
 // The Flow control is a genre picker: off, then color and jazz (which colour each chord by where it came from, in make below), then
-// genres that dress every scale degree with a flavour of their own. A genre is the modifier its degrees get when no left key is held,
-// first to seventh degree, on a seven-note scale: the scale says which notes are in, the genre what to do with them.
-const u32 flow_zones = 10;   // 0 off, 1 color, 2 jazz, then the genres below, in order
+// genres that dress every chord with a flavour of their own. A genre is the modifier a root gets by its job in the key (one, two, three,
+// four, five, six, seven: by its distance from the tonic, so any scale has them): the scale says which notes are in, the genre what to do
+// with them. A genre may add colour from outside the scale on purpose (blues, monk); the others stay in it. With Scale off a genre plays in
+// its own home scale.
+const u32 flow_zones = 11;   // 0 off, 1 color, 2 jazz, then the genres below, in order
 const u32 first_genre = 3;
 const u32 genres[flow_zones - first_genre][7] = {
     {add9, none, none, add9, none, none, none},                        // pop: open triads with a ninth on the one and the four
@@ -40,7 +42,9 @@ const u32 genres[flow_zones - first_genre][7] = {
     {add6, seventh, seventh, add6, ninth, seventh, seventh},           // bossa: sixths on the one and four, a ninth on the five
     {add9, sus2, sus2, add9, sus4, sus2, none},                        // ambient: suspended and open
     {dom7, none, none, dom7, dom7, none, none},                        // blues: dominant sevenths on the one, four and five
-    {power, none, none, power, power, none, none}};                    // rock: power chords on the one, four and five, triads on the rest
+    {power, none, none, power, power, none, none},                     // rock: power chords on the one, four and five, triads on the rest
+    {six9, ninth, seventh, maj7s11, dom7b9, dom7b9, seventh}};         // monk: a six-nine one, a major seventh sharp eleven four, flat nines on the dominants
+const u32 home_zone[flow_zones - first_genre] = {1, 3, 1, 1, 5, 1, 4, 1};   // scale zones: pop major, soul dorian, gospel major, bossa major, ambient lydian, blues major, rock mixolydian, monk major
 static inline u32 flow_zone_of(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * flow_zones) >> 15; }
 
 // Lead mode: the whole keyboard plays single notes locked to the scale, for lead lines. Its 14 white keys are scale degrees, the key under C
@@ -81,7 +85,7 @@ const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes int
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
-                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11, n_power };
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11, n_power, n_six9, n_maj7s11, n_7b9 };
 
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
@@ -94,7 +98,7 @@ static inline i32 step(const Scale& scale, u32 degree, u32 n) {
 // The name of a chord from its notes above the root.
 static inline u32 name_of(const i32* above, u32 count) {
     i32 third = 0, fifth = 0, seventh_note = 0, sixth_or_augmented = 0;
-    bool second = false, fourth = false, ninth_note = false, eleventh_note = false, thirteenth_note = false;
+    bool second = false, fourth = false, ninth_note = false, flat_ninth = false, sharp_eleventh = false, eleventh_note = false, thirteenth_note = false;
     for (u32 i = 0; i < count; ++i) {
         const i32 o = above[i];
         if (o == 3 || o == 4) third = o;
@@ -103,8 +107,9 @@ static inline u32 name_of(const i32* above, u32 count) {
         else if (o == 6 || o == 7) fifth = o;
         else if (o == 8 || o == 9) sixth_or_augmented = o;
         else if (o == 10 || o == 11) seventh_note = o;
-        else if (o >= 13 && o <= 15) ninth_note = true;
+        else if (o >= 13 && o <= 15) { ninth_note = true; flat_ninth = o == 13; }
         else if (o == 17) eleventh_note = true;
+        else if (o == 18) sharp_eleventh = true;
         else if (o == 21) thirteenth_note = true;
     }
     if (!third && !second && !fourth && fifth == 7 && count == 1) return n_power;   // a root and a fifth
@@ -121,9 +126,11 @@ static inline u32 name_of(const i32* above, u32 count) {
     }
     if (fifth == 8) return seventh_note == 11 ? n_maj7s5 : n_aug;
     if (fifth == 6) return seventh_note == 10 ? n_7b5 : n_b5;
+    if (seventh_note == 11 && sharp_eleventh) return n_maj7s11;
+    if (seventh_note == 10 && flat_ninth && !thirteenth_note) return n_7b9;
     if (seventh_note == 11) return ninth_note && thirteenth_note ? n_maj13 : ninth_note ? n_maj9 : n_maj7;
     if (seventh_note == 10) return ninth_note && thirteenth_note ? n_thirteen : ninth_note ? n_nine : n_dom7;
-    if (six) return n_six;
+    if (six) return ninth_note && !flat_ninth ? n_six9 : n_six;
     return ninth_note ? n_add9 : n_major;
 }
 
@@ -165,6 +172,7 @@ static inline u32 name_notes(u32 name) {
         case n_dim7: return 0x249;    case n_minmaj7: return 0x889; case n_minadd9: return 0x08d; case n_sus4_7: return 0x4a1;
         case n_maj7s5: return 0x911;  case n_b5: return 0x051;      case n_7b5: return 0x451;     case n_sus2b5: return 0x045;  case n_6sus4: return 0x221;
         case n_thirteen: return 0x615 | 0x80; case n_maj13: return 0xa15 | 0x80; case n_min11: return 0x42d | 0x80; case n_power: return 0x81;
+        case n_six9: return 0x295; case n_maj7s11: return 0x8d1; case n_7b9: return 0x493;
         default: return 1;
     }
 }
@@ -215,6 +223,27 @@ static inline void settle(Chord& c, const Scale* scale = nullptr, u32 degree = 0
     c.name = name_of(c.above, c.count);
 }
 
+// The scale zone in play: the chosen one, or with Scale off and a genre on, the genre's home scale.
+static inline u32 effective_zone(u32 scale_zone, u32 flow) {
+    return !scale_zone && flow >= first_genre && flow < flow_zones ? home_zone[flow - first_genre] : scale_zone;
+}
+static inline bool has_pitch(const Scale& s, u32 pitch_class) {
+    for (u32 i = 0; i < s.size; ++i) if (s.rows[i] == pitch_class) return true;
+    return false;
+}
+// What a root does in the key by its distance from the tonic: 0 the one, 1 two, 2 three, 3 four, 4 five, 5 six, 6 seven.
+static inline u32 job_of(u32 relative) { static const unsigned char jobs[12] = {0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6}; return jobs[relative]; }
+// The modifier the genre in play gives a root: none with no genre, outside the scale, or for a power chord whose perfect fifth is not in the key.
+static inline u32 genre_modifier(u32 scale_zone, u32 key, u32 root_class, u32 flow) {
+    scale_zone = effective_zone(scale_zone, flow);
+    if (flow < first_genre || flow >= flow_zones || scale_zone < 1 || scale_zone > scale_count) return none;
+    const Scale& s = scales[scale_zone - 1];
+    const u32 relative = (root_class + 12 - key) % 12;
+    if (!has_pitch(s, relative)) return none;
+    const u32 m = genres[flow - first_genre][job_of(relative)];
+    return m == power && !has_pitch(s, (relative + 7) % 12) ? none : m;
+}
+
 // The chord for a root pitch class in a Key and a Scale zone (0 off), with a modifier. A root in the scale gets its degree's
 // chord; a root outside it is stacked on a major scale from itself, or on a locrian one for the passing notes (a semitone and a
 // tritone above the key's tonic, and the leading tone), so the right hand alone gets a diminished or borrowed major chord there.
@@ -231,6 +260,7 @@ static inline void settle(Chord& c, const Scale* scale = nullptr, u32 degree = 0
 // and 1 elsewhere.
 static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, u32 flow = 0, u32 previous_root = 12) {
     Chord c = {};
+    scale_zone = effective_zone(scale_zone, flow);
     const u32 relative = (root_class + 12 - key) % 12;
     const Scale* scale = nullptr;
     u32 degree = 0;
@@ -240,10 +270,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
     const bool in_scale = scale != nullptr;
     const bool passing = scale_zone != 0 && !in_scale && (relative == 1 || relative == 6 || relative == 11);
     if (!scale) scale = &scales[passing ? locrian_scale : major_scale];
-    if (modifier == none && flow >= first_genre && flow < flow_zones && in_scale && scale->size == 7) {
-        modifier = genres[flow - first_genre][degree];
-        if (modifier == power && step(*scale, degree, 4) != 7) modifier = none;   // a power chord needs a perfect fifth in the key
-    }
+    if (modifier == none) modifier = genre_modifier(scale_zone, key, root_class, flow);
     // The blues scale's chords are dominant: a major triad on every degree, with the seventh (and ninth) the way a twelve-bar blues has
     // it, not the sus chords that stacking its six notes in thirds would give.
     if (scale == &scales[blues_scale] && in_scale && (modifier == none || modifier == seventh || modifier == ninth || modifier == spice || modifier == add9)) {
@@ -271,6 +298,9 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
             break;
         }
         case power: put(c, 7); break;   // a root and a perfect fifth, whatever the scale
+        case six9: put(c, step(*scale, degree, 2)); put(c, 9); put(c, 14); break;   // the third, sixth and ninth, no fifth
+        case maj7s11: put(c, 4); put(c, 7); put(c, 11); put(c, 18); break;          // lydian major
+        case dom7b9: put(c, 4); put(c, 10); put(c, 13); break;                       // the dominant with its flat nine, no fifth
         case add6: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 5)); break;
         case borrow: {   // the other quality of the same degree: the third flips between major and minor
             const i32 third = step(*scale, degree, 2);
@@ -325,11 +355,17 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
 
 // The chord for the left keys held: a quality (none for no key) and the extensions down, as a mask of Modifier bits. Extensions alone
 // stack on the key's own steps and stay in the scale (Spice alone wins); with a quality they stack on its triad:
-// minor + 7th is m7, major + 7th maj7, major + dominant 7th a dominant seventh, sus4 + 7th 7sus4, diminished + 7th m7b5. The 9th adds
+// the genre in play stays underneath (soul with minor held is m7); minor + 7th is m7, major + 7th maj7, major + dominant 7th a dominant seventh, sus4 + 7th 7sus4, diminished + 7th m7b5. The 9th adds
 // the ninth over the seventh, add9 and add6 add theirs alone, and Spice is the full chord with the thirteenth (eleventh over a minor
 // seventh) in place of the fifth where the quality has one.
 static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quality, u32 extensions, u32 flow = 0, u32 previous_root = 12) {
     const u32 order[6] = {spice, ninth, dom7, seventh, add9, add6};
+    scale_zone = effective_zone(scale_zone, flow);
+    if (!quality && !extensions) return make(scale_zone, key, root_class, none, flow, previous_root);
+    // The genre stays under the held keys: its extension joins theirs and its suspension is the quality when none is held.
+    const u32 g = genre_modifier(scale_zone, key, root_class, flow);
+    if (g == sus2 || g == sus4) { if (!quality) quality = g; }
+    else if (g == seventh || g == ninth || g == add9 || g == add6 || g == dom7) extensions |= 1u << g;
     if (!extensions) return make(scale_zone, key, root_class, quality, flow, previous_root);
     if (!quality) {   // no quality: the extensions stack on the key's own steps, so the chord stays in the scale
         if (extensions >> spice & 1) return make(scale_zone, key, root_class, spice, flow, previous_root);

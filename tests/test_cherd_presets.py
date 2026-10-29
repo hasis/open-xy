@@ -20,12 +20,12 @@ NAMES = re.findall(r'"([^"]*)"', re.search(r'const char\* const names\[\d+\] = \
 PITCH = {'C': 0, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5, 'Gb': 6, 'G': 7, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11}
 SPREAD = {'close': 0, 'open': 1, 'wide': 2, 'bass': 3}
 
-# What each preset should set: key, scale name, spread, Flow (0 off, 1 color, 2 jazz, then pop, soul, gospel, bossa, ambient, blues, rock), Smooth, lead mode.
+# What each preset should set: key, scale name, spread, Flow (0 off, 1 color, 2 jazz, then pop, soul, gospel, bossa, ambient, blues, rock, monk), Smooth, lead mode.
 EXPECTED = {
     'pop-majors': ('C', 'major', 'close', 0, 0, 0),
     'minor-mood': ('A', 'minor', 'close', 0, 0, 0),
     'jazz-smooth': ('C', 'major', 'close', 2, 1, 0),
-    'color-flow': ('C', 'major', 'close', 1, 0, 0),
+    'monk-mood': ('C', 'off', 'close', 10, 0, 0),
     'wide-ballad': ('C', 'major', 'wide', 1, 0, 0),
     'bass-hall': ('C', 'major', 'bass', 0, 0, 0),
     'dorian-groove': ('D', 'dor', 'close', 1, 1, 0),
@@ -42,7 +42,7 @@ EXPECTED = {
 # The chords a preset plays on its key's first, fourth and fifth degrees.
 CHORDS = {
     'pop-majors': ['', '', ''], 'minor-mood': ['-', '-', '-'], 'jazz-smooth': ['^9', '^9', '9'], 'dorian-groove': ['-', '', '-'],
-    'bossa-nova': ['6', '6', '9'], 'nineties-rock': ['5', '5', '5'], 'gospel-hands': ['^9', '^9', 'SUS4'],
+    'bossa-nova': ['6', '6', '9'], 'monk-mood': ['69', '^#11', '7b9'], 'nineties-rock': ['5', '5', '5'], 'gospel-hands': ['^9', '^9', 'SUS4'],
     'blues-twelve-bar': ['', '', ''], 'lydian-lift': ['', '', '^7']}   # Color Flow gives the fifth (C in F lydian) its diatonic seventh, B
 
 

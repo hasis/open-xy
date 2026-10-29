@@ -30,14 +30,14 @@ const i32 dot_diameter = 8, glyph_gap = 6;                                      
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 const char* const sharp_names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};   // when the Key spells with sharps
 // Fakebook symbols: ^ the triangle of a major seventh, - minor, o diminished, O half-diminished, + augmented.
-const char* const names[29] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5"};
-const char* const modifier_names[14] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*", "5"};
+const char* const names[32] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9"};
+const char* const modifier_names[17] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*", "5", "69", "^#11", "7b9"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
 
 const char* const scale_names[35] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
-const char* const flow_names[10] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock"};
+const char* const flow_names[11] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 
 // Letters A to G in rows of 5 bits, top to bottom; and the flat.
@@ -79,6 +79,7 @@ static inline Glyph glyph_of(char c) {
         case '+': return {{0x0, 0x2, 0x7, 0x2, 0x0}, 3};
         case 'm': return {{0x00, 0x00, 0x1a, 0x15, 0x15}, 5};
         case 'M': return {{0x11, 0x1b, 0x15, 0x11, 0x11}, 5};
+        case '#': return {{0x5, 0x7, 0x5, 0x7, 0x5}, 3};
         case '*': return {{0x04, 0x15, 0x0e, 0x15, 0x04}, 5};
         case '~': return {{0x00, 0x08, 0x15, 0x02, 0x00}, 5};
         default: return {{0x00, 0x00, 0x00, 0x00, 0x00}, 3};   // nothing is drawn for a character without a glyph
@@ -121,7 +122,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 packed = input.note_off_serial;
     const u32 root = packed & 0xf, mask = packed >> 4 & 0xfff;
     u32 name = packed >> 16 & 0x1f;
-    if (name > 28) name = 0;
+    if (name > 31) name = 0;
     const u32 target = packed >> 21 & 0xf, held = packed >> 25 & 0xf;   // held: the left key down, its position + 1
     const bool root_sharp = packed >> 29 & 1;                             // the root is spelled with a sharp
     const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
@@ -237,7 +238,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     key_text[k] = 0;
     header(frame, 0, key_text);
     header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale < 35 ? hook_scale : 0]);
-    header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 10 ? flow_zone : 0] : spread_names[spread_zone]);
+    header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 11 ? flow_zone : 0] : spread_names[spread_zone]);
     char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
     header(frame, 3, input.shown[3] == 4 ? (locked ? "lead" : "chord") : to);

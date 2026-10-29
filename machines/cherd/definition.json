@@ -103,7 +103,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -113,7 +113,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -123,17 +123,17 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.25,
+      "flow": 0.2273,
       "smooth": 1.0,
       "drive": 0.15
     },
-    "Color Flow": {
+    "Monk Mood": {
       "key": 0.0417,
-      "scale": 0.0429,
+      "scale": 0.0,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.15,
+      "flow": 0.9545,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -143,7 +143,7 @@
       "spread": 0.625,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.15,
+      "flow": 0.1364,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -153,7 +153,7 @@
       "spread": 0.875,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -163,7 +163,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.15,
+      "flow": 0.1364,
       "smooth": 1.0,
       "drive": 0.15
     },
@@ -173,7 +173,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -183,7 +183,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.25,
+      "flow": 0.2273,
       "smooth": 1.0,
       "drive": 0.15
     },
@@ -193,7 +193,7 @@
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.15,
+      "flow": 0.1364,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -203,7 +203,7 @@
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -213,7 +213,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -223,7 +223,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
-      "flow": 0.05,
+      "flow": 0.0455,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -233,7 +233,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.65,
+      "flow": 0.5909,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -243,7 +243,7 @@
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.55,
+      "flow": 0.5,
       "smooth": 1.0,
       "drive": 0.15
     },
@@ -253,7 +253,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.95,
+      "flow": 0.8636,
       "smooth": 0.0,
       "drive": 0.45
     }
