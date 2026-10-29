@@ -129,7 +129,11 @@ def check_profile(profile):
             fed |= set(listed)
         else:
             require('events' not in patch, 'Only extension hooks name events')
-    require(fed == known, 'Events without a firmware site: ' + ', '.join(sorted(known - fed)))
+    # A fork may give a site to something else (Cherd owns the two live key call sites) and say so in the profile.
+    withheld = profile.get('withheld_events', {})
+    require(isinstance(withheld, dict) and set(withheld) <= known and not set(withheld) & fed and
+            all(isinstance(why, str) and why for why in withheld.values()), 'Invalid withheld events')
+    require(fed | set(withheld) == known, 'Events without a firmware site: ' + ', '.join(sorted(known - fed - set(withheld))))
 
 
 def generate_collection(folder, extensions):

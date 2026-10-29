@@ -98,6 +98,10 @@
       "extension"
     ]
   },
+  "withheld_events": {
+    "input_activity": "Cherd owns the live key-on call site, which no extension hook shares in this fork",
+    "selected_note_off": "Cherd owns the live key-off call site, which no extension hook shares in this fork"
+  },
   "patches": [
     {
       "kind": "heap",
@@ -1194,33 +1198,6 @@
     },
     {
       "kind": "hook",
-      "address": "0x8d594376",
-      "file_offset": "0x1cb5d2",
-      "length": 4,
-      "before": "00e3e109",
-      "symbol": "sdk_extensions_live_note_on",
-      "call": true,
-      "service": "extensions",
-      "events": [
-        "input_activity",
-        "recordable_note_on"
-      ]
-    },
-    {
-      "kind": "hook",
-      "address": "0x8d59420a",
-      "file_offset": "0x1cb466",
-      "length": 4,
-      "before": "00e30b09",
-      "symbol": "sdk_extensions_live_note_off",
-      "call": true,
-      "service": "extensions",
-      "events": [
-        "selected_note_off"
-      ]
-    },
-    {
-      "kind": "hook",
       "address": "0x8d59819c",
       "file_offset": "0x1cf3f8",
       "length": 4,
@@ -1485,6 +1462,24 @@
       "file_offset": "0x1cc98a",
       "length": 4,
       "before": "ffe379fe",
+      "symbol": "sdk_chord_note_end",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d594376",
+      "file_offset": "0x1cb5d2",
+      "length": 4,
+      "before": "00e3e109",
+      "symbol": "sdk_chord_note_start",
+      "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d59420a",
+      "file_offset": "0x1cb466",
+      "length": 4,
+      "before": "00e30b09",
       "symbol": "sdk_chord_note_end",
       "call": true
     },

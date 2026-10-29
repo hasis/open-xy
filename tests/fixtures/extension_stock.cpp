@@ -58,7 +58,6 @@ void forward_on(u32 a0,u32 a1,u32 a2,u32 a3,u32 a4,u32 a5,u32 a6,u32 a7,u32 a8,u
 }
 void accepted_note(u32, u32) {}
 u32 steps_held() { return step_entry; }
-
 void forward_off(u32 a0,u32 a1,u32 a2,u32 a3,u32 a4,const void* e) {
     args[0]=a0; args[1]=a1; args[2]=a2; args[3]=a3; args[4]=a4;
     last_event=e; ++off_calls;
@@ -233,15 +232,5 @@ int main() {
     CHECK(writes==6 && undos==3);
 
     CHECK(!failed);
-    return 0;
-}
-
-// Cherd's note hooks pass every note through to stock when no Cherd track is playing: in this fixture they go straight to the doubles.
-extern "C" u32 sdk_chord_note_start(u32 a0,u32 a1,u32 a2,u32 a3,u32 a4,u32 a5,u32 a6,u32 a7,u32 a8,u32 a9,u32 a10,const void* e) {
-    forward_on(a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,e);
-    return 0;
-}
-extern "C" u32 sdk_chord_note_end(u32 a0,u32 a1,u32 a2,u32 a3,u32 a4,const void* e) {
-    forward_off(a0,a1,a2,a3,a4,e);
     return 0;
 }
