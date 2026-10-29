@@ -20,13 +20,12 @@ NAMES = re.findall(r'"([^"]*)"', re.search(r'const char\* const names\[\d+\] = \
 PITCH = {'C': 0, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5, 'Gb': 6, 'G': 7, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11}
 SPREAD = {'close': 0, 'open': 1, 'wide': 2, 'bass': 3}
 
-# What each preset should set: key, scale name, spread, Flow (0 off, 1 color, 2 jazz), Smooth, lead mode.
+# What each preset should set: key, scale name, spread, Flow (0 off, 1 color, 2 jazz, then pop, soul, gospel, bossa, ambient, blues, rock), Smooth, lead mode.
 EXPECTED = {
     'pop-majors': ('C', 'major', 'close', 0, 0, 0),
     'minor-mood': ('A', 'minor', 'close', 0, 0, 0),
     'jazz-smooth': ('C', 'major', 'close', 2, 1, 0),
     'color-flow': ('C', 'major', 'close', 1, 0, 0),
-    'open-keys': ('C', 'major', 'open', 0, 0, 0),
     'wide-ballad': ('C', 'major', 'wide', 1, 0, 0),
     'bass-hall': ('C', 'major', 'bass', 0, 0, 0),
     'dorian-groove': ('D', 'dor', 'close', 1, 1, 0),
@@ -36,10 +35,14 @@ EXPECTED = {
     'pentatonic-calm': ('C', 'pent', 'open', 0, 0, 0),
     'lead-d-major': ('D', 'major', 'close', 0, 0, 1),
     'lead-bb-dorian': ('Bb', 'dor', 'close', 0, 0, 1),
+    'bossa-nova': ('F', 'major', 'close', 6, 0, 0),
+    'nineties-rock': ('G', 'major', 'close', 9, 0, 0),
+    'gospel-hands': ('C', 'major', 'open', 5, 1, 0),
 }
 # The chords a preset plays on its key's first, fourth and fifth degrees.
 CHORDS = {
     'pop-majors': ['', '', ''], 'minor-mood': ['-', '-', '-'], 'jazz-smooth': ['^9', '^9', '9'], 'dorian-groove': ['-', '', '-'],
+    'bossa-nova': ['6', '6', '9'], 'nineties-rock': ['5', '5', '5'], 'gospel-hands': ['^9', '^9', 'SUS4'],
     'blues-twelve-bar': ['', '', ''], 'lydian-lift': ['', '', '^7']}   # Color Flow gives the fifth (C in F lydian) its diatonic seventh, B
 
 
@@ -70,8 +73,8 @@ class CherdPresets(unittest.TestCase):
     def test_the_hook_still_decodes_the_controls_as_the_fixture_does(self):
         for line in ("u32 twelfths(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 12) >> 15; }",
                      "u32 eighths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 28; }",
-                     "u32 thirds(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 3) >> 15; }",
-                     "lead_mode(u32 track) { return control(track, kMode) >= 0x40000000; }"):
+                     "lead_mode(u32 track) { return control(track, kMode) >= 0x40000000; }",
+                     "const u32 flow = chord_logic::flow_zone_of(control(track, kFlow));"):
             self.assertIn(line, PROBE)
         self.assertIn('const u32 kKey = 0, kScale = 1, kSpread = 2, kTarget = 3, kMode = 4, kFlow = 5, kSmooth = 6;', PROBE)
         definition = json.loads((ROOT / 'machines/cherd/definition.json').read_text())

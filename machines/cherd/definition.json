@@ -62,7 +62,7 @@
     {
       "id": "flow",
       "label": "Flow",
-      "default": 0.0,
+      "default": 0.05,
       "mapping": {
         "kind": "linear",
         "minimum": 0,
@@ -103,7 +103,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -113,7 +113,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -123,7 +123,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.8333,
+      "flow": 0.25,
       "smooth": 1.0,
       "drive": 0.15
     },
@@ -133,17 +133,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.5,
-      "smooth": 0.0,
-      "drive": 0.15
-    },
-    "Open Keys": {
-      "key": 0.0417,
-      "scale": 0.0429,
-      "spread": 0.375,
-      "target": 0.0,
-      "mode": 0.0,
-      "flow": 0.1667,
+      "flow": 0.15,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -153,7 +143,7 @@
       "spread": 0.625,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.5,
+      "flow": 0.15,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -163,17 +153,17 @@
       "spread": 0.875,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
     },
     "Dorian Groove": {
       "key": 0.2083,
-      "scale": 0.1000,
+      "scale": 0.1,
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.5,
+      "flow": 0.15,
       "smooth": 1.0,
       "drive": 0.15
     },
@@ -183,7 +173,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -193,7 +183,7 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.8333,
+      "flow": 0.25,
       "smooth": 1.0,
       "drive": 0.15
     },
@@ -203,7 +193,7 @@
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.5,
+      "flow": 0.15,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -213,7 +203,7 @@
       "spread": 0.375,
       "target": 0.0,
       "mode": 0.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
     },
@@ -223,19 +213,49 @@
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
     },
     "Lead Bb Dorian": {
       "key": 0.875,
-      "scale": 0.1000,
+      "scale": 0.1,
       "spread": 0.125,
       "target": 0.0,
       "mode": 1.0,
-      "flow": 0.1667,
+      "flow": 0.05,
       "smooth": 0.0,
       "drive": 0.15
+    },
+    "Bossa Nova": {
+      "key": 0.9583,
+      "scale": 0.0429,
+      "spread": 0.125,
+      "target": 0.0,
+      "mode": 0.0,
+      "flow": 0.65,
+      "smooth": 0.0,
+      "drive": 0.15
+    },
+    "Gospel Hands": {
+      "key": 0.0417,
+      "scale": 0.0429,
+      "spread": 0.375,
+      "target": 0.0,
+      "mode": 0.0,
+      "flow": 0.55,
+      "smooth": 1.0,
+      "drive": 0.15
+    },
+    "Nineties Rock": {
+      "key": 0.125,
+      "scale": 0.0429,
+      "spread": 0.125,
+      "target": 0.0,
+      "mode": 0.0,
+      "flow": 0.95,
+      "smooth": 0.0,
+      "drive": 0.45
     }
   },
   "resources": {

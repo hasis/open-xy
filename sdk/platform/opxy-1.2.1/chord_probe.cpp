@@ -57,7 +57,6 @@ volatile u32 debug_word[16];    // the last note start on each Cherd track: note
 i32 control(u32 track, u32 index) { return stock<i32(u32, u32, u32, u32)>(kParameter)(kParameterState, track, index, 1); }
 u32 twelfths(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 12) >> 15; }
 u32 eighths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 28; }
-u32 thirds(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 3) >> 15; }
 // Lead mode (the Mode control at or past half): the keyboard plays single notes locked to the scale instead of chords.
 bool lead_mode(u32 track) { return control(track, kMode) >= 0x40000000; }
 bool chord_track(u32 track) { return track < 16 && track_engine(track) == kChordEngine; }
@@ -107,7 +106,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                 if (root_pitch < 0 || root_pitch > 127) return 0;
                 v.note[v.count++] = root_pitch;
             } else {
-                const u32 flow = thirds(control(track, kFlow));
+                const u32 flow = chord_logic::flow_zone_of(control(track, kFlow));
                 const u32 last_root = previous_count[track] ? previous_root[track] : 12;
                 if (static_cast<u32>(root_pitch) % 12 != last_root) flow_from[track] = last_root;
                 chord = chord_logic::make(scale_zone, key_pc, static_cast<u32>(root_pitch) % 12,
@@ -207,13 +206,13 @@ extern "C" u32 sdk_chord_probe(u32 track) {
 
 // What the display reads in place of the stock note-start counter, so the screen shows what the hook uses: the Scale (6 bits: five below the top, the sixth in the lowest bit) and
 // Key (4 bits) controls, and in the top bit whether the Key is spelled with a sharp, the gate the last note start took (4 bits: 1 not a key, 3 left key, 4 right key), its note (8 bits),
-// the Spread zone (2 bits), whether Smooth is on (1 bit), the Flow zone (2 bits) and whether lead mode is on (1 bit).
+// the Spread zone (2 bits), whether Smooth is on (1 bit), the Flow zone (4 bits: two below the lead bit, two in bits 1 and 2) and whether lead mode is on (1 bit).
 extern "C" u32 sdk_chord_debug(u32 track) {
     if (!chord_track(track)) return 0;
     const u32 scale = chord_logic::scale_zone_of(control(track, kScale));
     return ((scale & 0x1f) << 26) | (scale >> 5) | (chord_logic::key_of_zone(twelfths(control(track, kKey))) << 4) | (((debug_word[track] >> 8) & 0xf) << 8) |
            ((debug_word[track] & 0xff) << 12) | ((eighths(control(track, kSpread)) >> 1) << 20) |
-           ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | (thirds(control(track, kFlow)) << 23) | (lead_mode(track) ? 1u << 25 : 0u) |
+           ((control(track, kSmooth) >= 0x40000000 ? 1u : 0u) << 22) | ((chord_logic::flow_zone_of(control(track, kFlow)) & 3) << 23) | ((chord_logic::flow_zone_of(control(track, kFlow)) >> 2) << 1) | (lead_mode(track) ? 1u << 25 : 0u) |
            (chord_logic::spelled_sharp(chord_logic::scale_zone_of(control(track, kScale)), chord_logic::key_of_zone(twelfths(control(track, kKey))), chord_logic::key_of_zone(twelfths(control(track, kKey)))) ? 1u << 31 : 0u);
 }
 

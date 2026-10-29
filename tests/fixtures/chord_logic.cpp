@@ -82,6 +82,26 @@ int main() {
     expect("C# spice jazz, outside the key, is a triad", 1, 0, 1, spice, n_dim, {3, 6}, 2);
     expect("C spice resolving from G", 1, 0, 0, spice, n_maj13, {4, 11, 14, 21}, 2, 7);
     expect("Dm spice resolving from A", 1, 0, 2, spice, n_min11, {3, 10, 14, 17}, 1, 9);
+    // The genres (Flow 3 to 8) dress each degree of a seven-note scale with a flavour of their own; a left key still wins.
+    expect("pop I", 1, 0, 0, none, n_add9, {4, 7, 14}, 3);
+    expect("pop V", 1, 0, 7, none, n_major, {4, 7}, 3);
+    expect("soul I", 1, 0, 0, none, n_maj7, {4, 7, 11}, 4);
+    expect("soul V", 1, 0, 7, none, n_dom7, {4, 7, 10}, 4);
+    expect("soul vii stays diminished", 1, 0, 11, none, n_dim, {3, 6}, 4);
+    expect("gospel V is suspended", 1, 0, 7, none, n_sus4, {5, 7}, 5);
+    expect("gospel ii", 1, 0, 2, none, n_min9, {3, 7, 10, 14}, 5);
+    expect("gospel iii has no flat ninth", 1, 0, 4, none, n_min7, {3, 7, 10}, 5);
+    expect("bossa I is a sixth", 1, 0, 0, none, n_six, {4, 7, 9}, 6);
+    expect("bossa V is a ninth", 1, 0, 7, none, n_nine, {4, 7, 10, 14}, 6);
+    expect("ambient ii", 1, 0, 2, none, n_sus2, {2, 7}, 7);
+    expect("blues IV", 1, 0, 5, none, n_dom7, {4, 7, 10}, 8);
+    expect("blues ii is plain", 1, 0, 2, none, n_minor, {3, 7}, 8);
+    expect("rock I is a power chord", 1, 0, 0, none, n_power, {7}, 9);
+    expect("rock IV is a power chord", 1, 0, 5, none, n_power, {7}, 9);
+    expect("rock vi is a minor triad", 1, 0, 9, none, n_minor, {3, 7}, 9);
+    expect("a left key beats the genre", 1, 0, 0, seventh, n_maj7, {4, 7, 11}, 8);
+    expect("a genre needs a seven-note scale", 12, 0, 0, none, n_sus4_7, {5, 10}, 8);   // the minor pentatonic chord, as with Flow off
+    expect("minor pentatonic with Flow off", 12, 0, 0, none, n_sus4_7, {5, 10}, 0);
     // Another key and scale: G major, D is the V; C minor, Eb is the III.
     expect("G major V", 1, 7, 2, none, n_major, {4, 7});
     expect("C minor i", 2, 0, 0, none, n_minor, {3, 7});

@@ -11,7 +11,6 @@ using opxy::u32;
 // These mirror chord_probe.cpp's decoders; tests/test_cherd_presets.py checks the originals still read the same.
 static u32 twelfths(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 12) >> 15; }
 static u32 eighths(i32 value) { return value < 0 ? 0 : static_cast<u32>(value) >> 28; }
-static u32 thirds(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * 3) >> 15; }
 
 int main(int argc, char** argv) {
     if (argc != 9) return 2;
@@ -21,7 +20,7 @@ int main(int argc, char** argv) {
         control[i] = static_cast<i32>(q15 >= 32767 ? 0x7fffffff : (q15 << 16) | 0x8000);   // a Q15 default widened to a control word
     }
     const u32 key = key_of_zone(twelfths(control[0])), scale = scale_zone_of(control[1]);
-    const u32 spread = eighths(control[2]) >> 1, mode = control[4] >= 0x40000000, flow = thirds(control[5]), smooth = control[6] >= 0x40000000;
+    const u32 spread = eighths(control[2]) >> 1, mode = control[4] >= 0x40000000, flow = flow_zone_of(control[5]), smooth = control[6] >= 0x40000000;
     std::printf("key=%u scale=%u spread=%u flow=%u smooth=%u lead=%u\n", key, scale, spread, flow, smooth, mode);
     const u32 degrees[3] = {0, 5, 7};
     for (u32 d : degrees) {

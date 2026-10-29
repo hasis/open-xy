@@ -9,9 +9,24 @@ namespace chord_logic {
 using opxy::i32;
 using opxy::u32;
 
-enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice };
+enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice, power };   // power: genres only, no left key
 // The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
 const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
+
+// The Flow control is a genre picker: off, then color and jazz (which colour each chord by where it came from, in make below), then
+// genres that dress every scale degree with a flavour of their own. A genre is the modifier its degrees get when no left key is held,
+// first to seventh degree, on a seven-note scale: the scale says which notes are in, the genre what to do with them.
+const u32 flow_zones = 10;   // 0 off, 1 color, 2 jazz, then the genres below, in order
+const u32 first_genre = 3;
+const u32 genres[flow_zones - first_genre][7] = {
+    {add9, none, none, add9, none, none, none},                        // pop: open triads with a ninth on the one and the four
+    {seventh, seventh, seventh, seventh, seventh, seventh, none},      // soul: a seventh chord on every degree
+    {ninth, ninth, seventh, ninth, sus4, ninth, seventh},              // gospel: ninths, and the five suspended
+    {add6, seventh, seventh, add6, ninth, seventh, seventh},           // bossa: sixths on the one and four, a ninth on the five
+    {add9, sus2, sus2, add9, sus4, sus2, none},                        // ambient: suspended and open
+    {dom7, none, none, dom7, dom7, none, none},                        // blues: dominant sevenths on the one, four and five
+    {power, none, none, power, power, none, none}};                    // rock: power chords on the one, four and five, triads on the rest
+static inline u32 flow_zone_of(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * flow_zones) >> 15; }
 
 // Lead mode: the whole keyboard plays single notes locked to the scale, for lead lines. Its 14 white keys are scale degrees, the key under C
 // always the tonic, so the finger pattern is the same in every Key and with Key C and a major scale it is exactly the white keys. Each black key
@@ -51,7 +66,7 @@ const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes int
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
-                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11 };
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11, n_power };
 
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
@@ -77,6 +92,7 @@ static inline u32 name_of(const i32* above, u32 count) {
         else if (o == 17) eleventh_note = true;
         else if (o == 21) thirteenth_note = true;
     }
+    if (!third && !second && !fourth && fifth == 7 && count == 1) return n_power;   // a root and a fifth
     if (!third) return second ? (fifth == 6 ? n_sus2b5 : n_sus2) : fourth ? (seventh_note == 10 ? n_sus4_7 : sixth_or_augmented == 9 && !fifth ? n_6sus4 : n_sus4) : n_major;
     bool six = false;
     if (sixth_or_augmented == 8 && !fifth) fifth = 8;   // a lone 8 is an augmented fifth
@@ -133,7 +149,7 @@ static inline u32 name_notes(u32 name) {
         case n_six: return 0x291;     case n_min6: return 0x289;    case n_nine: return 0x495 | 0x0;  case n_m7b5: return 0x449;
         case n_dim7: return 0x249;    case n_minmaj7: return 0x889; case n_minadd9: return 0x08d; case n_sus4_7: return 0x4a1;
         case n_maj7s5: return 0x911;  case n_b5: return 0x051;      case n_7b5: return 0x451;     case n_sus2b5: return 0x045;  case n_6sus4: return 0x221;
-        case n_thirteen: return 0x615 | 0x80; case n_maj13: return 0xa15 | 0x80; case n_min11: return 0x42d | 0x80;
+        case n_thirteen: return 0x615 | 0x80; case n_maj13: return 0xa15 | 0x80; case n_min11: return 0x42d | 0x80; case n_power: return 0x81;
         default: return 1;
     }
 }
@@ -209,6 +225,10 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
     const bool in_scale = scale != nullptr;
     const bool passing = scale_zone != 0 && !in_scale && (relative == 1 || relative == 6 || relative == 11);
     if (!scale) scale = &scales[passing ? locrian_scale : major_scale];
+    if (modifier == none && flow >= first_genre && flow < flow_zones && in_scale && scale->size == 7) {
+        modifier = genres[flow - first_genre][degree];
+        if (modifier == power && step(*scale, degree, 4) != 7) modifier = none;   // a power chord needs a perfect fifth in the key
+    }
     // The blues scale's chords are dominant: a major triad on every degree, with the seventh (and ninth) the way a twelve-bar blues has
     // it, not the sus chords that stacking its six notes in thirds would give.
     if (scale == &scales[blues_scale] && in_scale && (modifier == none || modifier == seventh || modifier == ninth || modifier == spice || modifier == add9)) {
@@ -235,6 +255,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
             else { put(c, step(*scale, degree, 2)); put(c, fifth); }
             break;
         }
+        case power: put(c, 7); break;   // a root and a perfect fifth, whatever the scale
         case add6: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 5)); break;
         case borrow: {   // the other quality of the same degree: the third flips between major and minor
             const i32 third = step(*scale, degree, 2);
@@ -245,7 +266,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished; a major or dominant
                          // chord with a natural thirteenth takes it and a minor one with a perfect eleventh takes that, both without the fifth
             u32 level = 3;
-            if (flow) {
+            if (flow == 1 || flow == 2) {
                 const bool resolves = previous_root < 12 && (previous_root + 12 - root_class) % 12 == 7;
                 if (!in_scale) level = resolves ? 3 : 0;
                 else if (scale->size == 7) level = degree == 4 || resolves ? 3 : degree == 3 ? 2 : degree == 1 || degree == 5 ? 1 : 0;
@@ -321,6 +342,12 @@ static inline void sort_up(i32* tones, u32 n) {
 // lifts every extension and doubles a triad's fifth an octave up, so the gaps between neighbours stay within an octave; bass (3) is wide with the
 // root an octave under the key pressed, added by the caller and never inverted. Returns how many tones.
 static inline u32 spread_tones(i32* tones, u32 n, u32 spread) {
+    if (n == 2) {   // a power chord, a root and a fifth: it opens by adding the root's octave and, wide, the fifth above it
+        if (spread >= 1) tones[n++] = 12;
+        if (spread >= 2) tones[n++] = tones[1] + 12;
+        sort_up(tones, n);
+        return n;
+    }
     if (spread >= 1 && n >= 2) tones[1] += 12;
     if (spread >= 2) {
         for (u32 i = 3; i < n; ++i) tones[i] += 12;

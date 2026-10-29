@@ -30,14 +30,14 @@ const i32 dot_diameter = 8, glyph_gap = 6;                                      
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 const char* const sharp_names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};   // when the Key spells with sharps
 // Fakebook symbols: ^ the triangle of a major seventh, - minor, o diminished, O half-diminished, + augmented.
-const char* const names[28] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11"};
-const char* const modifier_names[13] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*"};
+const char* const names[29] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5"};
+const char* const modifier_names[14] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*", "5"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
 
 const char* const scale_names[35] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
-const char* const flow_names[3] = {"off", "color", "jazz"};
+const char* const flow_names[10] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 
 // Letters A to G in rows of 5 bits, top to bottom; and the flat.
@@ -121,7 +121,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const u32 packed = input.note_off_serial;
     const u32 root = packed & 0xf, mask = packed >> 4 & 0xfff;
     u32 name = packed >> 16 & 0x1f;
-    if (name > 27) name = 0;
+    if (name > 28) name = 0;
     const u32 target = packed >> 21 & 0xf, held = packed >> 25 & 0xf;   // held: the left key down, its position + 1
     const bool root_sharp = packed >> 29 & 1;                             // the root is spelled with a sharp
     const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
@@ -229,7 +229,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // Under the knobs, from what the hook itself reads, so the screen cannot disagree with the chords: the Key's note name, the
     // Scale's name (or Smooth's state while that encoder shows Smooth), the Spread zone and the Target track.
     const u32 w = input.note_serial;
-    const u32 hook_scale = (w >> 26 & 0x1f) | (w & 1) << 5, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = w >> 23 & 3;
+    const u32 hook_scale = (w >> 26 & 0x1f) | (w & 1) << 5, hook_key = w >> 4 & 0xf, spread_zone = w >> 20 & 3, smooth = w >> 22 & 1, flow_zone = (w >> 23 & 3) | (w >> 1 & 3) << 2;
     // The Key's name.
     char key_text[8];
     u32 k = 0;
@@ -237,7 +237,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     key_text[k] = 0;
     header(frame, 0, key_text);
     header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale < 35 ? hook_scale : 0]);
-    header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 3 ? flow_zone : 0] : spread_names[spread_zone]);
+    header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 10 ? flow_zone : 0] : spread_names[spread_zone]);
     char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
     header(frame, 3, input.shown[3] == 4 ? (locked ? "lead" : "chord") : to);
