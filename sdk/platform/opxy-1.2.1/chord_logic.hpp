@@ -12,6 +12,21 @@ using opxy::u32;
 enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice, power };   // power: genres only, no left key
 // The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
 const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
+// Held together, the left keys add up: a quality (the triad's base) is one key, the latest held; an extension adds notes and any number
+// of them can be down.
+static inline bool is_quality(u32 m) { return m == major || m == minor || m == dim || m == sus2 || m == sus4 || m == borrow; }
+// The extensions among the left keys down (bit per key, from the first), as a mask of Modifier bits.
+static inline u32 extensions_of(u32 down) {
+    u32 e = 0;
+    for (u32 k = 0; k < 12; ++k) if ((down >> k & 1) && !is_quality(left_modifier[k])) e |= 1u << left_modifier[k];
+    return e;
+}
+// 1 + the position of the highest quality key down, 0 for none: who takes over when the latest quality key comes up.
+static inline u32 quality_key_of(u32 down) {
+    u32 found = 0;
+    for (u32 k = 0; k < 12; ++k) if ((down >> k & 1) && is_quality(left_modifier[k])) found = k + 1;
+    return found;
+}
 
 // The Flow control is a genre picker: off, then color and jazz (which colour each chord by where it came from, in make below), then
 // genres that dress every scale degree with a flavour of their own. A genre is the modifier its degrees get when no left key is held,
@@ -305,6 +320,45 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         }
     }
     settle(c, in_scale ? scale : nullptr, degree);
+    return c;
+}
+
+// The chord for the left keys held: a quality (none for no key) and the extensions down, as a mask of Modifier bits. Extensions alone
+// stack on the key's own steps and stay in the scale (Spice alone wins); with a quality they stack on its triad:
+// minor + 7th is m7, major + 7th maj7, major + dominant 7th a dominant seventh, sus4 + 7th 7sus4, diminished + 7th m7b5. The 9th adds
+// the ninth over the seventh, add9 and add6 add theirs alone, and Spice is the full chord with the thirteenth (eleventh over a minor
+// seventh) in place of the fifth where the quality has one.
+static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quality, u32 extensions, u32 flow = 0, u32 previous_root = 12) {
+    const u32 order[6] = {spice, ninth, dom7, seventh, add9, add6};
+    if (!extensions) return make(scale_zone, key, root_class, quality, flow, previous_root);
+    if (!quality) {   // no quality: the extensions stack on the key's own steps, so the chord stays in the scale
+        if (extensions >> spice & 1) return make(scale_zone, key, root_class, spice, flow, previous_root);
+        Chord c = {};
+        for (u32 i = 1; i < 6; ++i)
+            if (extensions >> order[i] & 1) {
+                const Chord part = make(scale_zone, key, root_class, order[i]);
+                for (u32 k = 0; k < part.count; ++k) put(c, part.above[k]);
+            }
+        settle(c);
+        return c;
+    }
+    const Chord base = make(scale_zone, key, root_class, quality);
+    if (base.count < 2) return base;
+    const i32 third = base.above[0], fifth = base.above[1];
+    const bool sus = third == 2 || third == 5;
+    // The seventh is the key's own when the quality agrees with the key's third there; otherwise (or on a dominant seventh) a fixed one.
+    const Chord diatonic = make(scale_zone, key, root_class, seventh);
+    const i32 seventh_note = (extensions >> dom7 & 1) ? 10 : diatonic.count >= 3 && diatonic.above[0] == third ? diatonic.above[2] : third != 4 ? 10 : 11;
+    const bool full = (extensions >> spice & 1) != 0, nine = full || (extensions >> ninth & 1);
+    const bool upper = !sus && fifth == 7 && ((third == 4 && (seventh_note == 10 || seventh_note == 11)) || third == 3);
+    Chord c = {};
+    put(c, third);
+    if (!(full && upper)) put(c, fifth);
+    if (nine || (extensions >> seventh & 1) || (extensions >> dom7 & 1)) put(c, seventh_note);
+    if ((nine && fifth != 6) || (extensions >> add9 & 1)) put(c, 14);
+    if (extensions >> add6 & 1) put(c, 9);
+    if (full && upper) put(c, third == 4 ? 21 : 17);
+    settle(c);
     return c;
 }
 

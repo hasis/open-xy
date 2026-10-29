@@ -43,6 +43,7 @@ typedef u32 NoteEnd(u32, u32, u32, u32, u32, u32);
 struct Held { unsigned char kind, to, count, key; unsigned char play[8]; };   // kind 1: chord (the notes that sound), 2: modifier key
 volatile Held held[16][24];
 volatile u32 last_flavor[16];   // 1 + position of the left key picked most recently and still down, 0 for none
+volatile u32 last_quality[16];   // 1 + position of the quality key (major, minor, dim, sus, borrow) picked most recently and still down
 volatile u32 flavor_down[16];   // bit per left key down
 volatile u32 root_class[16];    // the last chord's root pitch class and name, for the display
 volatile u32 chord_name[16];
@@ -92,6 +93,7 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
             held[track][key].key = static_cast<unsigned char>(key);
             flavor_down[track] |= 1u << key;
             last_flavor[track] = key + 1;
+            if (chord_logic::is_quality(chord_logic::left_modifier[key])) last_quality[track] = key + 1;
             return 0;
         }
         if (gate == 4) {
@@ -109,9 +111,9 @@ extern "C" u32 sdk_chord_note_start(u32 context, u32 track, u32 note, u32 a3, u3
                 const u32 flow = chord_logic::flow_zone_of(control(track, kFlow));
                 const u32 last_root = previous_count[track] ? previous_root[track] : 12;
                 if (static_cast<u32>(root_pitch) % 12 != last_root) flow_from[track] = last_root;
-                chord = chord_logic::make(scale_zone, key_pc, static_cast<u32>(root_pitch) % 12,
-                                          last_flavor[track] ? chord_logic::left_modifier[last_flavor[track] - 1] : static_cast<u32>(chord_logic::none),
-                                          flow, flow_from[track]);
+                chord = chord_logic::make_held(scale_zone, key_pc, static_cast<u32>(root_pitch) % 12,
+                                               last_quality[track] ? chord_logic::left_modifier[last_quality[track] - 1] : static_cast<u32>(chord_logic::none),
+                                               chord_logic::extensions_of(flavor_down[track]), flow, flow_from[track]);
                 i32 before[8];
                 for (u32 i = 0; i < 8; ++i) before[i] = static_cast<i32>(previous_notes[track][i]);
                 v = chord_logic::voice(root_pitch, chord, eighths(control(track, kSpread)) >> 1, control(track, kSmooth) >= 0x40000000, before,
@@ -165,6 +167,7 @@ extern "C" u32 sdk_chord_note_end(u32 context, u32 track, u32 note, u32 a3, u32 
             if (held[track][key].kind == 2) {   // a modifier key coming up: it was never played, so nothing to end
                 held[track][key].kind = 0;
                 flavor_down[track] &= ~(1u << key);
+                if (last_quality[track] == key + 1) last_quality[track] = chord_logic::quality_key_of(flavor_down[track]);
                 if (last_flavor[track] == key + 1) {   // fall back to the highest left key still down
                     u32 next = 0;
                     for (u32 k = 0; k < 12; ++k)

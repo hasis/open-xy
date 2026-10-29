@@ -25,6 +25,25 @@ void expect(const char* what, u32 scale, u32 key, u32 root, u32 modifier, u32 na
 }
 
 int main() {
+    {   // accumulation: left keys add up
+        auto held = [](u32 q, u32 e, u32 root) { return make_held(1, 0, root, q, e); };
+        const u32 s7 = 1u << seventh, n9 = 1u << ninth, a6 = 1u << add6, a9 = 1u << add9;
+        auto is = [&](const char* what, Chord c, u32 name) { if (c.name != name) { std::fprintf(stderr, "FAIL %s: name %u\n", what, c.name); ++failures; } };
+        is("minor+7 = m7", held(minor, s7, 0), n_min7);
+        is("major+7 = maj7", held(major, s7, 0), n_maj7);
+        is("major+dom7+7 = 7", held(major, (1u << dom7) | s7, 0), n_dom7);
+        is("sus4+7", held(sus4, s7, 0), n_sus4_7);
+        is("dim+7 = m7b5", held(dim, s7, 0), n_m7b5);
+        is("minor+9 = m9", held(minor, n9, 0), n_min9);
+        is("7+9 on Dm stays in key", held(none, s7 | n9, 2), n_min9);
+        is("7 + add6 on C", held(none, s7 | a6, 0), n_maj7);
+        for (u32 root : {0u, 2u, 4u, 5u, 7u, 9u, 11u}) {   // a no-quality stack on a scale root never leaves C major
+            const Chord c = held(none, s7 | a9 | a6, root);
+            for (u32 k = 0; k < c.count; ++k)
+                if (!((0xAB5u >> ((root + c.above[k]) % 12)) & 1)) { std::fprintf(stderr, "FAIL stack leaves key root %u\n", root); ++failures; }
+        }
+        is("none", held(none, 0, 0), n_major);
+    }
     // The right hand alone, C major: C Dm Em F G Am Bdim.
     expect("C", 1, 0, 0, none, n_major, {4, 7});
     expect("Dm", 1, 0, 2, none, n_minor, {3, 7});
