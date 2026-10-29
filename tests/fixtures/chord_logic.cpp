@@ -72,12 +72,14 @@ int main() {
     expect("Bm7b5 spice", 1, 0, 11, spice, n_m7b5, {3, 6, 10});
     // Spice with Flow on follows the chord's job: the fifth and a resolution get everything, the tonic and fourth a ninth chord,
     // the rest a seventh.
-    expect("C spice jazz", 1, 0, 0, spice, n_maj9, {4, 7, 11, 14}, 2);
+    expect("C spice jazz at rest is a triad", 1, 0, 0, spice, n_major, {4, 7}, 2);
     expect("F spice jazz", 1, 0, 5, spice, n_maj9, {4, 7, 11, 14}, 2);
     expect("G spice jazz", 1, 0, 7, spice, n_thirteen, {4, 10, 14, 21}, 2);
     expect("Dm spice jazz", 1, 0, 2, spice, n_min7, {3, 7, 10}, 2);
-    expect("Em spice jazz", 1, 0, 4, spice, n_min7, {3, 7, 10}, 1);
+    expect("Em spice jazz is a triad", 1, 0, 4, spice, n_minor, {3, 7}, 2);
     expect("Am spice color", 1, 0, 9, spice, n_min7, {3, 7, 10}, 1);
+    expect("Bdim spice color is a triad", 1, 0, 11, spice, n_dim, {3, 6}, 1);
+    expect("C# spice jazz, outside the key, is a triad", 1, 0, 1, spice, n_dim, {3, 6}, 2);
     expect("C spice resolving from G", 1, 0, 0, spice, n_maj13, {4, 11, 14, 21}, 2, 7);
     expect("Dm spice resolving from A", 1, 0, 2, spice, n_min11, {3, 10, 14, 17}, 1, 9);
     // Another key and scale: G major, D is the V; C minor, Eb is the III.
