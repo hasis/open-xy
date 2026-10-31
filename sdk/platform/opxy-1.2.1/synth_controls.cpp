@@ -1,7 +1,8 @@
 // Stock OS 1.2.1 instrument-track encoders for synths with alternate controls.
-// Both hooks replace a CALL.A of a C function, so stock calls them with the C
+// Each hook replaces a CALL.A of a C function, so stock calls it with the C
 // ABI. A press of an owned synth's encoder selects the position's next
-// parameter; a turn edits the selected one, an enum one choice per detent. Everything else reaches stock as before.
+// parameter; a turn edits the selected one, an enum one choice per detent; the
+// track menu's scramble also randomizes the alternates. Everything else reaches stock as before.
 #include "synth_controls.hpp"
 #include <opxy/effect.hpp>
 #include "stock.hpp"
@@ -10,6 +11,7 @@ extern "C" {
 void sdk_synth_press(opxy::u32) __asm__("sdk_synth_press");
 opxy::u32 sdk_synth_turn(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_synth_turn");
 opxy::u32 sdk_effect_turn(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_effect_turn");
+opxy::u32 sdk_synth_scramble(opxy::u32, opxy::u32, opxy::u32, opxy::i32) __asm__("sdk_synth_scramble");
 const char* sdk_fx_title(opxy::u32, opxy::u32) __asm__("sdk_fx_title");
 const char* sdk_synth_title(opxy::u32, opxy::u32) __asm__("sdk_synth_title");
 }
@@ -68,10 +70,13 @@ const SynthControls* machine(u32 track, Track*& t) {
     return m;
 }
 
+// The owned synth on instrument track 0..7, or null.
+const SynthControls* synth(u32 track) { return track < kTracks ? owned(track_engine(track)) : nullptr; }
+
 // The owned synth on instrument track 0..7, or the owned effect on send track
 // 14 or 15: the machines whose parameters stock edits by slot.
 const SynthControls* editor(u32 track) {
-    if (track < kTracks) return owned(track_engine(track));
+    if (track < kTracks) return synth(track);
     return track == 14 || track == 15 ? owned(track_engine(track), true) : nullptr;
 }
 
@@ -161,6 +166,11 @@ u32 sdk_param_steps(u32 track, u32 index, u32* scale) {
         *scale = 1;
         return m->steps[index];
     }
+    // Stock's step table covers a send's four shown positions only, so a turn
+    // would not move an owned effect's continuous slots 4..7: answer
+    // "continuous" (-1) with scale left at its preset (tested on hardware).
+    if (m && index >= opxy::page_controls && (track == kSendTracks || track == kSendTracks + 1))
+        return 0xffffffffu;
     return stock<u32(u32, u32, u32*)>(0x8c0b2468)(track, index, scale);
 }
 
@@ -179,6 +189,11 @@ u32 sdk_synth_turn(u32 project, u32 track, u32 index, u32 event) {
     const SynthControls* m = index < opxy::page_controls ? machine(track, t) : nullptr;
     if (m) {
         index = t->slots[index];
+        // An absent slot (an empty placeholder) turns nothing: stock gets a turn of no detents.
+        if (event && index < opxy::parameter_slots && (m->absent & (1u << index))) {
+            const opxy::i32 still[3] = {0, 0, 0};
+            return stock<u32(u32, u32, u32, const opxy::i32*)>(0x8d5ad5bc)(project, track, index, still);
+        }
         if (event && (m->continuous & (1u << index)) && fine_turn) {
             // Stock consumes all three words synchronously; keep detents and
             // acceleration intact for its parameter-lock/quantized paths.
@@ -208,11 +223,35 @@ u32 sdk_effect_turn(u32 project, u32 track, u32 index, u32 event) {
 // 8d53b636: the send page sets each position's value text (stock's "%02i" of
 // the word) with 0x8d6011f0(widget, text). An owned effect on a send track may
 // name the value instead; the text is copied before this returns.
+// The page then draws its bars from the vector at [P5 + 4]. While any position
+// shows an alternate, the call for position 0 returns a stand-in vector of the
+// shown words, which the hook stub puts in P5 for the rest of that draw, so the
+// bars follow the alternates too. Zero keeps stock's vector, which is never written.
+namespace {
+struct ShownVector { u32 allocator, begin, end, capacity; };
+opxy::i32 shown_words[opxy::parameter_slots];
+ShownVector shown_vector;
+}
 u32 sdk_fx_value_text(u32 widget, const char* text, u32 index, opxy::i32 value) {
     static char caption[16];
     Track* t;
     const u32 track = selected_track();
     const SynthControls* m = index < opxy::page_controls ? send_effect(track, t) : nullptr;
+    u32 stand_in = 0;
+    if (m && index == 0) {
+        bool alternate = false;
+        for (u32 i = 0; i < opxy::page_controls; ++i) {
+            const opxy::i32 word = current_value(track, t->slots[i]);
+            shown_words[i] = shown_words[i + opxy::page_controls] = word;
+            alternate = alternate || t->slots[i] != i;
+        }
+        if (alternate) {
+            shown_vector.allocator = 0;
+            shown_vector.begin = static_cast<u32>(reinterpret_cast<Address>(shown_words));
+            shown_vector.end = shown_vector.capacity = shown_vector.begin + sizeof(shown_words);
+            stand_in = static_cast<u32>(reinterpret_cast<Address>(&shown_vector));
+        }
+    }
     if (m) {
         // A position showing an alternate reads its current value.
         const u32 slot = t->slots[index];
@@ -228,8 +267,10 @@ u32 sdk_fx_value_text(u32 widget, const char* text, u32 index, opxy::i32 value) 
             text = caption;
         }
     }
-    return stock<u32(u32, const char*)>(0x8d6011f0)(widget, text);
+    stock<u32(u32, const char*)>(0x8d6011f0)(widget, text);
+    return stand_in;
 }
+
 
 // 8d53b642: the send page names each position through the effect record's
 // parameter-name callback (0x8d506c90). An owned effect's position names its
@@ -241,6 +282,22 @@ const char* sdk_fx_title(u32 effect, u32 index) {
     return stock<const char*(u32, u32)>(0x8d506c90)(effect, index);
 }
 
+// 8c0b541c: the track menu's scramble (hold the track key) randomizes the
+// selected track's parameters 0..3 and its other preset groups, but never 4..7,
+// where an owned synth keeps its alternates; this is its last write, through
+// stock's set. After it, give every alternate (a slot 4..7 that
+// a press reaches, so next[s] != s) except an empty placeholder a value from
+// stock's own generator (8c0b5230), as stock does for slots 0..3.
+u32 sdk_synth_scramble(u32 project, u32 track, u32 index, opxy::i32 value) {
+    const u32 result = set_parameter(project, track, index, value);
+    const SynthControls* m = synth(track);
+    if (!m) return result;
+    for (u32 s = opxy::page_controls; s < opxy::parameter_slots; ++s)
+        if (m->next[s] != s && !(m->absent & (1u << s)))
+            set_parameter(project, track, s, stock<opxy::i32(u32, u32)>(0x8c0b5230)(s, 0));
+    return result;
+}
+
 bool sdk_synth_value(u32 track, u32 slot, opxy::i32 value, char* text) {
     Track* t;
     const SynthControls* m = machine(track, t);
@@ -248,9 +305,8 @@ bool sdk_synth_value(u32 track, u32 slot, opxy::i32 value, char* text) {
 }
 
 // Once a frame on the GUI: when an owned effect is new on a send, its controls
-// 5..8 that stock has not stored, through stock's set (0x8d5acf28), which
-// stores the word and sends it to the audio side (0x8d5acd9c) as it does for
-// every edit. Only then: a parameter lock may later move a current value away
+// 5..8 that stock has not stored, through stock's set. Only then: a parameter
+// lock may later move a current value away
 // from the stored one on purpose.
 void sdk_send_refresh() {
     for (u32 s = 0; s < 2; ++s) {
@@ -261,7 +317,7 @@ void sdk_send_refresh() {
         for (u32 slot = opxy::page_controls; slot < opxy::parameter_slots; ++slot) {
             const opxy::i32 current = current_value(track, slot);
             if (stored_value(track, slot) != current)
-                stock<void(u32, u32, u32, opxy::i32)>(0x8d5acf28)(kProject, track, slot, current);
+                set_parameter(kProject, track, slot, current);
         }
     }
 }

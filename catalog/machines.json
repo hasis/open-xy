@@ -17,16 +17,9 @@
       "maintainer": "etcetc000",
       "status": "published",
       "repository": "https://github.com/etcetc000/open-xy-core-machines",
-      "tag": "v1.5.0",
-      "commit": "09c86cb49689223dbecad556a43034350ecdc59e",
-      "path": "machines/macroosc",
-      "cpu": {
-        "benchmark": "opxy-synth-c8-v1",
-        "commit": "725052b8d0512bc6646636d25766ce06dbe48601",
-        "firmware_sha256": "20086c70a89158f46d831468cf81a017ed94a817a9b3022721c6b2219a87b04d",
-        "runs": 3,
-        "block_percent": 2.639811
-      }
+      "tag": "v1.8.0",
+      "commit": "25336d7945aa91b275549d3c357670b2e510c9a8",
+      "path": "machines/macroosc"
     },
     {
       "id": "timestretch",
@@ -34,8 +27,8 @@
       "maintainer": "etcetc000",
       "status": "published",
       "repository": "https://github.com/etcetc000/open-xy-core-machines",
-      "tag": "v1.1.0",
-      "commit": "32b257d924f65338ac6eb82639647ade90e8ac05",
+      "tag": "v1.7.0-rc.1",
+      "commit": "600ff0554369f3ff20336f64fb55bb8ad805f58e",
       "path": "machines/timestretch"
     },
     {
@@ -247,8 +240,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmdyn",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -264,8 +257,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmens",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -281,8 +274,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmpar",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -298,8 +291,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmpulse",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -315,8 +308,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmsid",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -332,8 +325,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmstat",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -349,8 +342,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.5",
-      "commit": "491eb2f954284292a0067d2fefcc533f7c8dd232",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmvo6",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -413,8 +406,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Hexagon",
-      "tag": "v1.1.0",
-      "commit": "0c7e216b1e2f44f98b81ce2426468ced265c3a7e",
+      "tag": "v1.2.0",
+      "commit": "dd1a62bc75ee0e0feda20cd4809e9c2f876ff07c",
       "path": "bloom",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -430,8 +423,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Hexagon",
-      "tag": "v1.1.0",
-      "commit": "0c7e216b1e2f44f98b81ce2426468ced265c3a7e",
+      "tag": "v1.2.0",
+      "commit": "dd1a62bc75ee0e0feda20cd4809e9c2f876ff07c",
       "path": "hollow",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -447,8 +440,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Hexagon",
-      "tag": "v1.1.0",
-      "commit": "0c7e216b1e2f44f98b81ce2426468ced265c3a7e",
+      "tag": "v1.2.0",
+      "commit": "dd1a62bc75ee0e0feda20cd4809e9c2f876ff07c",
       "path": "orbit",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -464,8 +457,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Hexagon",
-      "tag": "v1.1.0",
-      "commit": "0c7e216b1e2f44f98b81ce2426468ced265c3a7e",
+      "tag": "v1.2.0",
+      "commit": "dd1a62bc75ee0e0feda20cd4809e9c2f876ff07c",
       "path": "bend",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -481,8 +474,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Hexagon",
-      "tag": "v1.1.0",
-      "commit": "0c7e216b1e2f44f98b81ce2426468ced265c3a7e",
+      "tag": "v1.2.0",
+      "commit": "dd1a62bc75ee0e0feda20cd4809e9c2f876ff07c",
       "path": "moth",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -498,8 +491,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Nonagon",
-      "tag": "v0.2.0",
-      "commit": "fd021737b349a12a7365a3ccf835188369d1aa34",
+      "tag": "v0.3.0",
+      "commit": "73bd7a51a346efe09f09d7e9d3a93ed4945e4831",
       "path": "sand",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -515,8 +508,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Nonagon",
-      "tag": "v0.2.0",
-      "commit": "fd021737b349a12a7365a3ccf835188369d1aa34",
+      "tag": "v0.3.0",
+      "commit": "73bd7a51a346efe09f09d7e9d3a93ed4945e4831",
       "path": "cocoa",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -532,8 +525,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Nonagon",
-      "tag": "v0.2.0",
-      "commit": "fd021737b349a12a7365a3ccf835188369d1aa34",
+      "tag": "v0.3.0",
+      "commit": "73bd7a51a346efe09f09d7e9d3a93ed4945e4831",
       "path": "coin",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -566,8 +559,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Nonagon",
-      "tag": "v0.2.0",
-      "commit": "fd021737b349a12a7365a3ccf835188369d1aa34",
+      "tag": "v0.3.0",
+      "commit": "73bd7a51a346efe09f09d7e9d3a93ed4945e4831",
       "path": "mach",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -600,8 +593,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-Nonagon",
-      "tag": "v0.2.0",
-      "commit": "fd021737b349a12a7365a3ccf835188369d1aa34",
+      "tag": "v0.3.0",
+      "commit": "73bd7a51a346efe09f09d7e9d3a93ed4945e4831",
       "path": "drop",
       "cpu": {
         "benchmark": "opxy-synth-c8-v1",
@@ -627,13 +620,49 @@
       "id": "mmsaw",
       "kind": "synth",
       "maintainer": "mmockett",
-      "status": "reserved"
+      "status": "published",
+      "repository": "https://github.com/mmockett/OP-XY-MNMD",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
+      "path": "machines/mmsaw",
+      "cpu": {
+        "benchmark": "opxy-synth-c8-sweep-v1",
+        "commit": "d6b40f13e580bf81485b7c1c22a14323606aba56",
+        "firmware_sha256": "506dd8a8e3ced755d0bc22e6272c79fcc1fcd1edc93c5db096971a6a9ec54eed",
+        "runs": 3,
+        "block_percent": 4.060426,
+        "midpoint_percent": 3.979553,
+        "combined_percent": 3.99939,
+        "worst_setting": {
+          "control": 7,
+          "label": "TUNE",
+          "value": 2147483647
+        }
+      }
     },
     {
       "id": "mmsin",
       "kind": "synth",
       "maintainer": "mmockett",
-      "status": "reserved"
+      "status": "published",
+      "repository": "https://github.com/mmockett/OP-XY-MNMD",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
+      "path": "machines/mmsin",
+      "cpu": {
+        "benchmark": "opxy-synth-c8-sweep-v1",
+        "commit": "d6b40f13e580bf81485b7c1c22a14323606aba56",
+        "firmware_sha256": "506dd8a8e3ced755d0bc22e6272c79fcc1fcd1edc93c5db096971a6a9ec54eed",
+        "runs": 3,
+        "block_percent": 1.751736,
+        "midpoint_percent": 1.6907,
+        "combined_percent": 1.675441,
+        "worst_setting": {
+          "control": 3,
+          "label": "TUNE",
+          "value": 2147483647
+        }
+      }
     },
     {
       "id": "mmnois",
@@ -641,8 +670,8 @@
       "maintainer": "mmockett",
       "status": "published",
       "repository": "https://github.com/mmockett/OP-XY-MNMD",
-      "tag": "v1.1.4",
-      "commit": "8b7699894171b05f54952744b5c33e2fe21490f2",
+      "tag": "v1.1.8",
+      "commit": "42e9b66442feb0bb8024272b19e23c3f13053fa2",
       "path": "machines/mmnois",
       "cpu": {
         "benchmark": "opxy-synth-c8-sweep-v1",
@@ -665,15 +694,32 @@
       "maintainer": "mmockett",
       "status": "draft",
       "repository": "https://github.com/mmockett/OP-XY-ModFX",
-      "tag": "v1.2.0",
-      "commit": "02818bbbd1bc91f6a1120ed282633b08406aec03",
+      "tag": "v1.5.0",
+      "commit": "865594837addf1215a7db6b323c5b84e8c2f5a41",
       "path": "lint",
       "cpu": {
         "benchmark": "opxy-effect-callback-v1",
-        "commit": "02818bbbd1bc91f6a1120ed282633b08406aec03",
-        "firmware_sha256": "47eac87ee67b6be95f1e1b0aa612d98113420827c4af8762a8a5670384b22f9b",
+        "commit": "2d26dc45b4c748c4f987554170de7be8a1230b36",
+        "firmware_sha256": "70abf543da9747452d00d95f20295e799ef474850ed2e3897274d9b14a6cb522",
         "runs": 3,
-        "block_percent": 7.759213
+        "block_percent": 7.74548
+      }
+    },
+    {
+      "id": "chroma",
+      "kind": "effect",
+      "maintainer": "mmockett",
+      "status": "draft",
+      "repository": "https://github.com/mmockett/OP-XY-ModFX",
+      "tag": "v1.5.0",
+      "commit": "865594837addf1215a7db6b323c5b84e8c2f5a41",
+      "path": "chroma",
+      "cpu": {
+        "benchmark": "opxy-effect-callback-v1",
+        "commit": "fc835723c92215cf0b30a8f3cd61f1e955ff61be",
+        "firmware_sha256": "52e546493fe493c9ff5772de711402ae339be96f8b316729ff1ca8186c84ccda",
+        "runs": 3,
+        "block_percent": 7.229725
       }
     },
     {
@@ -728,7 +774,18 @@
       "id": "grainfield",
       "kind": "effect",
       "maintainer": "colorsinspace1",
-      "status": "reserved"
+      "status": "published",
+      "repository": "https://github.com/colorsinspace1/grainfield",
+      "tag": "1.2",
+      "commit": "9f5c8fbefd6452ea685b3665a5d37e8e26058329",
+      "path": ".",
+      "cpu": {
+        "benchmark": "opxy-effect-callback-v1",
+        "commit": "9f5c8fbefd6452ea685b3665a5d37e8e26058329",
+        "firmware_sha256": "1768956831002dd837f5a55be1f047fff0544d8aad3243f5a141f552f5e4413e",
+        "runs": 3,
+        "block_percent": 9.3019
+      }
     },
     {
       "id": "ohmonk",
@@ -747,6 +804,43 @@
         "block_percent": 2.644388,
         "report": "https://github.com/hatchman/open-xy-ohmonk/releases/tag/v1.0.0"
       }
+    },
+    {
+      "id": "chimes",
+      "kind": "synth",
+      "maintainer": "carlosedp",
+      "status": "published",
+      "repository": "https://github.com/carlosedp/open-xy-eurorack",
+      "tag": "v1.2.0",
+      "commit": "7cfff890307688fe281969ab8d3144a0c510b0d5",
+      "path": "machines/chimes",
+      "cpu": {
+        "benchmark": "opxy-synth-c8-sweep-v1",
+        "commit": "7cfff890307688fe281969ab8d3144a0c510b0d5",
+        "firmware_sha256": "b2ee8d2c09392b38c38b829dec5ae609040d4317567a4bf4cb053cf36dcdc9fe",
+        "runs": 3,
+        "block_percent": 6.015106,
+        "midpoint_percent": 4.93019,
+        "combined_percent": 4.953079,
+        "worst_setting": {
+          "control": 4,
+          "label": "Model",
+          "value": 805306367,
+          "option": "sympathetic"
+        }
+      }
+    },
+    {
+      "id": "cirrus",
+      "kind": "sample",
+      "maintainer": "carlosedp",
+      "status": "reserved"
+    },
+    {
+      "id": "stratus",
+      "kind": "effect",
+      "maintainer": "carlosedp",
+      "status": "reserved"
     }
   ]
 }
