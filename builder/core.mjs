@@ -3,6 +3,9 @@
 // Every firmware rule (edits, hooks, identity ranges, catalog offsets, table
 // bytes) comes from the reviewed profile, authenticated by this digest. The
 // Python SDK reads the same constant.
+// The init preset's authored settings, shared with tooling.adapters.default_preset
+// (write_builder inlines this same file's content for the offline export).
+import DEFAULT_PRESET_TEMPLATE from '../tooling/default_preset.json' with { type: 'json' };
 export const PROFILE_SHA256 = 'd6bf1a3cb02e903a65f43c116d69d782263e5b78c2123f5865b41c41de480bbd';
 export function requireThat(ok, message) { if (!ok) throw new Error(message); }
 const check = requireThat;
