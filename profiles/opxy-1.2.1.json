@@ -1252,33 +1252,6 @@
     },
     {
       "kind": "hook",
-      "address": "0x8d594376",
-      "file_offset": "0x1cb5d2",
-      "length": 4,
-      "before": "00e3e109",
-      "symbol": "sdk_extensions_live_note_on",
-      "call": true,
-      "service": "extensions",
-      "events": [
-        "input_activity",
-        "recordable_note_on"
-      ]
-    },
-    {
-      "kind": "hook",
-      "address": "0x8d59420a",
-      "file_offset": "0x1cb466",
-      "length": 4,
-      "before": "00e30b09",
-      "symbol": "sdk_extensions_live_note_off",
-      "call": true,
-      "service": "extensions",
-      "events": [
-        "selected_note_off"
-      ]
-    },
-    {
-      "kind": "hook",
       "address": "0x8d59819c",
       "file_offset": "0x1cf3f8",
       "length": 4,

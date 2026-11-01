@@ -3,7 +3,7 @@
 // Every firmware rule (edits, hooks, identity ranges, catalog offsets, table
 // bytes) comes from the reviewed profile, authenticated by this digest. The
 // Python SDK reads the same constant.
-export const PROFILE_SHA256 = '576b0c3cfe0ba8118efb70996e623376166ee7fc1314a62bb17461fa8cf3c42e';
+export const PROFILE_SHA256 = '376001ed31da1cf3c7893faee53c3f612476d77e1ea7e70edd149e75b079b037';
 export function requireThat(ok, message) { if (!ok) throw new Error(message); }
 const check = requireThat;
 const utf8 = new TextEncoder();
