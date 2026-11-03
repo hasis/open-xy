@@ -66,6 +66,26 @@ void minor_dominants_take_the_flat_nine() {
     const Chord major_v = make(1, 0, 7, spice, 0, 12);      // but over a major key's fifth it stays the 13th: the flat ninth is an avoid note there
     require(mask_of(major_v) == bits({4, 10, 14, 21}) && major_v.name == n_thirteen);
 }
+// A chord depends only on how its root sits in the key, never on the key itself: transposing the Key and the root together must give the
+// same chord (shape and name), for every scale, genre, left-key combination and previous chord.
+void transposing_the_key_changes_nothing() {
+    for (u32 zone = 0; zone <= scale_count; ++zone)
+        for (u32 flow = 0; flow < flow_zones; ++flow)
+            for (u32 quality_key = 0; quality_key <= 12; quality_key += 4) {
+                const u32 quality = quality_key ? left_modifier[quality_key - 1] : static_cast<u32>(none);
+                for (u32 extension_key = 0; extension_key < 12; ++extension_key) {
+                    const u32 extensions = is_quality(left_modifier[extension_key]) ? 0u : extensions_of(1u << extension_key);
+                    for (u32 relative = 0; relative < 12; ++relative)
+                        for (u32 previous = 0; previous <= 12; previous += 3) {
+                            const Chord base = make_held(zone, 0, relative, quality, extensions, flow, previous);
+                            for (u32 key = 1; key < 12; ++key) {
+                                const Chord moved = make_held(zone, key, (relative + key) % 12, quality, extensions, flow, previous == 12 ? 12 : (previous + key) % 12);
+                                require(moved.count == base.count && moved.name == base.name && std::memcmp(moved.above, base.above, sizeof(i32) * base.count) == 0);
+                            }
+                        }
+                }
+            }
+}
 // Every combination of the twelve left keys, for every root, in several scales and genres: the chord and its four voicings stay sane.
 void every_left_key_combination_makes_a_playable_chord() {
     const u32 scale_zones_tested[] = {0, 1, 2, 3, 4, 9, 11, 13, 19};
@@ -107,6 +127,7 @@ int main() {
     spice_depends_only_on_the_notes_above_the_root();
     spice_stays_in_the_scale_and_has_no_clusters();
     minor_dominants_take_the_flat_nine();
+    transposing_the_key_changes_nothing();
     every_left_key_combination_makes_a_playable_chord();
-    std::puts("Chord theory: the textbook modes, Spice across keys and scales, 7b9 dominants, and all 4096 left-key combinations");
+    std::puts("Chord theory: the textbook modes, Spice across keys and scales, 7b9 dominants, transposition, and all 4096 left-key combinations");
 }
