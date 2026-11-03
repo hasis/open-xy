@@ -83,9 +83,10 @@ Settings settings(const Controls& c) {
 // The Voicing control has 16 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate).
 const u32 kVoicings = 16;
 u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
-// Strum speed follows how hard the key was struck: the player steps (sequencer ticks, about 5 ms at 120 BPM) between the notes of a
-// strummed chord run from kStrumSlow at velocity 0 to kStrumFast at 127. The calibration knobs, tuned on the device.
-const u32 kStrumSlow = 24, kStrumFast = 6;
+// Strum speed follows how hard the key was struck: the player steps between the notes of a strummed chord run from kStrumSlow at velocity
+// 0 to kStrumFast at 127. A step is about 2 ms (measured on the device from the MIDI out: 6 steps came out 12 ms apart), so the soft end is
+// about 56 ms between notes and the hard end about 16 ms. The calibration knobs, tuned on the device.
+const u32 kStrumSlow = 28, kStrumFast = 8;
 u32 strum_step(u32 velocity) { return kStrumSlow - (kStrumSlow - kStrumFast) * (velocity > 127 ? 127 : velocity) / 127; }
 
 struct Text {  // bounded, always terminated
