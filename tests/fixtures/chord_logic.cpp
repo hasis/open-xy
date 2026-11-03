@@ -104,6 +104,8 @@ int main() {
     expect("Dm11 spice", 1, 0, 2, spice, n_min11, {3, 10, 14, 17});
     expect("Em7 spice", 1, 0, 4, spice, n_min7, {3, 7, 10});
     expect("Fmaj13 spice", 1, 0, 5, spice, n_maj13, {4, 11, 14, 21});
+    expect("G7b9 spice in harmonic minor", 8, 0, 7, spice, n_7b9, {4, 7, 10, 13});   // where the scale gives a dominant its flat ninth, that is its colour
+    expect("C7b9 spice in Phrygian dominant", 10, 0, 0, spice, n_7b9, {4, 7, 10, 13});
     expect("G13 spice", 1, 0, 7, spice, n_thirteen, {4, 10, 14, 21});
     expect("Am11 spice", 1, 0, 9, spice, n_min11, {3, 10, 14, 17});
     expect("Bm7b5 spice", 1, 0, 11, spice, n_m7b5, {3, 6, 10});

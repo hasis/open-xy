@@ -326,6 +326,9 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
                 put(c, third); put(c, fifth);
                 if (level >= 1) put(c, seventh);
                 if (level >= 2 && fifth != 6) put(c, ninth);
+                // A dominant whose scale has the flat ninth (harmonic minor's fifth, Phrygian dominant's one) takes it: there the flat ninth is
+                // the chord's colour, the 7b9, not an avoid note as over a major key's chords.
+                if (level >= 2 && third == 4 && fifth == 7 && seventh == 10 && !ninth && step(*scale, degree, 8) == 13) put(c, 13);
             }
             break;
         }

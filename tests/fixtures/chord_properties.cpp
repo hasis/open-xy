@@ -84,9 +84,11 @@ int main() {
                                     if (!in_scale_set(scales[scale - 1], key, (root + c.above[i]) % 12))
                                         fail("leaves the key", scale, key, root, modifier, flow, previous, c);
                             }
-                            // 5. No flat ninth from Spice or Flow 2, and a ninth is never added to a diminished fifth.
+                            // 5. No flat ninth from Spice or Flow 2, except Spice's 7b9 on a dominant whose scale has one (harmonic minor's fifth), where it is
+                            //    the chord's colour; and a ninth is never added to a diminished fifth.
                             if (modifier == spice || (modifier == none && flow == 2)) {
-                                for (u32 i = 0; i < c.count; ++i) if (c.above[i] == 13) fail("flat ninth", scale, key, root, modifier, flow, previous, c);
+                                const bool dominant_b9 = modifier == spice && c.name == n_7b9 && has(c, 4) && has(c, 7) && has(c, 10);
+                                for (u32 i = 0; i < c.count; ++i) if (c.above[i] == 13 && !dominant_b9) fail("flat ninth", scale, key, root, modifier, flow, previous, c);
                             }
                             // 6. Flow never touches a chord a left key chose.
                             if (modifier != none && modifier != spice) {   // Spice is the one modifier Flow shapes
