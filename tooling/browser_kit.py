@@ -79,6 +79,9 @@ def export(package, output, tools, preview_cxx='clang++', *, stock_catalog, pers
             entry['source'] = {key: sources[m.id][key] for key in ('repository', 'tag', 'commit', 'maintainer')}
             if 'cpu' in sources[m.id]:
                 entry['cpu'] = sources[m.id]['cpu']
+            # The catalog's words for browsing it in the builder (catalog.KEYWORDS).
+            if 'keywords' in sources[m.id]:
+                entry['keywords'] = list(sources[m.id]['keywords'])
         uses = sorted(set(native.service_users([m])) - {m.kind, 'extension'})
         if uses:
             entry['features'] = uses
@@ -149,8 +152,12 @@ def export(package, output, tools, preview_cxx='clang++', *, stock_catalog, pers
     kit_path.write_text(json.dumps(kit, separators=(',', ':')), encoding='utf-8')
     # Reference validation exercises every subset against GNU ld. Failure leaves
     # diagnostics only; no deliverable HTML is emitted.
+    # The native package's layout numbers the selection that reproduces it: the package
+    # numbers its whole collection, so a machine it leaves out can still hold a number
+    # one it links asked for.
     subprocess.run(['node', str(ROOT / 'tools/check_browser_kit.mjs'), str(kit_path),
-                    str(object_dir), str(tools['ld']), str(tools['objcopy'])], cwd=ROOT, check=True)
+                    str(object_dir), str(tools['ld']), str(tools['objcopy']), str(package / 'layout.json')],
+                   cwd=ROOT, check=True)
     write_builder(kit, output)
     return kit
 
@@ -180,7 +187,8 @@ def write_builder(kit, output):
     require(app.startswith(imports), 'Unexpected browser imports')
     # Keep the public source as ES modules; inline a closed namespace for file://.
     exports = ('requireThat decode64 sha256 equal readObject readLayout assignNumbers chosenByDefault moduleBytes openKit linkKit readLdr '
-               'patchFirmware recoverFirmware extensionSelection sharedClaim claimLabel presetFiles artworkForGraphics selectArtwork graphicsForMachine buildAssets zipFiles sourceUrl sourceName').split()
+               'patchFirmware recoverFirmware extensionSelection sharedClaim claimLabel presetFiles artworkForGraphics selectArtwork graphicsForMachine buildAssets zipFiles sourceUrl sourceName '
+               'MACHINE_KEYWORDS keywordsByUse browseMachines machineAuthor PRESET_NAME_LIMIT readPresets savePreset deletePreset presetMatches applyPreset').split()
     bundled = 'const Graphics = (() => {\n' + read(ROOT / 'sdk/browser/graphics.mjs').decode(
         'utf-8').replace('export ', '') + '\nreturn {artworkForGraphics,selectArtwork};\n})();\n'
     bundled += 'const Core = (() => {\n' + script + '\nreturn {' + ','.join(exports) + '};\n})();\n'
