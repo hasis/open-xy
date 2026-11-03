@@ -75,8 +75,12 @@ int main() {
                             for (u32 i = 0; same && i < c.count; ++i) same = t.above[i] == c.above[i];
                             if (!same) fail("not transposition invariant", scale, key, root, modifier, flow, previous, c);
                             // 4. The diatonic modifiers cannot leave the key (Flow's and the spice sevenths are diatonic too).
-                            const bool diatonic = modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
-                                                  modifier == sus4 || modifier == add6 || modifier == spice;
+                            // Jazz in a minor key plays the fifth as the dominant with its flat nine (G7b9 in C minor): chosen, and off the key on purpose.
+                            const bool jazz_minor_dominant = modifier == none && flow == 2 && c.name == n_7b9 && has(c, 4) && has(c, 10) && has(c, 13);
+                            // and the harmonic minor's tonic is a minor seventh in jazz (Cm7), not the scale's own minor-major seventh: its b7 is not in the scale either.
+                            const bool jazz_harmonic_tonic = scale == 8 && modifier == none && flow == 2 && root == key;
+                            const bool diatonic = !jazz_minor_dominant && !jazz_harmonic_tonic && (modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
+                                                  modifier == sus4 || modifier == add6 || modifier == spice);
                             if (scale >= 1 && scale != 13 && diatonic && !((flow == first_genre + 5 || flow == first_genre + 7) && modifier == none) && in_scale_set(scales[scale - 1], key, root)) {   // the blues and monk genres leave the key on purposent, and leave the scale on purpose
                                 const bool exempt = modifier == none && flow == 1 && previous < 12 && (previous + 12 - root) % 12 == 7;
                                 (void)exempt;
@@ -87,7 +91,7 @@ int main() {
                             // 5. No flat ninth from Spice or Flow 2, except Spice's 7b9 on a dominant whose scale has one (harmonic minor's fifth), where it is
                             //    the chord's colour; and a ninth is never added to a diminished fifth.
                             if (modifier == spice || (modifier == none && flow == 2)) {
-                                const bool dominant_b9 = modifier == spice && c.name == n_7b9 && has(c, 4) && has(c, 7) && has(c, 10);
+                                const bool dominant_b9 = (modifier == spice || jazz_minor_dominant) && c.name == n_7b9 && has(c, 4) && has(c, 7) && has(c, 10);
                                 for (u32 i = 0; i < c.count; ++i) if (c.above[i] == 13 && !dominant_b9) fail("flat ninth", scale, key, root, modifier, flow, previous, c);
                             }
                             // 6. Flow never touches a chord a left key chose.

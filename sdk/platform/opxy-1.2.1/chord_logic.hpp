@@ -81,7 +81,7 @@ const Scale scales[scale_count] = {
 // The Scale control's zones: off and the scales.
 const u32 scale_zones = scale_count + 1;
 static inline u32 scale_zone_of(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * scale_zones) >> 15; }
-const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12;   // indexes into scales, for roots outside the chosen one
+const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12, harmonic_minor_scale = 7;   // indexes into scales, for roots outside the chosen one
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
@@ -253,6 +253,8 @@ static inline u32 genre_modifier(u32 scale_zone, u32 key, u32 root_class, u32 fl
 //           resolution) takes its seventh.
 //   Flow 2: every chord is a seventh chord with the ninth where it is not a flat ninth; passing diminished chords become
 //           diminished sevenths and borrowed major chords dominant sevenths.
+//           In a minor key the fifth is the dominant with its flat nine (G7b9 in C minor), the harmonic minor's tonic a minor seventh
+//           (Cm7), and the root a semitone above the tonic the Neapolitan major seventh (Dbmaj7), not a passing diminished chord.
 // Spice is the one modifier Flow shapes. Its level is 3 (the seventh, ninth and the thirteenth or eleventh), 2 (seventh and ninth),
 // 1 (the seventh) or 0 (the plain triad). With Flow off it is always 3. With Flow on it follows the chord's job: 3 on the key's fifth
 // and on a chord that resolves a fifth down from the last one, 2 on the fourth, 1 on the second and sixth, 0 on the tonic at rest, the
@@ -268,7 +270,10 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         for (u32 d = 0; d < scales[scale_zone - 1].size; ++d)
             if (scales[scale_zone - 1].rows[d] == relative) { scale = &scales[scale_zone - 1]; degree = d; break; }
     const bool in_scale = scale != nullptr;
-    const bool passing = scale_zone != 0 && !in_scale && (relative == 1 || relative == 6 || relative == 11);
+    // A scale with a minor third and no major one is a minor key. There the root a semitone above the tonic is the Neapolitan chord, a major
+    // one (Dbmaj7 in C minor), not a passing diminished one as over a major key.
+    const bool minor_key = scale_zone >= 1 && scale_zone <= scale_count && has_pitch(scales[scale_zone - 1], 3) && !has_pitch(scales[scale_zone - 1], 4);
+    const bool passing = scale_zone != 0 && !in_scale && (relative == 6 || relative == 11 || (relative == 1 && !minor_key));
     if (!scale) scale = &scales[passing ? locrian_scale : major_scale];
     if (modifier == none) modifier = genre_modifier(scale_zone, key, root_class, flow);
     // The blues scale's chords are dominant: a major triad on every degree, with the seventh (and ninth) the way a twelve-bar blues has
@@ -333,15 +338,19 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
             break;
         }
         default: {
+            // Jazz in a minor key: the fifth degree is the dominant with its flat nine (G7b9 in C minor), whatever form of the minor the scale is.
+            if (flow == 2 && in_scale && minor_key && relative == 7) { put(c, 4); put(c, 7); put(c, 10); put(c, 13); break; }
             put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4));
             if (flow == 2) {
                 if (in_scale || !scale_zone) {
-                    put(c, tone(*scale, degree, 6));
+                    // The harmonic minor's tonic is a minor seventh in jazz (Cm7), not the scale's own minor-major seventh.
+                    const i32 seventh_here = tone(*scale, degree, 6);
+                    put(c, scale == &scales[harmonic_minor_scale] && relative == 0 && seventh_here == 11 ? 10 : seventh_here);
                     if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
                 } else if (passing) {
                     put(c, 9);        // a diminished seventh
                 } else {
-                    put(c, relative == 3 || relative == 8 ? 11 : 10);   // a borrowed major chord takes the seventh the parallel minor gives it: major on the third and sixth, dominant elsewhere
+                    put(c, relative == 3 || relative == 8 || (relative == 1 && minor_key) ? 11 : 10);   // a borrowed major chord takes the seventh the parallel minor gives it: major on the third, sixth and (the Neapolitan) second, dominant elsewhere
                 }
             } else if (flow == 1) {
                 const bool major_triad = has(c, 4) && has(c, 7);

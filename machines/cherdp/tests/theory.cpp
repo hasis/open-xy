@@ -86,6 +86,50 @@ void transposing_the_key_changes_nothing() {
                 }
             }
 }
+// Standards, as chord changes from the lead sheets: Flow (with the left hand where a tune leaves the key) must give each chord's guide tones,
+// its third and seventh, and not the opposite ones; extensions on top are fine. The Real Book writes sevenths, Flow jazz adds ninths.
+struct Change { u32 root, quality, extensions; u32 want[3]; u32 want_count; u32 forbid[2]; };
+void tune(u32 zone, u32 key, u32 flow, const Change* changes, u32 count) {
+    u32 previous = 12, flow_from = 12;
+    for (u32 i = 0; i < count; ++i) {
+        const Change& ch = changes[i];
+        if (previous == 12 || ch.root != previous) flow_from = previous;   // the player's rule
+        const Chord c = make_held(zone, key, ch.root, ch.quality, ch.extensions, flow, flow_from);
+        const auto show = [&](const char* what, u32 tone) {
+            std::fprintf(stderr, "zone %u key %u flow %u change %u (root %u): %s %u in", zone, key, flow, i, ch.root, what, tone);
+            for (u32 j = 0; j < c.count; ++j) std::fprintf(stderr, " %d", c.above[j]);
+            std::fputc('\n', stderr);
+        };
+        for (u32 k = 0; k < ch.want_count; ++k) if (!has(c, static_cast<i32>(ch.want[k]))) { show("missing", ch.want[k]); std::abort(); }
+        for (u32 f : ch.forbid) if (f && has(c, static_cast<i32>(f))) { show("unwanted", f); std::abort(); }
+        previous = ch.root;
+    }
+}
+void standards_follow_their_changes() {
+    const u32 minor_key = left_modifier[3], dom = 1u << dom7, sev = 1u << seventh;   // the left keys: Minor, Dom7, 7th
+    const u32 n = none;
+    // Autumn Leaves, Bb major: Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7b9 Gm7 (D7 is not in the key: Dom7 under the left thumb)
+    const Change autumn[] = {{0, n, 0, {3, 10, 0}, 2, {4, 11}}, {5, n, 0, {4, 10, 0}, 2, {3, 11}}, {10, n, 0, {4, 11, 0}, 2, {3, 10}},
+                             {3, n, 0, {4, 11, 0}, 2, {3, 10}}, {9, n, 0, {3, 6, 10}, 3, {4, 7}}, {2, n, dom, {4, 10, 0}, 2, {3, 11}}, {7, n, 0, {3, 10, 0}, 2, {4, 11}}};
+    tune(1, 10, 2, autumn, 7);
+    // Blue Bossa, C minor: Cm7 Fm7 Dm7b5 G7b9 Ebm7 Ab7 Dbmaj7 (the dominant, the borrowed minor, the secondary dominant and the Neapolitan)
+    const Change bossa[] = {{0, n, 0, {3, 10, 0}, 2, {4, 11}}, {5, n, 0, {3, 10, 0}, 2, {4, 11}}, {2, n, 0, {3, 6, 10}, 3, {4, 7}}, {7, n, 0, {4, 10, 13}, 3, {3, 11}},
+                            {3, minor_key, sev, {3, 10, 0}, 2, {4, 11}}, {8, n, dom, {4, 10, 0}, 2, {3, 11}}, {1, n, 0, {4, 11, 0}, 2, {3, 10}}};
+    tune(2, 0, 2, bossa, 7);
+    tune(8, 0, 2, bossa, 7);   // and the same in harmonic minor: the tonic is still a minor seventh, not minor-major
+    // Fly Me to the Moon, A minor: Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7b9 Am
+    const Change moon[] = {{9, n, 0, {3, 10, 0}, 2, {4, 11}}, {2, n, 0, {3, 10, 0}, 2, {4, 11}}, {7, n, dom, {4, 10, 0}, 2, {3, 11}}, {0, n, 0, {4, 11, 0}, 2, {3, 10}},
+                           {5, n, 0, {4, 11, 0}, 2, {3, 10}}, {11, n, 0, {3, 6, 10}, 3, {4, 7}}, {4, n, 0, {4, 10, 13}, 3, {3, 11}}, {9, n, 0, {3, 0, 0}, 1, {4, 0}}};
+    tune(2, 9, 2, moon, 8);
+    // Satin Doll, C major: Dm7 G7 Em7 A7 Am7 D7 Abm7 Db7 Cmaj7 (A7, D7 and Db7 are dominants off the key; Abm7 is borrowed)
+    const Change doll[] = {{2, n, 0, {3, 10, 0}, 2, {4, 11}}, {7, n, 0, {4, 10, 0}, 2, {3, 11}}, {4, n, 0, {3, 10, 0}, 2, {4, 11}}, {9, n, dom, {4, 10, 0}, 2, {3, 11}},
+                           {9, n, 0, {3, 10, 0}, 2, {4, 11}}, {2, n, dom, {4, 10, 0}, 2, {3, 11}}, {8, minor_key, sev, {3, 10, 0}, 2, {4, 11}}, {1, n, dom, {4, 10, 0}, 2, {3, 11}},
+                           {0, n, 0, {4, 11, 0}, 2, {3, 10}}};
+    tune(1, 0, 2, doll, 9);
+    // Take the A Train, C major: Cmaj7 D7 Dm7 G7
+    const Change train[] = {{0, n, 0, {4, 11, 0}, 2, {3, 10}}, {2, n, dom, {4, 10, 0}, 2, {3, 11}}, {2, n, 0, {3, 10, 0}, 2, {4, 11}}, {7, n, 0, {4, 10, 0}, 2, {3, 11}}};
+    tune(1, 0, 2, train, 4);
+}
 // Every combination of the twelve left keys, for every root, in several scales and genres: the chord and its four voicings stay sane.
 void every_left_key_combination_makes_a_playable_chord() {
     const u32 scale_zones_tested[] = {0, 1, 2, 3, 4, 9, 11, 13, 19};
@@ -127,6 +171,7 @@ int main() {
     spice_depends_only_on_the_notes_above_the_root();
     spice_stays_in_the_scale_and_has_no_clusters();
     minor_dominants_take_the_flat_nine();
+    standards_follow_their_changes();
     transposing_the_key_changes_nothing();
     every_left_key_combination_makes_a_playable_chord();
     std::puts("Chord theory: the textbook modes, Spice across keys and scales, 7b9 dominants, transposition, and all 4096 left-key combinations");
