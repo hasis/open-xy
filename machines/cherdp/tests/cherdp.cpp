@@ -16,7 +16,7 @@ struct Rig {
     bool on(u32 note, u32 velocity = 90) { return cherdp::press(state, controls, note, velocity, plan); }
     bool off(u32 note) { return cherdp::release(state, note); }
     bool update(Update& u) { return cherdp::update(state, controls, u); }
-    bool sounding() const { Display d = {}; cherdp::display(state, controls, d); return d.words[0] >> 30 & 1; }
+    bool sounding() const { Display d = {}; cherdp::display(state, controls, d); return d.words[0] >> 31 & 1; }
     u32 classes() const { u32 m = 0; for (u32 i = 0; i < plan.count; ++i) m |= 1u << (plan.tones[i].pitch % 12); return m; }
     bool has(u32 pitch) const { for (u32 i = 0; i < plan.count; ++i) if (plan.tones[i].pitch == pitch) return true; return false; }
 };
@@ -209,11 +209,34 @@ void strums_run_up_down_and_alternate() {
     cherdp::display(wide_up.state, wide_up.controls, d);
     require(!std::strcmp(d.values[2], "wide ^"));
 }
+// The Alt key (position 8, where Borrow was) makes the root a dominant altered by the keys beside it: alone 7b9, with add9 (position 6) 7#9, with Spice
+// (position 11) the full altered chord; the page names it.
+void alt_plays_the_altered_dominant_and_the_page_names_it() {
+    const u32 Alt = lowest + 8, Add9 = lowest + 6, Spice = lowest + 11, Dim = lowest + 1;
+    Rig r; Display d = {};
+    r.on(Alt); require(r.plan.count == 0);                                   // silent, like every left key
+    r.on(C4); require(r.classes() == pcs({0, 4, 7, 10, 1}) && r.plan.count == 5);   // C7b9
+    cherdp::display(r.state, r.controls, d); require(!std::strcmp(d.text, "C7b9"));
+    r.off(C4);
+    r.on(Add9); r.on(C4); require(r.classes() == pcs({0, 4, 7, 10, 3}));      // C7#9
+    cherdp::display(r.state, r.controls, d); require(!std::strcmp(d.text, "C7#9"));
+    r.off(C4); r.off(Add9);
+    r.on(Dim); r.on(C4); require(r.classes() == pcs({0, 4, 6, 10}));           // C7b5: Dim under Alt is the flat five
+    r.off(C4); r.off(Dim);
+    r.on(Spice); r.on(C4); require(r.classes() == pcs({0, 4, 10, 1, 3, 8}));   // C7alt: no fifth
+    cherdp::display(r.state, r.controls, d); require(!std::strcmp(d.text, "C7ALT"));
+    // Alt does not care about the key, the scale or the genre, and letting go of it brings the diatonic chord back.
+    r.off(C4); r.off(Spice); r.off(Alt);
+    r.controls.value[0] = static_cast<i32>(centre(5, 20)); r.controls.value[1] = static_cast<i32>(centre(8, 35)); r.controls.value[3] = static_cast<i32>(centre(6, 11));
+    r.on(Alt); r.on(C4 + 2); require(r.classes() == pcs({2, 6, 9, 0, 3}));    // D7b9 in any setting
+    r.off(C4 + 2); r.off(Alt);
+    r.on(C4 + 2); require(r.plan.count >= 3 && !(r.classes() >> 3 & 1 && r.classes() >> 6 & 1 && r.classes() >> 0 & 1 && r.classes() >> 9 & 1 && r.classes() & 2));
+}
 }
 int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
     notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
     roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
-    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate();
+    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }

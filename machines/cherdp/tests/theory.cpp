@@ -130,6 +130,59 @@ void standards_follow_their_changes() {
     const Change train[] = {{0, n, 0, {4, 11, 0}, 2, {3, 10}}, {2, n, dom, {4, 10, 0}, 2, {3, 11}}, {2, n, 0, {3, 10, 0}, 2, {4, 11}}, {7, n, 0, {4, 10, 0}, 2, {3, 11}}};
     tune(1, 0, 2, train, 4);
 }
+// Alt (the left key where Borrow was): a dominant seventh on any root, altered by what the other left keys name. The grammar, checked as a table:
+// every row must hold in every scale, genre and key, since an altered dominant does not care what key it is in.
+struct AltRow { u32 quality, extensions; u32 name; u32 notes[5]; u32 count; };
+void alt_keys_make_the_altered_dominants() {
+    const u32 A = 1u << alt;
+    const u32 n = none;
+    const AltRow rows[] = {
+        {n, A, n_7b9, {4, 7, 10, 13, 0}, 4},                               // Alt alone: the flat nine
+        {n, A | 1u << ninth, n_7b9, {4, 7, 10, 13, 0}, 4},                 // 9th: the flat nine, said out loud
+        {n, A | 1u << add9, n_7s9, {4, 7, 10, 15, 0}, 4},                  // add9: the sharp nine
+        {minor, A, n_7s9, {4, 7, 10, 15, 0}, 4},                           // Minor: its third is the sharp nine
+        {n, A | 1u << add6, n_7s5, {4, 8, 10, 0, 0}, 3},                   // add6: the sharp five
+        {dim, A, n_7b5, {4, 6, 10, 0, 0}, 3},                              // dim: the flat five
+        {sus4, A, n_7s11, {4, 7, 10, 18, 0}, 4},                           // sus4: the sharp eleven
+        {n, A | 1u << add9 | 1u << add6, n_7s5s9, {4, 8, 10, 15, 0}, 4},   // and they stack
+        {n, A | 1u << ninth | 1u << add6, n_7s5b9, {4, 8, 10, 13, 0}, 4},
+        {dim, A | 1u << add9, n_7b5s9, {4, 6, 10, 15, 0}, 4},
+        {sus4, A | 1u << ninth, n_7b9s11, {4, 7, 10, 13, 18}, 5},
+        {n, A | 1u << spice, n_7alt, {4, 10, 13, 15, 20}, 5},              // Spice: the full altered chord, no fifth
+        {n, A | 1u << spice | 1u << add9, n_7alt, {4, 10, 13, 15, 20}, 5}, // and Spice says it all
+        {n, A | 1u << seventh | 1u << dom7, n_7b9, {4, 7, 10, 13, 0}, 4}, // a dominant already: 7th and dom7 add nothing
+        {major, A, n_7b9, {4, 7, 10, 13, 0}, 4}};
+    for (const AltRow& row : rows)
+        for (u32 zone = 0; zone <= scale_count; ++zone)
+            for (u32 flow = 0; flow < flow_zones; ++flow)
+                for (u32 root = 0; root < 12; root += 5) {
+                    const Chord c = make_held(zone, root % 7, root, row.quality, row.extensions, flow, (root + 7) % 12);
+                    require(c.name == row.name && c.count == row.count);
+                    for (u32 i = 0; i < row.count; ++i) require(c.above[i] == static_cast<i32>(row.notes[i]));
+                }
+}
+// The altered dominants of the charts, each as the keys that make it: the guide tones (third, seventh) and the alterations the symbol names.
+void the_charts_altered_dominants_are_reachable() {
+    const u32 A = 1u << alt;
+    struct Symbol { const char* chart; u32 quality, extensions; u32 want[5]; u32 want_count; u32 forbid; };
+    const Symbol symbols[] = {
+        {"Blue Bossa G7#5(#9)", none, A | 1u << add9 | 1u << add6, {4, 8, 10, 3, 0}, 4, 1u << 7},
+        {"Blue Bossa A7#9", none, A | 1u << add9, {4, 10, 3, 0, 0}, 3, 1u << 11},
+        {"Black Orpheus E7b9", none, A, {4, 10, 1, 0, 0}, 3, 1u << 11},
+        {"Footprints E7b5(#9)", dim, A | 1u << add9, {4, 6, 10, 3, 0}, 4, 1u << 7},
+        {"Footprints F7#11", sus4, A, {4, 10, 6, 0, 0}, 3, 1u << 11},
+        {"Beautiful Love A7#5", none, A | 1u << add6, {4, 8, 10, 0, 0}, 3, 1u << 7},
+        {"Beautiful Love Bb7#11", sus4, A, {4, 10, 6, 0, 0}, 3, 1u << 11},
+        {"Girl from Ipanema Gb7b5", dim, A, {4, 6, 10, 0, 0}, 3, 1u << 7},
+        {"Girl from Ipanema D7b9(#11)", sus4, A | 1u << ninth, {4, 10, 1, 6, 0}, 4, 1u << 11},
+        {"Black Diamond A7#5(b9)", none, A | 1u << ninth | 1u << add6, {4, 8, 10, 1, 0}, 4, 1u << 7}};
+    for (const Symbol& sym : symbols) {
+        const Chord c = make_held(1, 0, 7, sym.quality, sym.extensions, 2, 0);
+        const u32 pcs = mask_of(c);
+        for (u32 i = 0; i < sym.want_count; ++i) { if (!(pcs >> sym.want[i] & 1)) std::fprintf(stderr, "%s: missing %u\n", sym.chart, sym.want[i]); require(pcs >> sym.want[i] & 1); }
+        require(!(pcs & sym.forbid));
+    }
+}
 // Every combination of the twelve left keys, for every root, in several scales and genres: the chord and its four voicings stay sane.
 void every_left_key_combination_makes_a_playable_chord() {
     const u32 scale_zones_tested[] = {0, 1, 2, 3, 4, 9, 11, 13, 19};
@@ -143,7 +196,7 @@ void every_left_key_combination_makes_a_playable_chord() {
             for (u32 flow : flows)
                 for (u32 root = 0; root < 12; ++root) {
                     const Chord c = make_held(zone, root % 5, root, quality, extensions, flow, root == 0 ? 12 : (root + 5) % 12);
-                    require(c.count <= 5 && c.name < 32);
+                    require(c.count <= 5 && c.name < 40);
                     for (u32 i = 0; i < c.count; ++i) {
                         require(c.above[i] > 0 && c.above[i] <= 24 && c.above[i] % 12 != 0);
                         for (u32 j = i + 1; j < c.count; ++j) require(c.above[i] % 12 != c.above[j] % 12);   // no tone twice
@@ -171,6 +224,8 @@ int main() {
     spice_depends_only_on_the_notes_above_the_root();
     spice_stays_in_the_scale_and_has_no_clusters();
     minor_dominants_take_the_flat_nine();
+    alt_keys_make_the_altered_dominants();
+    the_charts_altered_dominants_are_reachable();
     standards_follow_their_changes();
     transposing_the_key_changes_nothing();
     every_left_key_combination_makes_a_playable_chord();

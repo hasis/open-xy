@@ -96,9 +96,9 @@ int main() {
     expect("C minor", 1, 0, 0, minor, n_minor, {3, 7});
     expect("E7", 1, 0, 4, dom7, n_dom7, {4, 7, 10});
     expect("Cdim", 1, 0, 0, dim, n_dim, {3, 6});
-    // Borrow flips the third of the degree.
-    expect("C borrowed", 1, 0, 0, borrow, n_minor, {3, 7});
-    expect("D borrowed", 1, 0, 2, borrow, n_major, {4, 7});
+    // Alt alone is the dominant with its flat nine, on any root and in any scale (the full grammar is in Cherd Play's theory tests).
+    expect("C alt", 1, 0, 0, alt, n_7b9, {4, 7, 10, 13});
+    expect("D alt", 1, 0, 2, alt, n_7b9, {4, 7, 10, 13});
     // Spice: seventh chords with the ninth where it is not a flat ninth, and the thirteenth (major and dominant) or eleventh (minor) on top, without the fifth.
     expect("Cmaj13 spice", 1, 0, 0, spice, n_maj13, {4, 11, 14, 21});
     expect("Dm11 spice", 1, 0, 2, spice, n_min11, {3, 10, 14, 17});

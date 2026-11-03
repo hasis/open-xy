@@ -30,9 +30,9 @@ const i32 dot_diameter = 8, glyph_gap = 6;                                      
 const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 const char* const sharp_names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};   // when the Key spells with sharps
 // Fakebook symbols: ^ the triangle of a major seventh, - minor, o diminished, O half-diminished, + augmented.
-const char* const names[32] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9"};
-const char* const modifier_names[17] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "~", "*", "5", "69", "^#11", "7b9"};
+const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
+const char* const modifier_names[17] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "ALT", "*", "5", "69", "^#11", "7b9"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
 
 
@@ -56,6 +56,7 @@ static inline Glyph glyph_of(char c) {
         case 'H': return {{0x5, 0x5, 0x7, 0x5, 0x5}, 3};
         case 'I': return {{0x7, 0x2, 0x2, 0x2, 0x7}, 3};
         case 'J': return {{0x1, 0x1, 0x1, 0x5, 0x2}, 3};
+        case 'L': return {{0x4, 0x4, 0x4, 0x4, 0x7}, 3};
         case 'S': return {{0x3, 0x4, 0x2, 0x1, 0x6}, 3};
         case 'T': return {{0x7, 0x2, 0x2, 0x2, 0x2}, 3};
         case 'U': return {{0x5, 0x5, 0x5, 0x5, 0x7}, 3};
@@ -118,11 +119,11 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     // The player packs what the page draws into its words (player.cpp display()): the shown chord, and its voicing window.
     const u32 packed = shown.words[0];
     const u32 root = packed & 0xf, mask = packed >> 4 & 0xfff;
-    u32 name = packed >> 16 & 0x1f;
-    if (name > 31) name = 0;
-    const u32 held = packed >> 25 & 0xf;                                  // the left key down, its position + 1
-    const bool root_sharp = packed >> 29 & 1;                             // the root is spelled with a sharp
-    const bool sounding = packed >> 30 & 1;                               // a right-hand key is down
+    u32 name = packed >> 16 & 0x3f;
+    if (name > 39) name = 0;
+    const u32 held = packed >> 26 & 0xf;                                  // the left key down, its position + 1
+    const bool root_sharp = packed >> 30 & 1;                             // the root is spelled with a sharp
+    const bool sounding = packed >> 31 & 1;                               // a right-hand key is down
     const bool chord = mask != 0;                                         // nothing to name before the first chord
 
     // Spice held in the left hand: the whole background comes alive. Time runs only while it is held, and not at all with reduced

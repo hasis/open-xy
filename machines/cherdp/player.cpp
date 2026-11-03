@@ -48,8 +48,8 @@ const u32 kF = 5;  // pitch class of the keyboard's first key
 const char* const root_flat[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 const char* const root_sharp[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 // Fakebook symbols, in the order of chord_logic::Name: ^ major seventh, - minor, o diminished, O half-diminished, + augmented.
-const char* const names[32] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9"};
+const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
 const char* const scale_names[chord_logic::scale_zones] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
 const char* const flow_names[chord_logic::flow_zones] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk"};
@@ -260,7 +260,7 @@ void display(const State& state, const Controls& controls, Display& display) {
     Text line = text(display.text);
     if (state.shown) {
         const bool root_sharp_spelling = chord_logic::spelled_sharp(zone, key, state.root_class);
-        line << (root_sharp_spelling ? root_sharp : root_flat)[state.root_class % 12] << names[state.name & 31];
+        line << (root_sharp_spelling ? root_sharp : root_flat)[state.root_class % 12] << names[state.name < 40 ? state.name : 0];
     }
     chord_logic::Shown packed = {};   // what the drawn page reads (display.cpp)
     packed.root_class = state.root_class;

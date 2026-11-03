@@ -9,12 +9,12 @@ namespace chord_logic {
 using opxy::i32;
 using opxy::u32;
 
-enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, borrow, spice, power, six9, maj7s11, dom7b9 };   // power onwards: genres only, no left key
+enum Modifier : u32 { none, seventh, major, ninth, minor, add9, dom7, sus2, sus4, dim, add6, alt, spice, power, six9, maj7s11, dom7b9 };   // power onwards: genres only, no left key
 // The modifier each left-octave key picks, by position from the first key (F F# G G# A A# B C C# D D# E).
-const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, borrow, seventh, dom7, spice};
+const u32 left_modifier[12] = {add6, dim, sus2, minor, sus4, major, add9, ninth, alt, seventh, dom7, spice};
 // Held together, the left keys add up: a quality (the triad's base) is one key, the latest held; an extension adds notes and any number
 // of them can be down.
-static inline bool is_quality(u32 m) { return m == major || m == minor || m == dim || m == sus2 || m == sus4 || m == borrow; }
+static inline bool is_quality(u32 m) { return m == major || m == minor || m == dim || m == sus2 || m == sus4; }
 // The extensions among the left keys down (bit per key, from the first), as a mask of Modifier bits.
 static inline u32 extensions_of(u32 down) {
     u32 e = 0;
@@ -85,7 +85,8 @@ const u32 major_scale = 0, locrian_scale = 6, blues_scale = 12, harmonic_minor_s
 
 // Chord names, as indexes into the display's list of names.
 enum Name : u32 { n_major, n_minor, n_maj7, n_min7, n_dom7, n_add9, n_min9, n_maj9, n_sus2, n_sus4, n_dim, n_aug, n_six,
-                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11, n_power, n_six9, n_maj7s11, n_7b9 };
+                  n_min6, n_nine, n_m7b5, n_dim7, n_minmaj7, n_minadd9, n_sus4_7, n_maj7s5, n_b5, n_7b5, n_sus2b5, n_6sus4, n_thirteen, n_maj13, n_min11, n_power, n_six9, n_maj7s11, n_7b9,
+                  n_7s9, n_7s5, n_7s11, n_7alt, n_7s5s9, n_7b5s9, n_7b9s11, n_7s5b9 };   // the last eight are the altered dominants (Alt)
 
 struct Chord { i32 above[5]; u32 count; u32 name; };
 
@@ -98,7 +99,7 @@ static inline i32 step(const Scale& scale, u32 degree, u32 n) {
 // The name of a chord from its notes above the root.
 static inline u32 name_of(const i32* above, u32 count) {
     i32 third = 0, fifth = 0, seventh_note = 0, sixth_or_augmented = 0;
-    bool second = false, fourth = false, ninth_note = false, flat_ninth = false, sharp_eleventh = false, eleventh_note = false, thirteenth_note = false;
+    bool second = false, fourth = false, ninth_note = false, flat_ninth = false, sharp_ninth = false, sharp_eleventh = false, eleventh_note = false, thirteenth_note = false;
     for (u32 i = 0; i < count; ++i) {
         const i32 o = above[i];
         if (o == 3 || o == 4) third = o;
@@ -107,9 +108,11 @@ static inline u32 name_of(const i32* above, u32 count) {
         else if (o == 6 || o == 7) fifth = o;
         else if (o == 8 || o == 9) sixth_or_augmented = o;
         else if (o == 10 || o == 11) seventh_note = o;
-        else if (o >= 13 && o <= 15) { ninth_note = true; flat_ninth = o == 13; }
+        else if (o == 13 || o == 14) { ninth_note = true; flat_ninth = o == 13; }
+        else if (o == 15) sharp_ninth = true;
         else if (o == 17) eleventh_note = true;
         else if (o == 18) sharp_eleventh = true;
+        else if (o == 20) sixth_or_augmented = 8;   // the flat thirteenth is the sharp fifth
         else if (o == 21) thirteenth_note = true;
     }
     if (!third && !second && !fourth && fifth == 7 && count == 1) return n_power;   // a root and a fifth
@@ -123,6 +126,18 @@ static inline u32 name_of(const i32* above, u32 count) {
         if (seventh_note == 10) return ninth_note && eleventh_note ? n_min11 : ninth_note ? n_min9 : n_min7;
         if (six) return n_min6;
         return ninth_note ? n_minadd9 : n_minor;
+    }
+    if (seventh_note == 10) {   // a dominant seventh: its alterations name it
+        const bool s5 = fifth == 8, b5 = fifth == 6;
+        if (flat_ninth && (sharp_ninth || b5)) return n_7alt;
+        if (flat_ninth && s5) return n_7s5b9;
+        if (flat_ninth && sharp_eleventh) return n_7b9s11;
+        if (sharp_ninth && s5) return n_7s5s9;
+        if (sharp_ninth && b5) return n_7b5s9;
+        if (flat_ninth && !thirteenth_note) return n_7b9;
+        if (sharp_ninth) return n_7s9;
+        if (s5) return n_7s5;
+        if (sharp_eleventh && !b5) return n_7s11;
     }
     if (fifth == 8) return seventh_note == 11 ? n_maj7s5 : n_aug;
     if (fifth == 6) return seventh_note == 10 ? n_7b5 : n_b5;
@@ -173,6 +188,8 @@ static inline u32 name_notes(u32 name) {
         case n_maj7s5: return 0x911;  case n_b5: return 0x051;      case n_7b5: return 0x451;     case n_sus2b5: return 0x045;  case n_6sus4: return 0x221;
         case n_thirteen: return 0x615 | 0x80; case n_maj13: return 0xa15 | 0x80; case n_min11: return 0x42d | 0x80; case n_power: return 0x81;
         case n_six9: return 0x295; case n_maj7s11: return 0x8d1; case n_7b9: return 0x493;
+        case n_7s9: return 0x499;   case n_7s5: return 0x511;   case n_7s11: return 0x4d1;  case n_7alt: return 0x5db;
+        case n_7s5s9: return 0x519; case n_7b5s9: return 0x459; case n_7b9s11: return 0x4d3; case n_7s5b9: return 0x513;
         default: return 1;
     }
 }
@@ -244,6 +261,28 @@ static inline u32 genre_modifier(u32 scale_zone, u32 key, u32 root_class, u32 fl
     return m == power && !has_pitch(s, (relative + 7) % 12) ? none : m;
 }
 
+// The altered dominant (Alt held): a dominant seventh on the root, whatever the scale, with the alterations the other left keys name. Alt alone
+// is the 7b9. Each key then plays the altered twin of what it adds: 9th the flat nine, add9 the sharp nine (Minor too: its third is the sharp
+// nine), add6 the sharp five, dim the flat five, sus4 the sharp eleven; they stack (add9 and add6 give 7#5#9). Spice is the full altered chord
+// (3, b7, b9, #9 and b13, no fifth). The seventh and the dominant seventh keys add nothing: the chord is a dominant already.
+static inline Chord make_alt(u32 quality, u32 extensions) {
+    Chord c = {};
+    const bool sharp9 = (extensions >> add9 & 1) || quality == minor, flat9 = (extensions >> ninth & 1) != 0, sharp5 = (extensions >> add6 & 1) != 0;
+    const bool flat5 = quality == dim, sharp11 = quality == sus4, full = (extensions >> spice & 1) != 0;
+    const bool named = sharp9 || flat9 || sharp5 || flat5 || sharp11 || full;
+    put(c, 4);
+    if (full) { put(c, 10); put(c, 13); put(c, 15); put(c, 20); }
+    else {
+        put(c, flat5 ? 6 : sharp5 ? 8 : 7);
+        put(c, 10);
+        if (flat9 || !named) put(c, 13);
+        if (sharp9) put(c, 15);
+        if (sharp11) put(c, 18);
+    }
+    settle(c);
+    return c;
+}
+
 // The chord for a root pitch class in a Key and a Scale zone (0 off), with a modifier. A root in the scale gets its degree's
 // chord; a root outside it is stacked on a major scale from itself, or on a locrian one for the passing notes (a semitone and a
 // tritone above the key's tonic, and the leading tone), so the right hand alone gets a diminished or borrowed major chord there.
@@ -307,12 +346,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         case maj7s11: put(c, 4); put(c, 7); put(c, 11); put(c, 18); break;          // lydian major
         case dom7b9: put(c, 4); put(c, 10); put(c, 13); break;                       // the dominant with its flat nine, no fifth
         case add6: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 5)); break;
-        case borrow: {   // the other quality of the same degree: the third flips between major and minor
-            const i32 third = step(*scale, degree, 2);
-            put(c, 7 - third);
-            put(c, 7);
-            break;
-        }
+        case alt: return make_alt(none, 0);   // Alt alone: the dominant with its flat nine
         case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished; a major or dominant
                          // chord with a natural thirteenth takes it and a minor one with a perfect eleventh takes that, both without the fifth
             u32 level = 3;
@@ -373,6 +407,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
 static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quality, u32 extensions, u32 flow = 0, u32 previous_root = 12) {
     const u32 order[6] = {spice, ninth, dom7, seventh, add9, add6};
     scale_zone = effective_zone(scale_zone, flow);
+    if (extensions >> alt & 1) return make_alt(quality, extensions);   // Alt: the altered dominant, whatever the scale or genre
     if (!quality && !extensions) return make(scale_zone, key, root_class, none, flow, previous_root);
     // The genre stays under the held keys: its extension joins theirs and its suspension is the quality when none is held.
     const u32 g = genre_modifier(scale_zone, key, root_class, flow);
@@ -514,18 +549,18 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
 }
 
 // What the display is told of the last chord, in one word: the root's pitch class (4 bits), its notes as pitch classes above the root
-// (12 bits, none before the first chord), its name (5 bits), the target track (4 bits, 0 for the same one, else 1-based), the left key
-// held (5 bits: its position + 1, 0 for none) and whether a right-hand key is down (1 bit).
+// (12 bits, none before the first chord), its name (6 bits), the target track (4 bits, 0 for the same one, else 1-based), the left key
+// held (4 bits: its position + 1, 0 for none), whether the root is spelled with a sharp (1 bit) and whether a right-hand key is down (1 bit).
 struct Shown { u32 root_class, notes, name, target, held; bool sounding, sharp; };   // sharp: the root is spelled with a sharp, not a flat
 static inline u32 pack(const Shown& s) {
-    return (s.root_class & 0xf) | ((s.notes & 0xfff) << 4) | ((s.name & 0x1f) << 16) | ((s.target & 0xf) << 21) | ((s.held & 0xf) << 25) | (s.sharp ? 1u << 29 : 0u) |
-           (s.sounding ? 1u << 30 : 0u);
+    return (s.root_class & 0xf) | ((s.notes & 0xfff) << 4) | ((s.name & 0x3f) << 16) | ((s.target & 0xf) << 22) | ((s.held & 0xf) << 26) | (s.sharp ? 1u << 30 : 0u) |
+           (s.sounding ? 1u << 31 : 0u);
 }
 static inline Shown unpack(u32 w) {
     Shown s;
-    s.root_class = w & 0xf; s.notes = w >> 4 & 0xfff; s.name = w >> 16 & 0x1f; s.target = w >> 21 & 0xf; s.held = w >> 25 & 0xf;
-    s.sharp = (w >> 29 & 1) != 0;
-    s.sounding = (w >> 30 & 1) != 0;
+    s.root_class = w & 0xf; s.notes = w >> 4 & 0xfff; s.name = w >> 16 & 0x3f; s.target = w >> 22 & 0xf; s.held = w >> 26 & 0xf;
+    s.sharp = (w >> 30 & 1) != 0;
+    s.sounding = (w >> 31 & 1) != 0;
     return s;
 }
 

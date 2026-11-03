@@ -79,12 +79,12 @@ class CherdDisplay(unittest.TestCase):
                 self.assertLess(total, 460, '%s%s is %d pixels wide' % (root, label, total))
 
     def test_the_screen_decodes_the_chord_word_the_way_the_logic_packs_it(self):
-        # chord_logic.hpp pack(): root class 4 bits, notes 12, name 5, target 4, held 4, sharp 1, sounding 1.
-        for expression in ('packed & 0xf', 'packed >> 4 & 0xfff', 'packed >> 16 & 0x1f', 'packed >> 21 & 0xf', 'packed >> 25 & 0xf',
-                           'packed >> 29 & 1', 'packed >> 30 & 1'):
+        # chord_logic.hpp pack(): root class 4 bits, notes 12, name 6, target 4, held 4, sharp 1, sounding 1.
+        for expression in ('packed & 0xf', 'packed >> 4 & 0xfff', 'packed >> 16 & 0x3f', 'packed >> 22 & 0xf', 'packed >> 26 & 0xf',
+                           'packed >> 30 & 1', 'packed >> 31 & 1'):
             self.assertIn(expression, DISPLAY)
-        for field in ('(s.root_class & 0xf)', '(s.notes & 0xfff) << 4', '(s.name & 0x1f) << 16', '(s.target & 0xf) << 21',
-                      '(s.held & 0xf) << 25', '1u << 29', '1u << 30'):
+        for field in ('(s.root_class & 0xf)', '(s.notes & 0xfff) << 4', '(s.name & 0x3f) << 16', '(s.target & 0xf) << 22',
+                      '(s.held & 0xf) << 26', '1u << 30', '1u << 31'):
             self.assertIn(field, LOGIC)
 
     def test_the_root_letters_fit_their_dots(self):

@@ -43,6 +43,9 @@ u32 name_set(u32 name) {
         case n_7b5: return bits({4, 6, 10});          case n_sus2b5: return bits({2, 6});
         case n_6sus4: return bits({5, 9});
         case n_power: return bits({7});
+        case n_7s9: return bits({4, 7, 10, 15});      case n_7s5: return bits({4, 8, 10});         case n_7s11: return bits({4, 7, 10, 18});
+        case n_7alt: return bits({4, 6, 7, 10, 13, 15, 20}); case n_7s5s9: return bits({4, 8, 10, 15}); case n_7b5s9: return bits({4, 6, 10, 15});
+        case n_7b9s11: return bits({4, 7, 10, 13, 18}); case n_7s5b9: return bits({4, 8, 10, 13});
         case n_six9: return bits({4, 7, 9, 14}); case n_maj7s11: return bits({4, 7, 11, 18}); case n_7b9: return bits({4, 7, 10, 13});
         case n_thirteen: return bits({4, 7, 10, 14, 21}); case n_maj13: return bits({4, 7, 11, 14, 21}); case n_min11: return bits({3, 7, 10, 14, 17});
         default: return 0;
@@ -64,7 +67,7 @@ int main() {
                         for (u32 previous = 0; previous <= 12; ++previous) {
                             const Chord c = make(scale, key, root, modifier, flow, previous);
                             // 1. Shape: ascending, no repeats, a sane span, a name that exists.
-                            bool ok = c.count >= (c.name == n_power ? 1u : 2u) && c.count <= 5 && c.name <= n_7b9;
+                            bool ok = c.count >= (c.name == n_power ? 1u : 2u) && c.count <= 5 && c.name <= n_7s5b9;
                             for (u32 i = 0; i < c.count; ++i) ok = ok && c.above[i] >= 1 && c.above[i] <= 21 && (i == 0 || c.above[i] > c.above[i - 1]);
                             if (!ok) { fail("shape", scale, key, root, modifier, flow, previous, c); continue; }
                             // 2. The name says what the notes are: no note outside the named chord.
