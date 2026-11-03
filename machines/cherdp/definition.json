@@ -81,16 +81,28 @@
       "display": "enum"
     },
     {
-      "id": "spread",
-      "label": "Spread",
-      "default": 0.125,
+      "id": "voicing",
+      "label": "Voicing",
+      "default": 0.03125,
       "mapping": {
         "kind": "enum",
         "labels": [
           "close",
+          "close up",
+          "close dn",
+          "close alt",
           "open",
+          "open up",
+          "open dn",
+          "open alt",
           "wide",
-          "bass"
+          "wide up",
+          "wide dn",
+          "wide alt",
+          "bass",
+          "bass up",
+          "bass dn",
+          "bass alt"
         ]
       },
       "display": "enum"

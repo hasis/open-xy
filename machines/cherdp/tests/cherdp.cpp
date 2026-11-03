@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #define require(x) do { if (!(x)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #x); std::abort(); } } while (0)
 using namespace opxy;
 using namespace opxy::player;
@@ -14,6 +15,9 @@ struct Rig {
     Plan plan = {};
     bool on(u32 note, u32 velocity = 90) { return cherdp::press(state, controls, note, velocity, plan); }
     bool off(u32 note) { return cherdp::release(state, note); }
+    bool update(Update& u) { return cherdp::update(state, controls, u); }
+    bool sounding() const { Display d = {}; cherdp::display(state, controls, d); return d.words[0] >> 30 & 1; }
+    u32 classes() const { u32 m = 0; for (u32 i = 0; i < plan.count; ++i) m |= 1u << (plan.tones[i].pitch % 12); return m; }
     bool has(u32 pitch) const { for (u32 i = 0; i < plan.count; ++i) if (plan.tones[i].pitch == pitch) return true; return false; }
 };
 void left_keys_are_silent_and_pick_the_chord() {
@@ -89,9 +93,119 @@ void a_follower_takes_its_leaders_key_scale_and_flow() {
     cherdp::display(follower.state, follower.controls, d);
     require(!std::strcmp(d.values[0], "T3 C") && !std::strcmp(d.values[1], "lyd"));
 }
+
+u32 pcs(std::initializer_list<u32> pitch_classes) { u32 m = 0; for (u32 c : pitch_classes) m |= 1u << c; return m; }
+void roots_are_tracked_by_note_not_counted() {
+    Rig r;
+    r.on(C4); require(r.sounding());
+    r.off(C4 + 20);                 // a note that was never held does not end the sounding root
+    require(r.sounding());
+    r.on(C4); r.off(C4);            // a root struck again holds one slot, so one release ends it
+    require(!r.sounding());
+}
+void eight_roots_at_most() {
+    Rig r;
+    for (u32 n = C4; n < C4 + 8; ++n) { require(r.on(n) && r.plan.count > 0); }
+    require(r.on(C4 + 8) && r.plan.count == 0);   // a ninth is swallowed
+    r.off(C4);
+    require(r.on(C4 + 8) && r.plan.count > 0);    // a freed slot takes it
+}
+void keys_and_scales_give_diatonic_chords() {
+    Rig d;   // D major
+    d.controls.value[0] = static_cast<i32>(centre(2, 20)); d.controls.value[1] = static_cast<i32>(centre(1, 35));
+    const u32 d_major[7][3] = {{2, 6, 9}, {4, 7, 11}, {6, 9, 1}, {7, 11, 2}, {9, 1, 4}, {11, 2, 6}, {1, 4, 7}};
+    const u32 roots[7] = {62, 64, 66, 67, 69, 71, 73};
+    for (u32 i = 0; i < 7; ++i) {
+        d.on(roots[i] + 12);
+        require(d.plan.count == 3 && d.plan.tones[0].pitch == roots[i] + 12 && d.classes() == pcs({d_major[i][0], d_major[i][1], d_major[i][2]}));
+        d.off(roots[i] + 12);
+    }
+    Rig a;   // A natural minor
+    a.controls.value[0] = static_cast<i32>(centre(3, 20)); a.controls.value[1] = static_cast<i32>(centre(2, 35));
+    const u32 a_minor[7][3] = {{9, 0, 4}, {11, 2, 5}, {0, 4, 7}, {2, 5, 9}, {4, 7, 11}, {5, 9, 0}, {7, 11, 2}};
+    const u32 aroots[7] = {69, 71, 72, 74, 76, 77, 79};
+    for (u32 i = 0; i < 7; ++i) {
+        a.on(aroots[i]);
+        require(a.plan.count == 3 && a.classes() == pcs({a_minor[i][0], a_minor[i][1], a_minor[i][2]}));
+        a.off(aroots[i]);
+    }
+}
+void flow_dresses_the_degrees() {
+    Rig r;   // C major with Soul: a seventh on every degree but the seventh
+    r.controls.value[1] = static_cast<i32>(centre(1, 35)); r.controls.value[3] = static_cast<i32>(centre(4, 11));
+    r.on(C4); require(r.plan.count == 4 && r.classes() == pcs({0, 4, 7, 11})); r.off(C4);
+    r.on(C4 + 2); require(r.plan.count == 4 && r.classes() == pcs({2, 5, 9, 0})); r.off(C4 + 2);
+    r.on(C4 + 11); require(r.plan.count == 3); r.off(C4 + 11);
+    r.controls.value[3] = 0;   // off again: plain triads
+    r.on(C4); require(r.plan.count == 3);
+}
+void spreads_follow_the_chord_logic() {
+    for (u32 zone = 0; zone < 4; ++zone) {
+        Rig r;
+        r.controls.value[2] = static_cast<i32>(centre(zone * 4, 16));
+        const chord_logic::Chord chord = chord_logic::make_held(0, 0, C4 % 12, chord_logic::none, 0, 0, 12);
+        const chord_logic::Voicing v = chord_logic::voice(static_cast<i32>(C4), chord, zone, false, nullptr, 0);
+        r.on(C4);
+        require(r.plan.count == v.count);
+        for (u32 i = 0; i < v.count; ++i) require(r.plan.tones[i].pitch == v.note[i]);
+    }
+}
+void left_keys_follow_the_keyboard_octave() {
+    Rig r;
+    r.controls.lowest_key = lowest - 12;   // the keyboard an octave down: its left octave is 41..52, so 56 is a root
+    require(r.on(lowest - 12 + 3) && r.plan.count == 0);   // minor, silent
+    require(r.on(C4) && r.has(C4 + 3));
+    require(r.on(Minor) && r.plan.count > 0);              // played where the left octave used to be: a root now
+}
+void held_chords_follow_modifiers_and_controls() {
+    Rig r; Update u = {};
+    require(!r.update(u));                                  // nothing held, nothing to rebuild
+    r.on(C4); require(!r.update(u));                        // nothing changed
+    r.on(Minor);
+    require(r.update(u) && u.root == C4 && u.mode == Replace && u.plan.count == 3);
+    bool minor = false;
+    for (u32 i = 0; i < u.plan.count; ++i) minor = minor || u.plan.tones[i].pitch == C4 + 3;
+    require(minor && !r.update(u));                         // rebuilt once, then quiet
+    r.off(Minor);
+    require(r.update(u));                                   // back to major
+    for (u32 i = 0; i < u.plan.count; ++i) require(u.plan.tones[i].pitch != C4 + 3);
+    r.controls.value[2] = static_cast<i32>(centre(4, 16));   // spread to open
+    require(r.update(u) && !r.update(u));
+    r.controls.value[0] = static_cast<i32>(centre(2, 20));  // Key to D
+    require(r.update(u) && !r.update(u));
+    r.off(C4);
+    r.on(Minor);
+    require(!r.update(u));                                  // no root held
+}
+
+// Voicing choices are shape * 4 + strum: off, up, down, alternate.
+void strums_run_up_down_and_alternate() {
+    auto delays_ascending = [](const Plan& p) { for (u32 i = 1; i < p.count; ++i) if (p.tones[i].delay <= p.tones[i - 1].delay) return false; return true; };
+    auto delays_descending = [](const Plan& p) { for (u32 i = 1; i < p.count; ++i) if (p.tones[i].delay >= p.tones[i - 1].delay) return false; return true; };
+    Rig off; off.controls.value[2] = static_cast<i32>(centre(0, 16));
+    off.on(C4); for (u32 i = 0; i < off.plan.count; ++i) require(off.plan.tones[i].delay == 0);
+    Rig up; up.controls.value[2] = static_cast<i32>(centre(1, 16));
+    up.on(C4); require(up.plan.count == 3 && up.plan.tones[0].delay == 0 && delays_ascending(up.plan));
+    Rig down; down.controls.value[2] = static_cast<i32>(centre(2, 16));
+    down.on(C4); require(down.plan.count == 3 && down.plan.tones[2].delay == 0 && delays_descending(down.plan));
+    Rig alt; alt.controls.value[2] = static_cast<i32>(centre(3, 16));
+    alt.on(C4); require(delays_ascending(alt.plan)); alt.off(C4);          // the first chord strums up,
+    alt.on(C4); require(delays_descending(alt.plan)); alt.off(C4);         // the next down,
+    alt.on(C4); require(delays_ascending(alt.plan));                       // and back
+    // A rebuild of a held chord keeps its direction; the shape and strum each change what it sounds.
+    Update u = {};
+    alt.on(Minor); require(alt.update(u) && u.plan.count == 3 && delays_ascending(u.plan));
+    Rig wide_up; wide_up.controls.value[2] = static_cast<i32>(centre(9, 16));   // wide, strummed up
+    wide_up.on(C4); require(wide_up.plan.count >= 3 && delays_ascending(wide_up.plan));
+    Display d = {};
+    cherdp::display(wide_up.state, wide_up.controls, d);
+    require(!std::strcmp(d.values[2], "wide ^"));
+}
 }
 int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
     notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
+    roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
+    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }

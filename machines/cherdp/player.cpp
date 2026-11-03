@@ -16,20 +16,31 @@ using opxy::player::Controls;
 using opxy::player::Display;
 using opxy::player::Plan;
 
+// A held root: the key, how hard it was struck, the chord's Flow context and the settings it was built from, so a change to the
+// modifiers or the controls can rebuild it (update()).
+struct Root {
+    u8 note, velocity;             // note + 1, zero for an empty slot; velocity
+    u8 flow_from;                  // the root before this one's first hit
+    u8 key, scale, flow, spread;   // the settings the sounding chord was built with
+    u16 modifiers;                 // the left keys down and the quality picked when it was built
+    u8 dirty;                      // the left keys changed since
+    u8 descending;                 // this chord strums from the top (alternate flips it per new root; a rebuild keeps it)
+};
+
 struct State {
     u16 down;          // bit per left key down, by position from the F
     u8 quality;        // 1 + position of the latest quality key still down, 0 for none
     u8 has_previous;   // a chord has played, for Flow
     u8 previous_root;  // that chord's root pitch class
-    u8 flow_from;      // the root before the current root's first hit, so a key struck twice is the same chord twice
+    u8 alternate;      // the next alternate strum's direction
     u8 shown;          // a chord has been played, for the page
     u8 root_class;     // the last chord's root pitch class and name
     u8 name;
-    u8 roots_down;     // roots held, for the page
     u8 last_flavor;    // 1 + position of the left key picked most recently and still down, 0 for none
     u8 keys[12];       // the note holding each left key, plus one; 0 when up
     u16 notes;         // the last chord as pitch classes above its root, bit 0 the root
     u32 window;        // the last chord as the notes it sounds in a 32-semitone window starting on a C, one bit a semitone
+    Root roots[8];     // roots held: the stock player holds at most eight
 };
 
 namespace {
@@ -69,6 +80,11 @@ Settings settings(const Controls& c) {
     return s;
 }
 
+// The Voicing control has 16 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate).
+const u32 kVoicings = 16;
+u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
+const u32 kStrumStep = 1;   // player steps between the notes of a strummed chord: the calibration knob, tuned on the device
+
 struct Text {  // bounded, always terminated
     char* out;
     u32 size, length;
@@ -85,6 +101,59 @@ int left_key(u32 note, u32 lowest_key) {
 }
 }
 
+namespace {
+// What a root sounds under the current modifiers and controls.
+struct Built { chord_logic::Chord chord; chord_logic::Voicing voicing; Settings now; u32 choice; };
+Built build(const State& state, const Controls& controls, u32 note, u32 flow_from) {
+    Built b = {};
+    b.now = settings(controls);
+    b.choice = voicing_of(controls);
+    b.chord = chord_logic::make_held(
+        b.now.scale, b.now.key, note % 12,
+        state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
+        chord_logic::extensions_of(state.down), b.now.flow, flow_from);
+    b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, b.choice / 4, false, nullptr, 0);
+    return b;
+}
+// The tones of a chord, each delayed by its place in the strum: off sounds them together, up from the lowest, down from the highest.
+void fill(const Built& b, u32 velocity, bool descending, Plan& plan) {
+    plan.count = 0;
+    const u32 style = b.choice % 4;
+    for (u32 i = 0; i < b.voicing.count && plan.count < opxy::player::max_tones; ++i) {
+        if (b.voicing.note[i] < 0 || b.voicing.note[i] > 127) continue;
+        const bool down = style == 2 || (style == 3 && descending);
+        opxy::player::Tone& tone = plan.tones[plan.count++];
+        tone.pitch = static_cast<u8>(b.voicing.note[i]);
+        tone.velocity = static_cast<u8>(velocity);
+        tone.delay = style == 0 ? 0 : static_cast<opxy::u16>((down ? b.voicing.count - 1 - i : i) * kStrumStep);
+    }
+}
+u16 modifiers_of(const State& state) { return static_cast<u16>(state.down | (state.quality << 12)); }
+// What the page shows for the chord that has just been made.
+void show(State& state, const Built& b, u32 note) {
+    u32 mask = 0;
+    for (u32 i = 0; i < b.voicing.count; ++i) mask |= 1u << ((static_cast<u32>(b.voicing.note[i]) + 12 - note % 12) % 12);
+    state.notes = static_cast<u16>(mask);
+    // the window starts on a C: the one under the lowest note, or an octave or two higher when that shows more of a wide chord
+    const u32 lowest = (static_cast<u32>(b.voicing.note[0]) / 12) * 12;
+    u32 best_visible = 0;
+    for (u32 candidate = lowest; candidate <= lowest + 24; candidate += 12) {
+        u32 bits = 0, visible = 0;
+        for (u32 i = 0; i < b.voicing.count; ++i) {
+            const u32 n = static_cast<u32>(b.voicing.note[i]);
+            if (n >= candidate && n < candidate + 32) { bits |= 1u << (n - candidate); ++visible; }
+        }
+        if (visible > best_visible) { best_visible = visible; state.window = bits; }
+    }
+    state.shown = 1;
+    state.root_class = static_cast<u8>(note % 12);
+    state.name = static_cast<u8>(b.chord.name);
+}
+void modifiers_changed(State& state) {
+    for (Root& root : state.roots) if (root.note) root.dirty = 1;
+}
+}
+
 bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan& plan) {
     plan.count = 0;
     if (note > 127 || velocity > 127) return true;
@@ -95,45 +164,31 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
         state.down |= static_cast<u16>(1u << key);
         state.last_flavor = static_cast<u8>(key + 1);
         if (chord_logic::is_quality(chord_logic::left_modifier[key])) state.quality = static_cast<u8>(key + 1);
+        modifiers_changed(state);
         return true;
     }
-    const u32 root = note % 12;
-    if (!state.has_previous || root != state.previous_root) state.flow_from = state.has_previous ? state.previous_root : 12;
-    const Settings now = settings(controls);
-    const chord_logic::Chord chord = chord_logic::make_held(
-        now.scale, now.key, root,
-        state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
-        chord_logic::extensions_of(state.down), now.flow, state.flow_from);
-    const chord_logic::Voicing v = chord_logic::voice(static_cast<i32>(note), chord, steps(controls.value[2], 4), false, nullptr, 0);
-    for (u32 i = 0; i < v.count && plan.count < opxy::player::max_tones; ++i) {
-        if (v.note[i] < 0 || v.note[i] > 127) continue;
-        opxy::player::Tone& tone = plan.tones[plan.count++];
-        tone.pitch = static_cast<u8>(v.note[i]);
-        tone.velocity = static_cast<u8>(velocity);
-        tone.delay = 0;
-    }
-    if (!plan.count) return false;
-    u32 mask = 0;
-    for (u32 i = 0; i < v.count; ++i) mask |= 1u << ((static_cast<u32>(v.note[i]) + 12 - root) % 12);
-    state.notes = static_cast<u16>(mask);
-    {   // the window starts on a C: the one under the lowest note, or an octave or two higher when that shows more of a wide chord
-        const u32 lowest = (static_cast<u32>(v.note[0]) / 12) * 12;
-        u32 best_visible = 0;
-        for (u32 candidate = lowest; candidate <= lowest + 24; candidate += 12) {
-            u32 bits = 0, visible = 0;
-            for (u32 i = 0; i < v.count; ++i) {
-                const u32 n = static_cast<u32>(v.note[i]);
-                if (n >= candidate && n < candidate + 32) { bits |= 1u << (n - candidate); ++visible; }
-            }
-            if (visible > best_visible) { best_visible = visible; state.window = bits; }
-        }
-    }
-    ++state.roots_down;
+    Root* slot = nullptr;   // a root struck again keeps its slot; a new one takes a free one
+    for (Root& root : state.roots) if (root.note == note + 1) slot = &root;
+    if (!slot) for (Root& root : state.roots) if (!root.note) { slot = &root; break; }
+    if (!slot) return true;   // eight roots are already held
+    const u32 root_class = note % 12;
+    const u32 flow_from = !state.has_previous ? 12 : root_class != state.previous_root ? state.previous_root : slot->note ? slot->flow_from : 12;
+    const Built b = build(state, controls, note, flow_from);
+    const bool descending = state.alternate != 0;
+    fill(b, velocity, descending, plan);
+    if (!plan.count) return false;   // every tone fell outside MIDI: the key plays as it is
+    state.alternate = static_cast<u8>(!state.alternate);
+    slot->descending = descending;
+    slot->note = static_cast<u8>(note + 1);
+    slot->velocity = static_cast<u8>(velocity);
+    slot->flow_from = static_cast<u8>(flow_from);
+    slot->key = static_cast<u8>(b.now.key); slot->scale = static_cast<u8>(b.now.scale); slot->flow = static_cast<u8>(b.now.flow);
+    slot->spread = static_cast<u8>(b.choice);
+    slot->modifiers = modifiers_of(state);
+    slot->dirty = 0;
     state.has_previous = 1;
-    state.previous_root = static_cast<u8>(root);
-    state.shown = 1;
-    state.root_class = static_cast<u8>(root);
-    state.name = static_cast<u8>(chord.name);
+    state.previous_root = static_cast<u8>(root_class);
+    show(state, b, note);
     return true;
 }
 
@@ -149,10 +204,36 @@ bool release(State& state, u32 note) {
                     if (state.down >> k & 1) next = k + 1;
                 state.last_flavor = static_cast<u8>(next);
             }
+            modifiers_changed(state);
             return true;
         }
-    if (state.roots_down) --state.roots_down;
+    for (Root& root : state.roots) if (root.note == note + 1) root = Root{};
     return false;   // a root: stock releases its chord
+}
+
+// A modifier pressed or released, or a control turned (or a leader's), rebuilds every root that is held: the SDK drains the replacements
+// after each input event and before the next stock step. A rebuild that falls wholly outside MIDI keeps the chord that sounds.
+bool update(State& state, const Controls& controls, opxy::player::Update& change) {
+    const Settings now = settings(controls);
+    const u32 spread = voicing_of(controls);
+    for (Root& root : state.roots) {
+        if (!root.note) continue;
+        const bool same = root.key == now.key && root.scale == now.scale && root.flow == now.flow && root.spread == spread;
+        if (same && !root.dirty) continue;
+        const u32 note = root.note - 1;
+        const Built b = build(state, controls, note, root.flow_from);
+        change.root = note;
+        change.mode = opxy::player::Replace;
+        fill(b, root.velocity, root.descending != 0, change.plan);
+        root.dirty = 0;   // retried only when something changes again
+        root.key = static_cast<u8>(now.key); root.scale = static_cast<u8>(now.scale); root.flow = static_cast<u8>(now.flow);
+        root.spread = static_cast<u8>(spread);
+        root.modifiers = modifiers_of(state);
+        if (!change.plan.count) continue;
+        if (state.shown && state.root_class == note % 12) show(state, b, note);
+        return true;
+    }
+    return false;
 }
 
 void reset(State& state) { state = State{}; }
@@ -176,14 +257,19 @@ void display(const State& state, const Controls& controls, Display& display) {
     packed.name = state.name;
     packed.held = state.last_flavor;
     packed.sharp = chord_logic::spelled_sharp(zone, key, state.root_class % 12);
-    packed.sounding = state.roots_down != 0;
+    bool any = false;
+    for (const Root& root : state.roots) any = any || root.note;
+    packed.sounding = any;
     display.words[0] = chord_logic::pack(packed);
     display.words[1] = state.shown ? state.window : 0;
     Text key_text = text(display.values[0]);   // a follower shows its leader's track and the key it has
     if (now.leader) { const char track[3] = {'T', static_cast<char>('0' + now.leader), 0}; key_text << track << " "; }
     key_text << (sharp ? root_sharp : root_flat)[key % 12];
     text(display.values[1]) << scale_names[zone < chord_logic::scale_zones ? zone : 0];
-    text(display.values[2]) << spread_names[steps(controls.value[2], 4)];
+    const u32 voicing = voicing_of(controls);
+    Text voicing_text = text(display.values[2]);   // the shape, then ^ for a strum up, v for down, ~ for alternate
+    voicing_text << spread_names[voicing / 4];
+    if (voicing % 4) { const char mark[3] = {' ', "?^v~"[voicing % 4], 0}; voicing_text << mark; }
     text(display.values[3]) << flow_names[now.flow < chord_logic::flow_zones ? now.flow : 0];
 }
 }
