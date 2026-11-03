@@ -51,9 +51,11 @@ const char* const root_sharp[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "
 const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
                                "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
 const char* const scale_names[chord_logic::scale_zones] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
-                                     "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
+                                     "mblue", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
 const char* const flow_names[chord_logic::flow_zones] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
+// A header value has about 60 px, five letters: a marked voicing (strum up, down or alternate) shortens its shape so the mark fits.
+const char* const spread_marked[4] = {"clos", "open", "wide", "bass"};
 
 u32 steps(i32 value, u32 count) {  // Q31 0..1 -> 0..count-1
     const u32 v = value < 0 ? 0u : static_cast<u32>(value) >> 16;
@@ -279,8 +281,8 @@ void display(const State& state, const Controls& controls, Display& display) {
     text(display.values[1]) << scale_names[zone < chord_logic::scale_zones ? zone : 0];
     const u32 voicing = voicing_of(controls);
     Text voicing_text = text(display.values[2]);   // the shape, then ^ for a strum up, v for down, ~ for alternate
-    voicing_text << spread_names[voicing / 4];
-    if (voicing % 4) { const char mark[3] = {' ', "?^v~"[voicing % 4], 0}; voicing_text << mark; }
+    if (voicing % 4) { const char mark[2] = {"?^v~"[voicing % 4], 0}; voicing_text << spread_marked[voicing / 4] << mark; }
+    else voicing_text << spread_names[voicing / 4];
     text(display.values[3]) << flow_names[now.flow < chord_logic::flow_zones ? now.flow : 0];
 }
 }

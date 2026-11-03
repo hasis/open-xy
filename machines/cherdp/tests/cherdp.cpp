@@ -207,7 +207,7 @@ void strums_run_up_down_and_alternate() {
     wide_up.on(C4); require(wide_up.plan.count >= 3 && delays_ascending(wide_up.plan));
     Display d = {};
     cherdp::display(wide_up.state, wide_up.controls, d);
-    require(!std::strcmp(d.values[2], "wide ^"));
+    require(!std::strcmp(d.values[2], "wide^"));
 }
 // The Alt key (position 8, where Borrow was) makes the root a dominant altered by the keys beside it: alone 7b9, with add9 (position 6) 7#9, with Spice
 // (position 11) the full altered chord; the page names it.
@@ -232,11 +232,26 @@ void alt_plays_the_altered_dominant_and_the_page_names_it() {
     r.off(C4 + 2); r.off(Alt);
     r.on(C4 + 2); require(r.plan.count >= 3 && !(r.classes() >> 3 & 1 && r.classes() >> 6 & 1 && r.classes() >> 0 & 1 && r.classes() >> 9 & 1 && r.classes() & 2));
 }
+// A header column leaves about 60 px, five letters, for its value; a longer one runs onto the next column's caption (it did, on the device).
+void every_header_value_fits_its_column() {
+    for (u32 key = 0; key < 20; ++key)
+        for (u32 scale = 0; scale < 35; ++scale)
+            for (u32 voicing = 0; voicing < 16; ++voicing)
+                for (u32 flow = 0; flow < 11; ++flow) {
+                    Rig r;
+                    r.controls.value[0] = static_cast<i32>(centre(key, 20)); r.controls.value[1] = static_cast<i32>(centre(scale, 35));
+                    r.controls.value[2] = static_cast<i32>(centre(voicing, 16)); r.controls.value[3] = static_cast<i32>(centre(flow, 11));
+                    r.controls.peers = 0xff;
+                    Display d = {};
+                    cherdp::display(r.state, r.controls, d);
+                    for (u32 i = 0; i < 4; ++i) require(std::strlen(d.values[i]) <= 5);
+                }
+}
 }
 int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
     notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
     roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
-    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it();
+    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it(); every_header_value_fits_its_column();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }
