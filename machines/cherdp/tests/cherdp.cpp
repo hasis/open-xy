@@ -61,9 +61,37 @@ void the_page_names_the_chord() {
     require((d.lit >> 12 & 0xfff) == 1u << 3);       // the minor key
     require((d.lit & 0xfff) == 1u << ((0 + 12 - 5) % 12));   // the C key in the right octave
 }
+u32 centre(u32 choice, u32 choices) { const u32 width = 0x7fffffffu / choices; return choice * width + width / 2; }
+void a_follower_takes_its_leaders_key_scale_and_flow() {
+    const i32 leader[4] = {static_cast<i32>(centre(1, 20)), static_cast<i32>(centre(1, 35)), 0, static_cast<i32>(centre(3, 11))};   // G major, pop
+    Rig own, follower;
+    own.controls.value[0] = leader[0]; own.controls.value[1] = leader[1]; own.controls.value[3] = leader[3];
+    follower.controls.value[0] = static_cast<i32>(centre(12 + 2, 20));   // follow track 3
+    follower.controls.value[1] = static_cast<i32>(centre(5, 35));        // its own scale, ignored while the leader is there
+    follower.controls.peers = 1u << 2;
+    for (u32 i = 0; i < 4; ++i) follower.controls.peer_value[2][i] = leader[i];
+    for (u32 root = C4; root < C4 + 12; ++root) {
+        own.on(root); follower.on(root);
+        require(own.plan.count == follower.plan.count && std::memcmp(&own.plan, &follower.plan, sizeof own.plan) == 0);
+        own.off(root); follower.off(root);
+    }
+    Display d = {};
+    follower.on(C4);
+    cherdp::display(follower.state, follower.controls, d);
+    require(!std::strcmp(d.values[0], "T3 G") && !std::strcmp(d.values[1], "major") && !std::strcmp(d.values[3], "pop"));
+    // The leader is gone: the follower plays on its own scale in C. One that follows another is not a leader.
+    follower.off(C4);
+    follower.controls.peers = 0;
+    cherdp::display(follower.state, follower.controls, d);
+    require(!std::strcmp(d.values[0], "T3 C") && !std::strcmp(d.values[1], "lyd"));
+    follower.controls.peers = 1u << 2;
+    follower.controls.peer_value[2][0] = static_cast<i32>(centre(13, 20));
+    cherdp::display(follower.state, follower.controls, d);
+    require(!std::strcmp(d.values[0], "T3 C") && !std::strcmp(d.values[1], "lyd"));
+}
 }
 int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
-    notes_stay_in_midi_and_state_resets(); the_page_names_the_chord();
+    notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }

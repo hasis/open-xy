@@ -49,8 +49,25 @@ u32 steps(i32 value, u32 count) {  // Q31 0..1 -> 0..count-1
     const u32 step = (v * count) >> 15;
     return step < count ? step : count - 1;
 }
-u32 scale_zone(const Controls& c) { return chord_logic::scale_zone_of(c.value[1]); }
-u32 key_class(const Controls& c) { return chord_logic::key_of_zone(steps(c.value[0], 12)); }
+// The Key control has 20 choices: the 12 keys round the circle of fifths, then "follow track 1" to "follow track 8". Following takes
+// the Key, Scale and Flow of that track's Cherd Play (one level: a leader that itself follows is read as its own controls' fallback).
+const u32 kKeys = 12, kKeyChoices = 20;
+struct Settings { u32 key, scale, flow, leader; };   // leader: 1 + the track followed, 0 for none
+Settings settings(const Controls& c) {
+    const u32 pick = steps(c.value[0], kKeyChoices);
+    Settings s = {chord_logic::key_of_zone(pick < kKeys ? pick : 0), chord_logic::scale_zone_of(c.value[1]), chord_logic::flow_zone_of(c.value[3]), 0};
+    if (pick >= kKeys) {
+        const u32 track = pick - kKeys;
+        s.leader = track + 1;
+        const i32* leader = c.peer_value[track];
+        if ((c.peers >> track & 1) && steps(leader[0], kKeyChoices) < kKeys) {   // a leader that is itself following keeps this one on its own settings
+            s.key = chord_logic::key_of_zone(steps(leader[0], kKeyChoices));
+            s.scale = chord_logic::scale_zone_of(leader[1]);
+            s.flow = chord_logic::flow_zone_of(leader[3]);
+        }
+    }
+    return s;
+}
 
 struct Text {  // bounded, always terminated
     char* out;
@@ -82,10 +99,11 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     }
     const u32 root = note % 12;
     if (!state.has_previous || root != state.previous_root) state.flow_from = state.has_previous ? state.previous_root : 12;
+    const Settings now = settings(controls);
     const chord_logic::Chord chord = chord_logic::make_held(
-        scale_zone(controls), key_class(controls), root,
+        now.scale, now.key, root,
         state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
-        chord_logic::extensions_of(state.down), chord_logic::flow_zone_of(controls.value[3]), state.flow_from);
+        chord_logic::extensions_of(state.down), now.flow, state.flow_from);
     const chord_logic::Voicing v = chord_logic::voice(static_cast<i32>(note), chord, steps(controls.value[2], 4), false, nullptr, 0);
     for (u32 i = 0; i < v.count && plan.count < opxy::player::max_tones; ++i) {
         if (v.note[i] < 0 || v.note[i] > 127) continue;
@@ -144,7 +162,8 @@ void reset(State& state) { state = State{}; }
 void display(const State& state, const Controls& controls, Display& display) {
     display.lit = static_cast<u32>(state.down) << 12;
     if (state.shown) display.lit |= 1u << ((state.root_class + 12 - kF) % 12);
-    const u32 zone = scale_zone(controls), key = key_class(controls);
+    const Settings now = settings(controls);
+    const u32 zone = now.scale, key = now.key;
     const bool sharp = chord_logic::spelled_sharp(zone, key, key);
     Text line = text(display.text);
     if (state.shown) {
@@ -160,9 +179,11 @@ void display(const State& state, const Controls& controls, Display& display) {
     packed.sounding = state.roots_down != 0;
     display.words[0] = chord_logic::pack(packed);
     display.words[1] = state.shown ? state.window : 0;
-    text(display.values[0]) << (sharp ? root_sharp : root_flat)[key % 12];
+    Text key_text = text(display.values[0]);   // a follower shows its leader's track and the key it has
+    if (now.leader) { const char track[3] = {'T', static_cast<char>('0' + now.leader), 0}; key_text << track << " "; }
+    key_text << (sharp ? root_sharp : root_flat)[key % 12];
     text(display.values[1]) << scale_names[zone < chord_logic::scale_zones ? zone : 0];
     text(display.values[2]) << spread_names[steps(controls.value[2], 4)];
-    text(display.values[3]) << flow_names[chord_logic::flow_zone_of(controls.value[3])];
+    text(display.values[3]) << flow_names[now.flow < chord_logic::flow_zones ? now.flow : 0];
 }
 }

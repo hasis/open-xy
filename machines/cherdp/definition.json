@@ -6,7 +6,7 @@
     {
       "id": "key",
       "label": "Key",
-      "default": 0.041667,
+      "default": 0.025,
       "mapping": {
         "kind": "enum",
         "labels": [
@@ -21,7 +21,15 @@
           "Ab",
           "Eb",
           "Bb",
-          "F"
+          "F",
+          "T1",
+          "T2",
+          "T3",
+          "T4",
+          "T5",
+          "T6",
+          "T7",
+          "T8"
         ]
       },
       "display": "enum"
