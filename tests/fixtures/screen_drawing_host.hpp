@@ -7,6 +7,7 @@ using Frame = draw::Frame<1, 2, 1, 0, 1>;
 static unsigned resets, renders;
 inline void display_reset(DisplayState* state, Frame* frame) { ++resets; state->ticks = 0; *frame = {}; }
 inline void display_render(DisplayState* state, const draw::Input*, Frame*) { ++renders; ++state->ticks; }
+inline void display_render(DisplayState* state, const draw::Input* input, const player::Display*, Frame* frame) { display_render(state, input, frame); }
 // Keep this boundary test away from stock object addresses and SVG setters.
 inline bool display_valid(const Frame*) { return false; }
 }}
@@ -22,6 +23,7 @@ struct Controls { bool valid; u32 track; u8 shown[4]; i32 values[4], slots[8]; u
 inline PathNode* path_node(void* raw) { return static_cast<PathNode*>(raw); }
 template<class T> void clear(T*) {}
 inline void bind_controls(Base*) {}
+inline u32 selected_track() { return 0; }
 inline void* find(Base*, const char*) { return nullptr; }
 inline Leaf* text_node(void*) { return nullptr; }
 inline u32 palette_ids(void*, const void*) { return 0; }

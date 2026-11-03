@@ -328,6 +328,9 @@ def machine_at(root, identity=None):
         require_sdk(version, (1, 2), 'A division control')
     if kind == 'sample' and 'display' in definition['resources']:
         require_sdk(version, (1, 8), "A sample engine's own screen (resources.display)")
+    if kind == 'player' and 'display' in definition['resources']:
+        require_sdk(version, (1, 9), "A note player's own drawing (resources.display)")
+        require((root / 'display.cpp').is_file() and (root / 'display.h').is_file(), 'A player with a drawing supplies display.cpp and display.h')
     if paged(definition):
         require_sdk(version, (1, 3), 'A press that switches the page ("press": "page")')
         if len(definition['parameters']) < 8:
