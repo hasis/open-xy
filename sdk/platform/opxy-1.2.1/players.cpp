@@ -96,6 +96,10 @@ opxy::player::Controls player_controls(void* object) {
     for (u32 i = 0; i < 4; ++i) controls.value[i] = words[i];
     const i32 octave = track < kTracks ? sdk_track_octaves[track] : 0;
     controls.lowest_key = static_cast<u32>(static_cast<i32>(kLowestKey) + 12 * octave);
+    const void* const* vtable = *static_cast<const void* const* const*>(object);
+    player_peers(track, [vtable](u32 t) -> const i32* {
+        return player_object(t, vtable) ? stock<const i32*(u32)>(kParameters)(t) : nullptr;
+    }, controls);
     return controls;
 }
 

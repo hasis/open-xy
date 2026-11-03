@@ -24,5 +24,15 @@ int main() {
     require(bucket(player_enum_turn(0x40000000,13,1),13)==7);
     require(bucket(player_enum_turn(0x40000000,13,-1),13)==5);
     require(bucket(player_enum_turn(0x40000000,13,2),13)==8);
+    // Peers: the other tracks playing the same player, never the player's own.
+    {
+        const i32 words[8][4] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {13, 14, 15, 16}};
+        player::Controls controls = {};
+        controls.peer_value[3][0] = 99;   // stale values are cleared
+        platform::player_peers(1, [&](u32 t) -> const i32* { return t == 1 || t == 3 ? nullptr : words[t]; }, controls);
+        require(controls.peers == (1u << 0 | 1u << 2 | 1u << 4 | 1u << 5 | 1u << 6 | 1u << 7));
+        require(controls.peer_value[0][0] == 1 && controls.peer_value[2][3] == 12 && controls.peer_value[7][2] == 15);
+        require(controls.peer_value[1][0] == 0 && controls.peer_value[3][0] == 0);   // own track and a non-peer read as zero
+    }
     std::puts("player enums move one choice per detent and saturate without overflow");
 }

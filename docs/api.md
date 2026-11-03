@@ -997,6 +997,10 @@ Other mappings retain the Maestro controller's editing: 64 steps, four choices,
 continuous, and off/on, respectively.
 `lowest_key` is the track keyboard's lowest F at its current octave. Stock's
 octave setter publishes this independently of sample-engine selection.
+`Controls.peers` has bit *t* set when track *t* (0 to 7, never the player's own)
+plays this same player, and `peer_value[t]` holds that player's four control
+words. A player reads them to follow another instance, for example to take its
+key; a track playing another player or none has its bit clear and reads zero.
 
 The page keeps the stock header and uses the four definition labels.
 `Display.values` supplies their text; `lit` shows the 24 `<id>_dot_0..23`
