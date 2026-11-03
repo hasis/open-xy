@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "id": "cherdp",
+  "name": "Cherd Play",
+  "parameters": [
+    {
+      "id": "key",
+      "label": "Key",
+      "default": 0.041667,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "C",
+          "G",
+          "D",
+          "A",
+          "E",
+          "B",
+          "Gb",
+          "Db",
+          "Ab",
+          "Eb",
+          "Bb",
+          "F"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "scale",
+      "label": "Scale",
+      "default": 0.042857,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "major",
+          "minor",
+          "dor",
+          "mixo",
+          "lyd",
+          "phr",
+          "loc",
+          "harm",
+          "mel",
+          "phrD",
+          "pent",
+          "mpent",
+          "blues",
+          "whole",
+          "dimin",
+          "mblues",
+          "hmaj",
+          "lydD",
+          "alt",
+          "dimHW",
+          "hung",
+          "dharm",
+          "hira",
+          "insen",
+          "iwato",
+          "kumoi",
+          "nikr",
+          "bopD",
+          "bopM",
+          "bopDo",
+          "lydA",
+          "mixb6",
+          "loc2",
+          "dorb2"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "spread",
+      "label": "Spread",
+      "default": 0.125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "close",
+          "open",
+          "wide",
+          "bass"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "flow",
+      "label": "Flow",
+      "default": 0.045455,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "color",
+          "jazz",
+          "pop",
+          "soul",
+          "gosp",
+          "bossa",
+          "amb",
+          "blues",
+          "rock",
+          "monk"
+        ]
+      },
+      "display": "enum"
+    }
+  ],
+  "presets": {},
+  "resources": {
+    "display": {
+      "stateBytes": 12,
+      "stateAlignment": 4,
+      "paths": 0,
+      "points": 0,
+      "nodes": 216,
+      "texts": 0,
+      "palette": 10
+    }
+  }
+}
