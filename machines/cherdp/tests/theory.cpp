@@ -183,6 +183,17 @@ void the_charts_altered_dominants_are_reachable() {
         require(!(pcs & sym.forbid));
     }
 }
+// Major held with 7th is the major seventh on every root in every scale: Major is an explicit ask, and the key's own seventh (a flat seven on a dominant
+// degree) does not override it. Dom7 still gives the dominant seventh.
+void major_with_seventh_is_always_major_seventh() {
+    for (u32 zone = 0; zone <= scale_count; ++zone)
+        for (u32 root = 0; root < 12; ++root) {
+            const Chord m = make_held(zone, 0, root, major, 1u << seventh, 0, 12);
+            require(has(m, 4) && has(m, 11) && !has(m, 10) && m.name == n_maj7);
+            const Chord d = make_held(zone, 0, root, major, 1u << dom7, 0, 12);
+            require(has(d, 4) && has(d, 10) && !has(d, 11));
+        }
+}
 // Every combination of the twelve left keys, for every root, in several scales and genres: the chord and its four voicings stay sane.
 void every_left_key_combination_makes_a_playable_chord() {
     const u32 scale_zones_tested[] = {0, 1, 2, 3, 4, 9, 11, 13, 19};
@@ -224,6 +235,7 @@ int main() {
     spice_depends_only_on_the_notes_above_the_root();
     spice_stays_in_the_scale_and_has_no_clusters();
     minor_dominants_take_the_flat_nine();
+    major_with_seventh_is_always_major_seventh();
     alt_keys_make_the_altered_dominants();
     the_charts_altered_dominants_are_reachable();
     standards_follow_their_changes();

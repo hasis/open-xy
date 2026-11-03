@@ -401,7 +401,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
 
 // The chord for the left keys held: a quality (none for no key) and the extensions down, as a mask of Modifier bits. Extensions alone
 // stack on the key's own steps and stay in the scale (Spice alone wins); with a quality they stack on its triad:
-// the genre in play stays underneath (soul with minor held is m7); minor + 7th is m7, major + 7th maj7, major + dominant 7th a dominant seventh, sus4 + 7th 7sus4, diminished + 7th m7b5. The 9th adds
+// the genre in play stays underneath (soul with minor held is m7); minor + 7th is m7, major + 7th maj7 (always: Major asks for it), major + dominant 7th a dominant seventh, sus4 + 7th 7sus4, diminished + 7th m7b5. The 9th adds
 // the ninth over the seventh, add9 and add6 add theirs alone, and Spice is the full chord with the thirteenth (eleventh over a minor
 // seventh) in place of the fifth where the quality has one.
 static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quality, u32 extensions, u32 flow = 0, u32 previous_root = 12) {
@@ -431,7 +431,8 @@ static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quali
     const bool sus = third == 2 || third == 5;
     // The seventh is the key's own when the quality agrees with the key's third there; otherwise (or on a dominant seventh) a fixed one.
     const Chord diatonic = make(scale_zone, key, root_class, seventh);
-    const i32 seventh_note = (extensions >> dom7 & 1) ? 10 : diatonic.count >= 3 && diatonic.above[0] == third ? diatonic.above[2] : third != 4 ? 10 : 11;
+    // An explicit Major asks for the major seventh (Bbmaj7 on the flat seven of C minor, Gmaj7 on the five of C major), not the key's own seventh there.
+    const i32 seventh_note = (extensions >> dom7 & 1) ? 10 : quality == major ? 11 : diatonic.count >= 3 && diatonic.above[0] == third ? diatonic.above[2] : third != 4 ? 10 : 11;
     const bool full = (extensions >> spice & 1) != 0, nine = full || (extensions >> ninth & 1);
     const bool upper = !sus && fifth == 7 && ((third == 4 && (seventh_note == 10 || seventh_note == 11)) || third == 3);
     Chord c = {};
