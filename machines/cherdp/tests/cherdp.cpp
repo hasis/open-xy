@@ -195,6 +195,10 @@ void strums_run_up_down_and_alternate() {
     // A rebuild of a held chord keeps its direction; the shape and strum each change what it sounds.
     Update u = {};
     alt.on(Minor); require(alt.update(u) && u.plan.count == 3 && delays_ascending(u.plan));
+    // A harder hit strums faster: the gap between notes shrinks as velocity rises.
+    Rig soft, hard; soft.controls.value[2] = hard.controls.value[2] = static_cast<i32>(centre(1, 16));
+    soft.on(C4, 20); hard.on(C4, 120);
+    require(soft.plan.tones[1].delay > hard.plan.tones[1].delay && hard.plan.tones[1].delay > 0);
     Rig wide_up; wide_up.controls.value[2] = static_cast<i32>(centre(9, 16));   // wide, strummed up
     wide_up.on(C4); require(wide_up.plan.count >= 3 && delays_ascending(wide_up.plan));
     Display d = {};

@@ -83,7 +83,10 @@ Settings settings(const Controls& c) {
 // The Voicing control has 16 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate).
 const u32 kVoicings = 16;
 u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
-const u32 kStrumStep = 1;   // player steps between the notes of a strummed chord: the calibration knob, tuned on the device
+// Strum speed follows how hard the key was struck: the player steps (sequencer ticks, about 5 ms at 120 BPM) between the notes of a
+// strummed chord run from kStrumSlow at velocity 0 to kStrumFast at 127. The calibration knobs, tuned on the device.
+const u32 kStrumSlow = 24, kStrumFast = 6;
+u32 strum_step(u32 velocity) { return kStrumSlow - (kStrumSlow - kStrumFast) * (velocity > 127 ? 127 : velocity) / 127; }
 
 struct Text {  // bounded, always terminated
     char* out;
@@ -125,7 +128,7 @@ void fill(const Built& b, u32 velocity, bool descending, Plan& plan) {
         opxy::player::Tone& tone = plan.tones[plan.count++];
         tone.pitch = static_cast<u8>(b.voicing.note[i]);
         tone.velocity = static_cast<u8>(velocity);
-        tone.delay = style == 0 ? 0 : static_cast<opxy::u16>((down ? b.voicing.count - 1 - i : i) * kStrumStep);
+        tone.delay = style == 0 ? 0 : static_cast<opxy::u16>((down ? b.voicing.count - 1 - i : i) * strum_step(velocity));
     }
 }
 u16 modifiers_of(const State& state) { return static_cast<u16>(state.down | (state.quality << 12)); }
