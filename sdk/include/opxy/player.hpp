@@ -61,6 +61,7 @@ struct Controls {
 // text replaces the artwork's <name>_text line; values are the header's four
 // encoder values under the definition's labels. Strings are terminated.
 const u32 display_dots = 24;
+const u32 display_words = 8;
 struct Display {
     u32 lit;
     char text[32];
@@ -69,5 +70,8 @@ struct Display {
     // including strum timing, voicing and spread. Four words cover MIDI 0..127.
     u32 played[4];
     u32 lowest_key;
+    // Words the player's own drawing reads (resources.display, SDK 1.9): display() packs what the
+    // page draws, whatever it wants, here. A page without a drawing ignores them.
+    u32 words[display_words];
 };
 }}

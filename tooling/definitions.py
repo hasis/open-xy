@@ -145,7 +145,7 @@ def validate_definition(value, kind):
     stock_name(value['id']); label(value['name'])
     resources = value['resources']
     options = {'sample': SAMPLE_OPTIONS, 'effect': EFFECT_OPTIONS, 'drum': DRUM_OPTIONS,
-               'synth': ('trackControl',)}.get(kind, ())
+               'synth': ('trackControl',), 'player': ('display',)}.get(kind, ())
     optional = tuple(k for k in options if isinstance(resources, dict) and k in resources)
     keys(resources, (*RESOURCES[kind], *optional), 'resources')
     require(all(type(v) is int for k, v in resources.items() if k not in ('display', 'modelGroups', 'trackControl')),
@@ -179,6 +179,8 @@ def validate_definition(value, kind):
         require(resources.get('transport', 0) in (0, 1), 'transport must be 0 or 1')
         if 'display' in resources:
             validate_display(resources['display'])
+    if kind == 'player' and 'display' in resources:
+        validate_display(resources['display'])
     if kind in ('synth', 'drum'):
         validate_synth_resources(resources)
     if kind == 'drum':

@@ -12,6 +12,22 @@ void sdk_sample_overview_update(opxy::u32) {}
 struct Machine { static const bool sample = false; static const char* const ids[2]; };
 const char* const Machine::ids[2] = {"node", "palette"};
 
+// A player's own page: the player's controls and its display() words reach the machine's drawing, and a track that plays no such player draws nothing.
+static bool plays = true;
+struct PlayerMachine {
+    static const bool sample = false;
+    static const char* const ids[2];
+    static const char* const titles[4];
+    static bool view(opxy::u32, opxy::player::Controls& controls, opxy::player::Display& shown) {
+        if (!plays) return false;
+        for (opxy::u32 i = 0; i < 4; ++i) controls.value[i] = 100 + static_cast<opxy::i32>(i);
+        shown.words[0] = 0xc0ffee;
+        return true;
+    }
+};
+const char* const PlayerMachine::ids[2] = {"node", "palette"};
+const char* const PlayerMachine::titles[4] = {"a", "b", "c", "d"};
+
 int main() {
     using namespace opxy;
     using Renderer = screen::Drawing<Machine>;
@@ -39,5 +55,23 @@ int main() {
     token = 0; object.keys[0] = 77;
     Renderer::animate(&object, controls);
     require(binding::resets == 3 && object.keys[0] == 77);
+    {
+        using Player = screen::PlayerDrawing<PlayerMachine>;
+        Player::Object object = {};
+        screen::Leaf leaves[8];
+        object.base.svg = &object;
+        for (u32 i = 0; i < 4; ++i) { object.base.values[i] = &leaves[i]; object.base.titles[i] = &leaves[4 + i]; }
+        object.base.page = 84;
+        Player::init(&object);
+        object.base.svg = &object;
+        const u32 renders = binding::renders;
+        Player::frame(&object, 34);
+        require(binding::renders == renders + 1 && binding::shown_calls == 1 && binding::shown_word == 0xc0ffee);
+        require(screen::display_input.parameters[0] == 100 && screen::display_input.parameters[3] == 103 && screen::display_input.slots[2] == 102);
+        require(screen::display_input.elapsed == 34 && screen::player_titled == 1);
+        plays = false;   // the selected track plays another player or none
+        Player::frame(&object, 34);
+        require(binding::renders == renders + 1);
+    }
     std::puts("native display activation resets state and geometry caches only on a new active token");
 }

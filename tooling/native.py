@@ -195,7 +195,7 @@ def plan(machines, profile=None):
             steps = ('voice', *('source:' + s for s in m.sources), 'display', 'screen', 'registration',
                      *(('control',) if track_control(m) else ()))
         elif m.kind == 'player':
-            steps = ('player_object',)
+            steps = (*(('display',) if 'display' in m.definition['resources'] else ()), 'player_object')
         elif m.kind == 'effect':
             steps = ('registration', 'fx_object', *(('display', 'screen') if m.display != 'stock' else ()))
         else:
@@ -800,7 +800,7 @@ def validate_panel(m, fragment=None):
         require(all(re.fullmatch(r'#[0-9A-Fa-f]{6}', by_id[name].get(k)) for k in ('fill', 'stroke')),
                 'Palette donors need #RRGGBB fill and stroke: ' + name)
 
-    if m.display == 'player':
+    if m.display == 'player' and 'display' not in m.definition['resources']:
         # A player page: dots that show or hide, and the line its text replaces.
         names = player_page_ids(m.prefix)
         output = names[25:]

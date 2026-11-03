@@ -3,6 +3,7 @@
 // values. Include after the generated display_binding.hpp, which names the
 // frame shape.
 #pragma once
+#include <opxy/player.hpp>
 #include "screen.hpp"
 #include "note_activity.hpp"
 
@@ -24,7 +25,7 @@ binding::Frame display_frame;
 // strikes as before, so the screen never misses a hit it cannot place.
 struct PadNotes { u32 track, valid, notes, serial; u8 held[128], released[128], now[128], now_released[128]; };
 PadNotes pad_notes;
-u32 display_note_serial(const Controls& controls) {
+__attribute__((unused)) u32 display_note_serial(const Controls& controls) {   // a player's page never calls it
     if (controls.track >= 8) return 0;
     const u32 notes = note_serial(controls.track);
     if (!controls.pad) {
@@ -185,6 +186,61 @@ template <class Machine> struct Drawing {
         Controls controls;
         if (!refresh_controls(&o->base, controls)) return;
         animate(o, controls);
+        draw(&o->base);
+    }
+};
+// A note player's own drawing (SDK 1.9): the same retained frame, applied by Drawing's helpers, but driven by the player. Its input is
+// the player page's own, not a synth's: the four player controls as the parameters, and the player's display() output (the words it
+// packs, its text, the notes sounding) beside it. Machine adds titles[] (the header captions), values[] and view(track, controls,
+// shown), false when the selected track plays no such player.
+u32 player_titled;   // the header captions are written (one player page is on screen at a time)
+template <class Machine> struct PlayerDrawing : Drawing<Machine> {
+    typedef Drawing<Machine> Base;
+    typedef typename Base::Object Object;
+    static void init(Object* o) { Base::init(o); player_titled = 0; }
+    static void frame(Object* o, i32 elapsed) {
+        if (!o->base.svg) return;
+        for (u32 i = 0; i < 4; ++i)
+            if (!o->base.values[i] || !o->base.titles[i]) return;
+        if (!player_titled) {
+            for (u32 i = 0; i < 4; ++i) set_text(o->base.titles[i], Machine::titles[i]);
+            player_titled = 1;
+        }
+        o->delta = elapsed;
+        player::Controls controls = {};
+        player::Display shown = {};
+        const u32 track = selected_track();
+        if (Machine::view(track, controls, shown)) {
+            const u32 activation = sdk_screen_activation(o->base.page, track);
+            if (activation && activation != display_activation) {
+                binding::display_reset(&display_state, &display_frame);
+                for (u32 p = 0; p < Base::path_count; ++p) o->keys[p] = 0;
+                display_activation = activation;
+            }
+            for (u32 i = 0; i < page_controls; ++i) {
+                display_input.parameters[i] = i < 4 ? controls.value[i] : 0;
+                display_input.shown[i] = static_cast<u8>(i);
+            }
+            for (u32 i = 0; i < parameter_slots; ++i) display_input.slots[i] = i < 4 ? controls.value[i] : 0;
+            display_input.model = 0;
+            display_input.shift = 0;
+            for (u32 i = 0; i < 4; ++i) display_input.choices[i] = 0;
+            display_input.elapsed = elapsed;
+            display_input.track = track;
+            display_input.note_serial = note_serial(track);
+            sdk_display_note_activity(track, &display_input);
+            display_input.reduced_motion = 0;
+            binding::display_render(&display_state, &display_input, &shown, &display_frame);
+            if (binding::display_valid(&display_frame)) {
+                for (u32 p = 0; p < Base::path_count; ++p) Base::apply_path(o, p);
+                for (u32 i = 0; i < Base::node_count; ++i) Base::apply_node(o, i);
+                for (u32 i = 0; i < Base::text_count; ++i) Base::apply_text(o, i);
+            }
+            // A header string replaces the player's own value text; empty keeps what display() gave.
+            for (u32 i = 0; i < 4; ++i)
+                if (Leaf* value = text_node(o->base.values[i]))
+                    set_text(value, display_frame.header[i][0] ? display_frame.header[i] : shown.values[i]);
+        }
         draw(&o->base);
     }
 };
