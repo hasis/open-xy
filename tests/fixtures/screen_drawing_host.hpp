@@ -7,7 +7,11 @@ using Frame = draw::Frame<1, 2, 1, 0, 1>;
 static unsigned resets, renders;
 inline void display_reset(DisplayState* state, Frame* frame) { ++resets; state->ticks = 0; *frame = {}; }
 inline void display_render(DisplayState* state, const draw::Input*, Frame*) { ++renders; ++state->ticks; }
-inline void display_render(DisplayState* state, const draw::Input* input, const player::Display*, Frame* frame) { display_render(state, input, frame); }
+static opxy::u32 shown_word, shown_calls;   // what the last render with a player's display saw
+inline void display_render(DisplayState* state, const draw::Input* input, const player::Display* shown, Frame* frame) {
+    if (shown) { shown_word = shown->words[0]; ++shown_calls; }
+    display_render(state, input, frame);
+}
 // Keep this boundary test away from stock object addresses and SVG setters.
 inline bool display_valid(const Frame*) { return false; }
 }}
@@ -18,7 +22,7 @@ struct Vector { u32 begin, end, capacity; };
 struct Command { i32 x, y; u32 type; };
 struct Leaf {};
 struct PathNode { Leaf leaf; Vector commands; };
-struct Base { const void* svg; u32 page; Leaf* values[4]; };
+struct Base { const void* svg; u32 page; Leaf* values[4]; Leaf* titles[4]; };
 struct Controls { bool valid; u32 track; u8 shown[4]; i32 values[4], slots[8]; u32 model, pad; bool choosing; u32 shift; u8 choices[4]; };
 inline PathNode* path_node(void* raw) { return static_cast<PathNode*>(raw); }
 template<class T> void clear(T*) {}

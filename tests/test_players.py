@@ -89,6 +89,53 @@ class PlayerContracts(unittest.TestCase):
         self.assertEqual(after['seq_types'][-1]['id'], self.machine.identity['player'] + 4)
         self.assertEqual(after['seq_types'][-1]['type'], 'probeplayer')
 
+    def test_player_can_draw_its_own_page(self):
+        """resources.display (SDK 1.9): the page is the machine's drawing, built after its display unit, with no dots or keys."""
+        root = self.root / 'drawn'
+        root.mkdir()
+        (root / 'machine.json').write_text(json.dumps(dict(schema=1, sdk='1.9', kind='player', description='Drawn player fixture.')))
+        definition = json.loads((self.root / 'definition.json').read_text(encoding='utf-8'))
+        definition.update(id='drawnplayer', resources=dict(display=dict(stateBytes=4, stateAlignment=4, paths=0, points=0,
+                                                                         nodes=1, texts=0, palette=1)))
+        (root / 'definition.json').write_text(json.dumps(definition))
+        with self.assertRaisesRegex(ValueError, 'supplies display.cpp and display.h'):
+            machine_at(root)
+        (root / 'display.cpp').write_text('')
+        (root / 'display.h').write_text('')
+        machine = assign_numbers([machine_at(root)])[0][0]
+        steps = [step for _name, m, step in native.plan([machine]) if m is machine]
+        self.assertEqual(steps, ['display', 'player_object'])
+        page = adapters.generate_player_object(root, machine).read_text(encoding='utf-8')
+        self.assertIn('PlayerDrawing<Page>', page)
+        self.assertIn('"drawnplayer_node_0"', page)
+        self.assertIn('"drawnplayer_palette_0"', page)
+        self.assertNotIn('_dot_', page)
+        nodes = ('<circle id="drawnplayer_node_0" transform="matrix(1 0 0 1 20 80)" r="4" fill="#000000" stroke="#000000" stroke-width="1"/>'
+                 '<circle id="drawnplayer_palette_0" transform="matrix(1 0 0 1 640 120)" r="1" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1"/>')
+        native.validate_panel(machine, '<g>' + nodes + '</g>')
+        with self.assertRaisesRegex(ValueError, 'missing'):   # a drawn page has no dots to fall back on
+            native.validate_panel(machine, '<g>' + nodes.replace('node_0', 'node_9') + '</g>')
+        value = json.loads((root / 'machine.json').read_text(encoding='utf-8'))
+        value['sdk'] = '1.8'
+        (root / 'machine.json').write_text(json.dumps(value), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'own drawing.*1.9'):
+            machine_at(root)
+
+    def test_every_display_binding_can_be_given_a_players_display(self):
+        """Other kinds ignore it, so one renderer template serves all; a player's drawing gets it."""
+        for kind, call in (('player', 'drawnplayer::display(*state, *input, shown ? *shown : none, *frame)'),
+                           ('synth', 'drawnplayer::display(*state, *input, *frame)')):
+            definition = json.loads((self.root / 'definition.json').read_text(encoding='utf-8'))
+            definition.update(id='drawnplayer', resources=dict(display=dict(stateBytes=4, stateAlignment=4, paths=0, points=0,
+                                                                              nodes=1, texts=0, palette=1)))
+            if kind == 'synth':
+                definition['resources'].update(voiceBytes=4, voiceAlignment=4, voiceCapacity=1, sharedBytes=0, outputPeakQ31=1 << 30)
+            out = self.root / ('binding_' + kind)
+            out.mkdir()
+            adapters.generate_display(out, definition=definition, kind=kind)
+            self.assertIn(call, (out / 'display_binding.cpp').read_text(encoding='utf-8'))
+            self.assertIn('const opxy::player::Display*', (out / 'display_binding.hpp').read_text(encoding='utf-8'))
+
     def test_player_panel_can_omit_the_entire_output_keyboard(self):
         nodes = [f'<circle id="probeplayer_dot_{i}" transform="matrix(1 0 0 1 20 80)" '
                  'r="4" fill="#000000" stroke="#000000" stroke-width="1"/>' for i in range(24)]

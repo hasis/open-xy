@@ -953,7 +953,7 @@ passed to a build with `--machine`.
 SDK 1.8 adds `"kind": "player"`. A player transforms live and sequenced notes
 before the track's instrument receives them. Its `machine.json` declares no
 identity or base; the layout assigns an unused player type and its own page.
-Use four parameters, `"resources": {}`, `player.cpp` and `panel.svg.fragment`.
+Use four parameters, `"resources": {}` (or [`resources.display`](#a-players-own-drawing)), `player.cpp` and `panel.svg.fragment`.
 Players have no instrument presets, audio-render CPU estimate or browser audio preview.
 
 Include `<opxy/player.hpp>` and implement, in the machine's namespace:
@@ -1015,6 +1015,29 @@ keys in the lower 444-pixel-wide row at y=174, fitting whole F-to-E octaves
 around the input keyboard and every emitted note. This preserves octaves
 under voicing, spread and simultaneous chords. MIDI endpoints use partial
 octaves. Hidden nodes move beyond the display.
+
+### A player's own drawing
+
+SDK 1.9. A player that wants more than dots, a line and a keyboard declares
+`resources.display`, with the same budget as a synth's [display](display.md#frame),
+and supplies `display.h` and `display.cpp`. They are written as a synth's are,
+except that `display` also receives what the player page shows:
+
+```cpp
+void display(DisplayState&, const opxy::draw::Input&, const opxy::player::Display&, Frame&);
+```
+
+`Input.parameters` and `Input.slots` hold the four player controls, `elapsed` the
+frame time, and `track`, `held_notes` and the note serials the track's notes.
+`Display.words` are eight words that the player's own `display(const State&,
+const Controls&, Display&)` fills for the drawing to read; `played` and
+`lowest_key` describe what is sounding. State is read on the GUI role while
+sequencing runs, so the words are advisory, as for the fixed page.
+
+The artwork binds `<id>_node_<i>`, `<id>_text_<i>` and `<id>_palette_<i>` as for
+a synth, and none of the fixed page's dots, line or keyboard nodes. The four
+captions still come from the definition's labels. A header string the frame
+sets replaces the player's own value text; an empty one keeps it.
 
 Player types remain stable when a subsequent build uses the saved layout.
 Stock firmware replaces an unknown saved player with Arpeggio. Project
