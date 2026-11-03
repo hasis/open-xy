@@ -199,6 +199,10 @@ void strums_run_up_down_and_alternate() {
     Rig soft, hard; soft.controls.value[2] = hard.controls.value[2] = static_cast<i32>(centre(1, 16));
     soft.on(C4, 20); hard.on(C4, 120);
     require(soft.plan.tones[1].delay > hard.plan.tones[1].delay && hard.plan.tones[1].delay > 0);
+    // The curve: soft hits stay apart from medium ones, and the ends are the two constants.
+    require(cherdp::strum_step(0) == cherdp::kStrumSlow && cherdp::strum_step(127) == cherdp::kStrumFast);
+    require(cherdp::strum_step(8) < cherdp::kStrumSlow - 3 && cherdp::strum_step(8) > cherdp::strum_step(37) + 4);
+    for (u32 v = 1; v <= 127; ++v) require(cherdp::strum_step(v) <= cherdp::strum_step(v - 1));
     Rig wide_up; wide_up.controls.value[2] = static_cast<i32>(centre(9, 16));   // wide, strummed up
     wide_up.on(C4); require(wide_up.plan.count >= 3 && delays_ascending(wide_up.plan));
     Display d = {};

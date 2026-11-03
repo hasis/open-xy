@@ -131,10 +131,12 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     const bool spice = held_modifier == spice_modifier;
     const i32 step = input.elapsed < 0 ? 0 : input.elapsed > 64 ? 64 : input.elapsed;
     if (spice && !input.reduced_motion) state.clock += static_cast<u32>(step);
-    if (sounding) state.fill = state.fill + static_cast<u32>(step) > 1024 ? 1024 : state.fill + static_cast<u32>(step);
-    else state.fill = 0;
+    // The name eases in: an exponential ease-out with a 50 ms time constant, so it has settled in about 0.15 s. Reduced motion jumps.
+    if (!sounding) state.fill = 0;
+    else if (input.reduced_motion) state.fill = 1024;
+    else state.fill += (1024 - state.fill) * static_cast<u32>(step) / (static_cast<u32>(step) + 51);
     const u32 spice_phase = state.clock >> 6;                             // about 16 steps a second
-    const i32 fill_scale = dot_scale / 4 + static_cast<i32>(static_cast<u32>(dot_scale) * 3 / 4 * (state.fill > 340 ? 340 : state.fill) / 340);
+    const i32 fill_scale = dot_scale / 4 + static_cast<i32>(static_cast<u32>(dot_scale) * 3 / 4 * (state.fill > 1020 ? 1024 : state.fill) / 1024);
 
     // The keyboard: the notes of the last chord as it sounds. Under Spice its lit keys take the colors and pulse too.
     const u32 sounded = chord ? shown.words[1] : 0;

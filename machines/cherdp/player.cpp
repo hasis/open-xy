@@ -83,11 +83,18 @@ Settings settings(const Controls& c) {
 // The Voicing control has 16 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate).
 const u32 kVoicings = 16;
 u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
-// Strum speed follows how hard the key was struck: the player steps between the notes of a strummed chord run from kStrumSlow at velocity
-// 0 to kStrumFast at 127. A step is about 2 ms (measured on the device from the MIDI out: 6 steps came out 12 ms apart), so the soft end is
+// Strum speed follows how hard the key was struck (on a square-root curve): the player steps between the notes of a strummed chord run from
+// kStrumSlow at velocity 0 to kStrumFast at 127. A step is about 2 ms (measured on the device from the MIDI out: 6 steps came out 12 ms apart), so the soft end is
 // about 56 ms between notes and the hard end about 16 ms. The calibration knobs, tuned on the device.
 const u32 kStrumSlow = 28, kStrumFast = 8;
-u32 strum_step(u32 velocity) { return kStrumSlow - (kStrumSlow - kStrumFast) * (velocity > 127 ? 127 : velocity) / 127; }
+// The square root of velocity / 127, scaled to 0..127: a soft strike (most keys land at 7 to 12) still sits well apart from a medium one.
+u32 velocity_curve(u32 velocity) {
+    const u32 target = (velocity > 127 ? 127 : velocity) * 127;
+    u32 low = 0, high = 127;
+    while (low < high) { const u32 mid = (low + high + 1) / 2; if (mid * mid <= target) low = mid; else high = mid - 1; }
+    return low;
+}
+u32 strum_step(u32 velocity) { return kStrumSlow - (kStrumSlow - kStrumFast) * velocity_curve(velocity) / 127; }
 
 struct Text {  // bounded, always terminated
     char* out;
