@@ -404,7 +404,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
 // the genre in play stays underneath (soul with minor held is m7); minor + 7th is m7, major + 7th maj7 (always: Major asks for it), major + dominant 7th a dominant seventh, sus4 + 7th 7sus4, diminished + 7th m7b5. The 9th adds
 // the ninth over the seventh, add9 and add6 add theirs alone, and Spice is the full chord with the thirteenth (eleventh over a minor
 // seventh) in place of the fifth where the quality has one.
-static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quality, u32 extensions, u32 flow = 0, u32 previous_root = 12) {
+__attribute__((noinline)) static inline Chord make_held(u32 scale_zone, u32 key, u32 root_class, u32 quality, u32 extensions, u32 flow = 0, u32 previous_root = 12) {
     const u32 order[6] = {spice, ninth, dom7, seventh, add9, add6};
     scale_zone = effective_zone(scale_zone, flow);
     if (extensions >> alt & 1) return make_alt(quality, extensions);   // Alt: the altered dominant, whatever the scale or genre
