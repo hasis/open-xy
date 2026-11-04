@@ -82,8 +82,9 @@ Settings settings(const Controls& c) {
     return s;
 }
 
-// The Voicing control has 16 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate).
-const u32 kVoicings = 16;
+// The Voicing control has 17 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate),
+// then lead: every key plays one note locked to the Key and Scale (the 14 white keys are scale degrees, the key under C always the tonic).
+const u32 kVoicings = 17, kLead = 16;
 u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
 // Strum speed follows how hard the key was struck (on a square-root curve): the player steps between the notes of a strummed chord run from
 // kStrumSlow at velocity 0 to kStrumFast at 127. A step is about 2 ms (measured on the device from the MIDI out: 6 steps came out 12 ms apart), so the soft end is
@@ -116,11 +117,17 @@ int left_key(u32 note, u32 lowest_key) {
 
 namespace {
 // What a root sounds under the current modifiers and controls.
-struct Built { chord_logic::Chord chord; chord_logic::Voicing voicing; Settings now; u32 choice; };
+struct Built { chord_logic::Chord chord; chord_logic::Voicing voicing; Settings now; u32 choice; bool lead; };
 Built build(const State& state, const Controls& controls, u32 note, u32 flow_from) {
     Built b = {};
     b.now = settings(controls);
     b.choice = voicing_of(controls);
+    b.lead = b.choice == kLead;
+    if (b.lead) {   // one scale note for the key, as the Cherd synth's lead mode: a white key its degree, a black key the semitone above the white below
+        const i32 pitch = chord_logic::lead_note(note - controls.lowest_key, b.now.key, b.now.scale, static_cast<i32>(controls.lowest_key) + 7);
+        if (pitch >= 0 && pitch <= 127) b.voicing.note[b.voicing.count++] = pitch;
+        return b;
+    }
     b.chord = chord_logic::make_held(
         b.now.scale, b.now.key, note % 12,
         state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
@@ -170,7 +177,9 @@ void modifiers_changed(State& state) {
 bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan& plan) {
     plan.count = 0;
     if (note > 127 || velocity > 127) return true;
-    const int key = left_key(note, controls.lowest_key);
+    const bool lead = voicing_of(controls) == kLead;
+    if (lead && (note < controls.lowest_key || note >= controls.lowest_key + 24)) return false;   // outside the keyboard: the note plays as it is
+    const int key = lead ? -1 : left_key(note, controls.lowest_key);
     if (key >= 0) {   // a left key picks the chord and does not sound; ignore a repeat until this key is released
         if (state.keys[key]) return true;
         state.keys[key] = static_cast<u8>(note + 1);
@@ -199,6 +208,7 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     slot->spread = static_cast<u8>(b.choice);
     slot->modifiers = modifiers_of(state);
     slot->dirty = 0;
+    if (b.lead) { state.shown = 0; return true; }   // a lead note is no chord: the page keeps the notes lit, with no name
     state.has_previous = 1;
     state.previous_root = static_cast<u8>(root_class);
     show(state, b, note);
@@ -243,7 +253,7 @@ bool update(State& state, const Controls& controls, opxy::player::Update& change
         root.spread = static_cast<u8>(spread);
         root.modifiers = modifiers_of(state);
         if (!change.plan.count) continue;
-        if (state.shown && state.root_class == note % 12) show(state, b, note);
+        if (!b.lead && state.shown && state.root_class == note % 12) show(state, b, note);
         return true;
     }
     return false;
@@ -281,7 +291,8 @@ void display(const State& state, const Controls& controls, Display& display) {
     text(display.values[1]) << scale_names[zone < chord_logic::scale_zones ? zone : 0];
     const u32 voicing = voicing_of(controls);
     Text voicing_text = text(display.values[2]);   // the shape, then ^ for a strum up, v for down, ~ for alternate
-    if (voicing % 4) { const char mark[2] = {"?^v~"[voicing % 4], 0}; voicing_text << spread_marked[voicing / 4] << mark; }
+    if (voicing == kLead) voicing_text << "lead";
+    else if (voicing % 4) { const char mark[2] = {"?^v~"[voicing % 4], 0}; voicing_text << spread_marked[voicing / 4] << mark; }
     else voicing_text << spread_names[voicing / 4];
     text(display.values[3]) << flow_names[now.flow < chord_logic::flow_zones ? now.flow : 0];
 }
