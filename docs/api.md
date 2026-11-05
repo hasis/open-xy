@@ -1001,6 +1001,9 @@ octave setter publishes this independently of sample-engine selection.
 plays this same player, and `peer_value[t]` holds that player's four control
 words. A player reads them to follow another instance, for example to take its
 key; a track playing another player or none has its bit clear and reads zero.
+`Controls.transport` is the project's tempo in tenths of BPM (0 when unknown), the song position in 96ths of
+a quarter note (advancing only while playing) and whether the sequencer plays, as when the call began. A player
+can time its updates to the music with it; a step is about 2 ms whatever the tempo.
 
 The page keeps the stock header and uses the four definition labels.
 `Display.values` supplies their text; `lit` shows the 24 `<id>_dot_0..23`

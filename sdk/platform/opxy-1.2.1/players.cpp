@@ -100,6 +100,7 @@ opxy::player::Controls player_controls(void* object) {
     player_peers(track, [vtable](u32 t) -> const i32* {
         return player_object(t, vtable) ? stock<const i32*(u32)>(kParameters)(t) : nullptr;
     }, controls);
+    controls.transport = audio_transport();
     return controls;
 }
 

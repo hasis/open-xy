@@ -229,6 +229,7 @@ using Address=__UINTPTR_TYPE__;
 template<class F> F* stock(u32 a) { return reinterpret_cast<F*>(const_cast<void*>(stock_address(a))); }
 struct Record {}; struct Screen {};
 inline int sdk_register_screen(const Record*,const Screen*) { return 1; }
+inline Transport audio_transport() { return Transport{1200, 96, true}; }
 namespace registry { struct StockString { char text[16]; u32 length,capacity; }; }
 }}
 ''', encoding='utf-8')
