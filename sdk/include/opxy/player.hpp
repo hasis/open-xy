@@ -1,4 +1,5 @@
 #pragma once
+#include "transport.hpp"
 #include "types.hpp"
 
 namespace opxy { namespace player {
@@ -49,9 +50,13 @@ struct Update {
 // current octave, so note - lowest_key is a key's position: 0..11 the lower
 // octave, 12..23 the upper. Sequenced notes keep the pitch they were recorded
 // with, so their position follows the octave at playback.
+// transport: the project's tempo in tenths of BPM (0 when unknown), the song position in 96ths of a quarter note, which
+// advances only while playing, and whether the sequencer plays, as the SDK read them when the call began. A player can
+// time what it does to the music: a held chord's re-strikes on the beat, for instance.
 struct Controls {
     i32 value[4];
     u32 lowest_key;
+    Transport transport;
 };
 
 // A player with its own page draws it from State on the GUI side, once per

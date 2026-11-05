@@ -96,6 +96,7 @@ opxy::player::Controls player_controls(void* object) {
     for (u32 i = 0; i < 4; ++i) controls.value[i] = words[i];
     const i32 octave = track < kTracks ? sdk_track_octaves[track] : 0;
     controls.lowest_key = static_cast<u32>(static_cast<i32>(kLowestKey) + 12 * octave);
+    controls.transport = audio_transport();
     return controls;
 }
 

@@ -1097,6 +1097,9 @@ Other mappings retain the Maestro controller's editing: 64 steps, four choices,
 continuous, and off/on, respectively.
 `lowest_key` is the track keyboard's lowest F at its current octave. Stock's
 octave setter publishes this independently of sample-engine selection.
+`Controls.transport` is the project's tempo in tenths of BPM (0 when unknown), the song position in 96ths of
+a quarter note (advancing only while playing) and whether the sequencer plays, as when the call began. A player
+can time its updates to the music with it; a step is about 2 ms whatever the tempo.
 
 The page keeps the stock header and uses the four definition labels.
 `Display.values` supplies their text; `lit` shows the 24 `<id>_dot_0..23`
