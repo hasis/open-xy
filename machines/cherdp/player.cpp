@@ -25,6 +25,7 @@ struct Root {
     u16 modifiers;                 // the left keys down and the quality picked when it was built
     u8 dirty;                      // the left keys changed since
     u8 descending;                 // this chord strums from the top (alternate flips it per new root; a rebuild keeps it)
+    u32 step;                      // comp: the sixteenth of the song this root last looked at, none when stopped
 };
 
 struct State {
@@ -84,7 +85,16 @@ Settings settings(const Controls& c) {
 
 // The Voicing control has 17 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate),
 // then lead: every key plays one note locked to the Key and Scale (the 14 white keys are scale degrees, the key under C always the tonic).
-const u32 kVoicings = 17, kLead = 16;
+const u32 kVoicings = 21, kLead = 16, kComp = 17, kPatterns = 4;
+// Comp: a held chord is struck again on the steps of a one-bar pattern, 16 sixteenth notes, bit s set for step s; the press itself
+// is the first strike. The steps come from the song position, so the pattern sits on the beat at any tempo and replays the same. It
+// needs the sequencer to play: stopped, the chord is struck once. Offbeat stabs, a charleston, four on the floor, a syncopation.
+const u16 kPatternSteps[kPatterns] = {0x4444, 0x0041, 0x1111, 0x0449};
+const char* const comp_names[kPatterns] = {"stab", "chrl", "pump", "sync"};
+// The sixteenth of the song, (ticks / 24) with 32-bit products only: the firmware links no divide.
+u32 song_step(const opxy::Transport& t) { return ((t.ticks96 >> 3) * 43691u) >> 17; }
+const u32 kNoStep = 0xffffffffu;
+u32 step_now(const opxy::Transport& t) { return t.playing ? song_step(t) : kNoStep; }
 u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
 // Strum speed follows how hard the key was struck (on a square-root curve): the player steps between the notes of a strummed chord run from
 // kStrumSlow at velocity 0 to kStrumFast at 127. A step is about 2 ms (measured on the device from the MIDI out: 6 steps came out 12 ms apart), so the soft end is
@@ -132,13 +142,13 @@ Built build(const State& state, const Controls& controls, u32 note, u32 flow_fro
         b.now.scale, b.now.key, note % 12,
         state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
         chord_logic::extensions_of(state.down), b.now.flow, flow_from);
-    b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, b.choice / 4, false, nullptr, 0);
+    b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, b.choice >= kComp ? 1 : b.choice / 4, false, nullptr, 0);
     return b;
 }
 // The tones of a chord, each delayed by its place in the strum: off sounds them together, up from the lowest, down from the highest.
 void fill(const Built& b, u32 velocity, bool descending, Plan& plan) {
     plan.count = 0;
-    const u32 style = b.choice % 4;
+    const u32 style = b.choice >= kComp ? 0 : b.choice % 4;   // a comp chord sounds together
     for (u32 i = 0; i < b.voicing.count && plan.count < opxy::player::max_tones; ++i) {
         if (b.voicing.note[i] < 0 || b.voicing.note[i] > 127) continue;
         const bool down = style == 2 || (style == 3 && descending);
@@ -208,6 +218,7 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     slot->spread = static_cast<u8>(b.choice);
     slot->modifiers = modifiers_of(state);
     slot->dirty = 0;
+    slot->step = step_now(controls.transport);
     if (b.lead) { state.shown = 0; return true; }   // a lead note is no chord: the page keeps the notes lit, with no name
     state.has_previous = 1;
     state.previous_root = static_cast<u8>(root_class);
@@ -242,13 +253,22 @@ bool update(State& state, const Controls& controls, opxy::player::Update& change
     for (Root& root : state.roots) {
         if (!root.note) continue;
         const bool same = root.key == now.key && root.scale == now.scale && root.flow == now.flow && root.spread == spread;
-        if (same && !root.dirty) continue;
+        u32 velocity = root.velocity;
+        if (same && !root.dirty) {
+            if (spread < kComp) continue;
+            const u32 step = step_now(controls.transport);   // comp: strike again on this pattern's steps, the downbeats hardest
+            if (step == root.step) continue;
+            root.step = step;
+            if (step == kNoStep || !(kPatternSteps[spread - kComp] >> (step & 15) & 1)) continue;
+            if (step & 3) velocity -= velocity / 5;
+        }
         const u32 note = root.note - 1;
         const Built b = build(state, controls, note, root.flow_from);
         change.root = note;
         change.mode = opxy::player::Replace;
-        fill(b, root.velocity, root.descending != 0, change.plan);
+        fill(b, velocity, root.descending != 0, change.plan);
         root.dirty = 0;   // retried only when something changes again
+        root.step = step_now(controls.transport);
         root.key = static_cast<u8>(now.key); root.scale = static_cast<u8>(now.scale); root.flow = static_cast<u8>(now.flow);
         root.spread = static_cast<u8>(spread);
         root.modifiers = modifiers_of(state);
@@ -292,6 +312,7 @@ void display(const State& state, const Controls& controls, Display& display) {
     const u32 voicing = voicing_of(controls);
     Text voicing_text = text(display.values[2]);   // the shape, then ^ for a strum up, v for down, ~ for alternate
     if (voicing == kLead) voicing_text << "lead";
+    else if (voicing >= kComp) voicing_text << comp_names[voicing - kComp < kPatterns ? voicing - kComp : 0];
     else if (voicing % 4) { const char mark[2] = {"?^v~"[voicing % 4], 0}; voicing_text << spread_marked[voicing / 4] << mark; }
     else voicing_text << spread_names[voicing / 4];
     text(display.values[3]) << flow_names[now.flow < chord_logic::flow_zones ? now.flow : 0];

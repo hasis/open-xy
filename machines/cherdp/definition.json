@@ -103,7 +103,11 @@
           "bass up",
           "bass dn",
           "bass alt",
-          "lead"
+          "lead",
+          "stab",
+          "chrl",
+          "pump",
+          "sync"
         ]
       },
       "display": "enum"
