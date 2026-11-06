@@ -42,7 +42,13 @@ static u32 type(void*) { return static_cast<u32>(reinterpret_cast<__UINTPTR_TYPE
 static u32 routing_mode(void*) { return 0; }
 // +0x14: note-on (object, note, 0, flag, velocity) from the sequencer, live
 // or played back. Returning 1 takes the note; 0 lets the instrument play it.
-static u32 press(void* object, u32 note, u32, u32, u32 velocity) {
+static u32 press(void* object, u32 note, u32 zero, u32 live, u32 velocity) {
+    // Stock keeps dispatching here while the track's Maestro switch is off (the byte at
+    // +0x100) and lets a live note through to the instrument; without the same gate a
+    // deactivated player still swallows its silent control keys.
+    if (live && static_cast<const volatile unsigned char*>(object)[0x100])
+        return opxy::platform::stock<u32(void*, u32, u32, u32, u32)>(opxy::platform::kMaestroPress)(
+            object, note, zero, live, velocity);
     opxy::player::Plan plan;
     if (!@NAMESPACE@::press(state(object), opxy::platform::player_controls(object), note, velocity, plan)) return 0;
     opxy::platform::play_plan(object, note, plan);

@@ -40,6 +40,7 @@ void update_plan(void* object, const opxy::player::Update& update);
 void player_output(void* object, opxy::player::Display& display);
 // Stock Maestro methods a player keeps.
 const u32 kMaestroVtable = 0x8409f6d0;
+const u32 kMaestroPress = 0x8d57db94;    // +0x14 (object, note, 0, live, velocity)
 const u32 kMaestroRelease = 0x8d57d744;  // +0x18 (object, note)
 const u32 kMaestroReset = 0x8d57d9a2;    // +0x1c (object)
 const u32 kMaestroAllOff = 0x8d57d414;   // +0x28 (object)
