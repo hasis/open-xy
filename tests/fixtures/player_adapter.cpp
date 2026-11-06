@@ -9,13 +9,15 @@
 namespace {
 opxy::player::Controls controls = {};
 opxy::player::Plan sounded = {};
-opxy::u32 released = 0, releases = 0;
+opxy::u32 released = 0, releases = 0, passed = 0;
 }
 void stock_release(void*, opxy::u32 note) { released = note; ++releases; }
+opxy::u32 stock_press(void*, opxy::u32 note, opxy::u32, opxy::u32, opxy::u32) { passed = note; return 0; }
 void stock_reset(void*) {}
 const void* stock_address(opxy::u32 address) {
     using namespace opxy::platform;
     if (address == kMaestroRelease) return reinterpret_cast<const void*>(&stock_release);
+    if (address == kMaestroPress) return reinterpret_cast<const void*>(&stock_press);
     require(address == kMaestroReset || address == kMaestroAllOff || address == kMaestroStep);
     return reinterpret_cast<const void*>(&stock_reset);
 }
@@ -49,5 +51,14 @@ int main() {
         off(&state, 65);
         require(releases == 1 && !state.modifier);
     }
-    std::puts("player controls never select the stock mode; root and modifier release routes ok");
+    // The track's Maestro switch off (the object's byte at +0x100): a live note goes to stock's press, which lets it through to
+    // the instrument, and the player never sees it. A sequenced note is still the player's.
+    union { probeplayer::State state; unsigned char bytes[0x104]; } object = {};
+    object.bytes[0x100] = 1;
+    sounded = {};
+    require(on(&object, 53, 0, 1, 91) == 0 && passed == 53 && sounded.count == 0);
+    require(on(&object, 53, 0, 0, 91) == 1 && sounded.count == 1);
+    object.bytes[0x100] = 0; passed = 0;
+    require(on(&object, 53, 0, 1, 91) == 1 && passed == 0);
+    std::puts("player controls never select the stock mode; root and modifier release routes ok; a deactivated player passes live notes");
 }
