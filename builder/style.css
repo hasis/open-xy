@@ -761,3 +761,10 @@ footer details[open] { flex-basis:100%; }
 }
 @media(max-width:899px) { .page-header .presets { position:static; } .presets-panel { left:0; right:auto; } }
 @media(max-width:440px) { .steps button { min-width:0; padding:6px 4px; } .nav-icon { display:none; } }
+
+/* Experimental expanded-memory option (PR #428). */
+.memory-expand { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:start; margin-top:16px; font-size:13px; }
+.memory-expand[hidden] { display:none; }
+.memory-expand input { margin:2px 0 0; cursor:pointer; }
+.memory-expand-name { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-weight:600; cursor:pointer; }
+.memory-expand-note { color:var(--muted); font-size:12px; margin:4px 0 0; }
