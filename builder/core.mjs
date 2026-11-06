@@ -562,7 +562,9 @@ export function selectRuntime(objects, candidates, definitions = {}) {
     const exports = new Set(), imports = new Set();
     for (const s of o.symbols) {
       if (!s.binding || !s.name || s.type === 4) continue;
-      check(s.binding === 1, 'Weak object symbols are unsupported');
+      // A weak undefined symbol is an ordinary import here: the SDK defines every
+      // one a prebuilt machine carries (kit031_samples). Weak definitions stay out.
+      check(s.binding === 1 || (s.binding === 2 && !s.section), 'Weak object symbols are unsupported');
       (s.section ? exports : imports).add(s.name);
     }
     return {exports, imports};
