@@ -70,11 +70,12 @@ Track* state(u32 track, u32 engine) {
 }
 
 // Whether the track's drum kit, if it is one, names a slot in 4..7 for the
-// selected key's model. Any other machine has its second row.
+// selected key's model. Any other machine has its second row, and so has every
+// key of a padMix kit: its second Shift row holds the key's pad fields.
 bool second_row(u32 engine, u32 track) {
     const DrumMachine* drum = sdk_drum_machine(engine);
     u8 model, values[kDrumControlCount];
-    if (!drum || !sdk_drum_values(track, &model, values)) return true;
+    if (!drum || drum->second_shift_row() || !sdk_drum_values(track, &model, values)) return true;
     for (u32 slot = opxy::page_controls; slot < 2 * opxy::page_controls; ++slot)
         if (drum->used(model, slot)) return true;
     return false;
@@ -97,6 +98,17 @@ const SynthControls* machine(u32 track, Track*& t) {
 
 // The owned synth on instrument track 0..7, or null.
 const SynthControls* synth(u32 track) { return track < kTracks ? owned(track_engine(track)) : nullptr; }
+}  // namespace
+
+// Whether Shift on a track's own screen gives an encoder to the stock sampler
+// page (stockShift). Here rather than with the sample page's objects, because
+// every screen asks it (screen.hpp), an effect's and a synth's included.
+bool sdk_sample_stock_shift(u32 track) {
+    const SynthControls* m = synth(track);
+    return m && (m->stock_shift[0] | m->stock_shift[1] | m->stock_shift[2] | m->stock_shift[3]);
+}
+
+namespace {
 
 // The owned synth on instrument track 0..7 or holding an aux track, or the
 // owned effect on send track 14 or 15: the machines whose parameters stock
@@ -196,6 +208,29 @@ void sdk_synth_press(u32 encoder) {
             if (next < opxy::parameter_slots) t->slots[i] = static_cast<u8>(next);
         }
     }
+}
+
+// A Shift press never reaches sdk_synth_press: stock's key layer sends a
+// click released while Shift is held to the controller's shifted key handler
+// (8c0b5c90 -> 8c0b5b80 -> vtable +16, 8c0b28a8), which for codes 10..13 runs
+// stock's Shift-press action 8c0b270e (drum_controls_stock.cpp's hook at
+// 8c0b2730 calls this). On a kit with a second Shift row it moves the whole
+// row, as an unshifted press does, so Shift and a press reach the other row.
+// Stock's Shift-press action does nothing for an owned kit (it acts only for
+// the samplers, 2, 3 and 30, and Drumline, 4).
+bool sdk_drum_shift_press(u32 track, u32 encoder) {
+    Track* t;
+    const SynthControls* m;
+    if (track >= kTracks || track != byte(kSelectedTrack) || encoder >= opxy::page_controls) return false;
+    const DrumMachine* drum = sdk_drum_machine(track_engine(track));
+    if (!drum || !drum->second_shift_row() || top_controller_vtable() != kInstrumentController ||
+        word(kInstrumentPage) != 0 || !(m = machine(track, t)))
+        return false;
+    for (u32 i = 0; i < opxy::page_controls; ++i) {
+        const u32 next = m->next[t->slots[i]];
+        if (next < opxy::parameter_slots) t->slots[i] = static_cast<u8>(next);
+    }
+    return true;
 }
 
 // 8d5ad306: stock's encoder step 8d5ad2e8, which plain and lock edits share,
@@ -364,7 +399,17 @@ bool sdk_send_view(u32 track, SendView* view) {
     Track* t;
     const SynthControls* m = send_effect(track, t);
     if (!m) return false;
-    for (u32 slot = 0; slot < opxy::parameter_slots; ++slot) view->slots[slot] = current_value(track, slot);
+    // Stock's send page (8d53b594) draws a send's four controls from
+    // 8d4d72a8(track), as a synth's page does: each word from
+    // 8d5ac9dc(project, track, i, 0), as an LFO modulates it (tracks up to 7
+    // read 8d4d7a38 instead). The page follows them too; the alternates, which
+    // no LFO reaches, and a missing vector read stock's editor's current values.
+    struct Vector { u32 owner, begin, end; };
+    const Vector* live = stock<const Vector*(u32)>(0x8d4d72a8)(track);
+    const bool whole = live && live->begin && !(live->begin & 3) && live->end >= live->begin + 4 * opxy::page_controls;
+    for (u32 slot = 0; slot < opxy::parameter_slots; ++slot)
+        view->slots[slot] = whole && slot < opxy::page_controls ? reinterpret_cast<const opxy::i32*>(live->begin)[slot]
+                                                                 : current_value(track, slot);
     u32 fields[shift_row::kControls] = {};
     if (m->shift) shift_row::decode(current_value(track, shift_row::kWord), m->shift_choices, m->shift, fields);
     for (u32 i = 0; i < shift_row::kControls; ++i) view->choices[i] = static_cast<u8>(fields[i]);
