@@ -21,7 +21,12 @@ from .pipeline import config
 
 KINDS = ('synth', 'drum', 'sample', 'effect', 'player')
 FIELDS = {'schema', 'sdk', 'kind', 'description', 'identity', 'base', 'sources', 'includes', 'icon', 'presetDefaults',
-          'presets', 'samples', 'dryParameter', 'dryLevel', 'graphics'}
+          'presets', 'samples', 'dryParameter', 'dryLevel', 'graphics', 'stockName'}
+# Local (kit-031 transplants): the device name a prebuilt machine's compiled objects
+# bake, when it differs from the ID: lower-case words joined by single spaces, at
+# most eight characters, like stock's "z lowpass". It names the machine in the stock
+# catalog and in presets; the ID still names folders, assets and symbols.
+STOCK_NAME = re.compile(r'[a-z][a-z0-9]*( [a-z0-9]+)*')
 # The public machine contract: headers, definition schema, artwork rules and
 # callbacks. A machine names the version it was written for; the SDK builds a
 # machine of the same major version and an equal or older minor version.
@@ -111,6 +116,7 @@ class Machine:
     dry_level: int | None = None  # a fixed source dry, Q31 (SDK 1.7)
     requested: dict = None  # the numbers machine.json asks for, when a layout gave others
     grayscale: str | None = None
+    stock_name_override: str | None = None  # machine.json stockName (prebuilt transplants)
 
     @property
     def sample_page(self):
@@ -122,6 +128,12 @@ class Machine:
     @property
     def native_name(self):
         return self.id
+
+    # The name the device lists the machine by: machine.json stockName when its
+    # prebuilt objects bake one, else the ID (catalog_entry, preset types).
+    @property
+    def stock_name(self):
+        return self.stock_name_override or self.id
 
     @property
     def prefix(self):
@@ -518,6 +530,10 @@ def machine_at(root, identity=None):
     if 'trackControl' in definition['resources']:
         require_sdk(version, (1, 9), 'Track control (trackControl)')
         require((root / 'control.cpp').is_file(), 'A synth with track control supplies control.cpp')
+    baked_name = value.get('stockName')
+    require(baked_name is None or (isinstance(baked_name, str) and len(baked_name) <= 8 and
+                                   STOCK_NAME.fullmatch(baked_name) and (root / 'prebuilt').is_dir()),
+            'stockName is the device name a prebuilt machine bakes: lower-case words, at most eight characters')
     defaults = value.get('presetDefaults', {})
     require(isinstance(defaults, dict) and set(defaults) <= {'amp'}, 'Invalid preset defaults')
     amp = defaults.get('amp', {})
@@ -535,7 +551,8 @@ def machine_at(root, identity=None):
     if 'presets' in value:
         require_sdk(version, (1, 3), "A machine's own presets")
         require(kind in ('synth', 'drum', 'sample') and isinstance(value['presets'], str), 'presets names an instrument preset folder')
-        presets = read_presets(root, value['presets'], identity, samples)
+        require(baked_name is None or samples is None, 'A stockName machine ships no own samples')
+        presets = read_presets(root, value['presets'], baked_name or identity, samples)
     if samples:
         # Every sample is there for a preset: one no preset loads only takes up the player's storage.
         loaded = {region['sample'] for preset in (presets or {}).values() for region in preset['regions']}
@@ -551,7 +568,7 @@ def machine_at(root, identity=None):
                    definition=definition,
                    identity=requested, preset_defaults=defaults,
                    root=root, icon=icon, dry_parameter=dry_parameter, dry_level=dry_level, presets=presets, samples=samples,
-                   grayscale=grayscale)
+                   grayscale=grayscale, stock_name_override=baked_name)
     if grayscale:
         from .native import validate_panel
         validate_panel(result)

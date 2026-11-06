@@ -743,10 +743,10 @@ def catalog_entry(m):
     if track_control(m) and track_control(m).get('aux'):
         return ''
     if m.kind in ('effect', 'player'):
-        return (',\n        {\n            "type": ' + json.dumps(m.native_name) +
+        return (',\n        {\n            "type": ' + json.dumps(m.stock_name) +
                 ',\n            "id": ' + str(m.identity['effect'] if m.kind == 'effect' else m.identity['player'] + PLAYER_CATALOG_OFFSET) +
                 ',\n            "default_params": ' + json.dumps(catalog_defaults(m.definition)) + '\n        }')
-    return (',\n        {\n            "type": ' + json.dumps(m.native_name) +
+    return (',\n        {\n            "type": ' + json.dumps(m.stock_name) +
             ',\n            "default_params": ' + json.dumps([16384] * 8 if m.kind == 'drum' else catalog_defaults(m.definition)) + '\n        }\n')
 
 

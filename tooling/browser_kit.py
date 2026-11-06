@@ -110,7 +110,10 @@ def machine_entry(m, profile, sources, output, preview_cxx):
         if m.grayscale:
             entry['grayscaleArtwork'] = read(m.root / m.grayscale).decode('utf-8')
         entry['asset'] = m.native_name + '.svg'
-    if m.display != 'stock' and m.kind == 'synth':
+    if m.stock_name != m.id:
+        # The device name the machine's prebuilt objects bake (builder catalogType).
+        entry['stockName'] = m.stock_name
+    if m.display != 'stock' and m.kind == 'synth' and not (m.root / 'prebuilt').is_dir():
         preview_dir = output / ('preview-' + m.id)
         preview.build(preview_cxx, m, preview_dir)
         preview.preview_bundle(preview_dir, require_reference=True)

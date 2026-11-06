@@ -217,7 +217,8 @@ SDK_UNITS = ('divide', 'memory', 'registration', 'registration_stock', 'startup'
              'track_control_table', 'track_control_hooks', 'track_control_project',
              'synth_pages', 'aux_tracks', 'aux_hooks', 'presets',
              'master_filter_state', 'master_filter_collection', 'master_filter_stock', 'master_filter_hooks', 'master_filter_panel',
-             'players', 'player_hooks', 'player_table', 'keyboard_octaves', 'sample_overview', 'sample_overview_stock',
+             'players', 'player_hooks', 'player_table', 'kit031_players', 'kit031_samples',
+             'keyboard_octaves', 'sample_overview', 'sample_overview_stock',
              'drum_machines', 'drum_callbacks', 'drum_values_stock', 'drum_synthesis_stock', 'drum_hooks',
              'drum_send', 'drum_send_hooks', 'drum_locks', 'lock_handles')
 # SDK units that exist only for a profile service, linked when a machine needs it.
@@ -225,7 +226,8 @@ UNIT_SERVICES = dict.fromkeys(('sample_machines', 'sample_hooks', 'sample_callba
                                'sample_cache_stock', 'sample_cache_hooks', 'sample_progress',
                                'sample_progress_stock', 'pad_assignment', 'pad_assignment_stock', 'drum_page',
                                'drum_controls_stock', 'sample_slice_clock', 'drum_display_stock', 'sample_overview', 'sample_overview_stock'), 'samples')
-UNIT_SERVICES.update(dict.fromkeys(('players', 'player_hooks', 'player_table'), 'players'))
+UNIT_SERVICES.update(dict.fromkeys(('players', 'player_hooks', 'player_table', 'kit031_players'), 'players'))
+UNIT_SERVICES['kit031_samples'] = 'samples'
 UNIT_SERVICES['keyboard_octaves'] = 'octaves'
 UNIT_SERVICES.update(dict.fromkeys(('extension_runtime', 'extension_collection', 'extension_stock'), 'extensions'))
 UNIT_SERVICES['drum_hooks'] = 'drums'
@@ -511,6 +513,11 @@ def compile_collection(directory, toolchain, compiler, profile, machines, defini
             if (ROOT / TEMPLATES / (step + '.cpp')).is_file():
                 return cxx(TEMPLATES + step + '.cpp', obj)
             return assemble_unit(ROOT / TEMPLATES / (step + '.s'), obj)
+        # Local (kit-031 transplants): a machine folder with prebuilt/<step>.o ships
+        # compiled objects instead of sources; generated kit units still cover it.
+        prebuilt = m.root / 'prebuilt' / (Path(step.removeprefix('source:')).stem + '.o')
+        if prebuilt.is_file():
+            return obj.write_bytes(read(prebuilt))
         if step.startswith('source:'):
             return cxx(m.source(step.removeprefix('source:')), obj, m)
         source = {'voice': lambda: generate_voice(folder, m, sweep), 'display': lambda: display_unit(folder, m),

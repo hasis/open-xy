@@ -954,7 +954,7 @@ export function presetFiles(machine) {
   for (const [name, preset] of Object.entries(presets)) {
     const params = preset?.engine?.params;
     check(/^[a-z0-9][a-z0-9_-]{0,23}$/.test(name) && preset && typeof preset === 'object' &&
-      preset.version === 4 && preset.platform === 'OP-XY' && preset.type === machine.id &&
+      preset.version === 4 && preset.platform === 'OP-XY' && preset.type === catalogType(machine) &&
       Array.isArray(preset.regions) && preset.regions.length === 0 && Array.isArray(params) && params.length === 8 &&
       params.every(n => Number.isInteger(n) && n >= 0 && n <= 32767), 'Invalid machine preset: ' + name);
     files[`content/presets/${machine.id}/${name}.json`] = preset;
@@ -962,9 +962,20 @@ export function presetFiles(machine) {
   return files;
 }
 
+// The type the device lists the machine by: its ID, or a prebuilt machine's baked
+// device name (kit.stockName): lower-case words joined by single spaces, at most
+// eight characters, as stock names engines ("z lowpass").
+function catalogType(machine) {
+  const type = JSON.parse(machine.catalog.trim().replace(/^,/, '')).type;
+  check(/^[a-z][a-z0-9_]{0,14}$/.test(type) ||
+    machine.stockName === type && /^[a-z][a-z0-9]*( [a-z0-9]+)*$/.test(type) && type.length <= 8,
+    'Invalid preset engine type');
+  return type;
+}
+
 function defaultPreset(machine) {
   const entry = JSON.parse(machine.catalog.trim().replace(/^,/, ''));
-  check(/^[a-z][a-z0-9_]{0,14}$/.test(entry.type) && Array.isArray(entry.default_params) &&
+  check(catalogType(machine) === entry.type && Array.isArray(entry.default_params) &&
     entry.default_params.length === 8 && entry.default_params.every(n => Number.isInteger(n) && n >= 0 && n <= 32767),
     'Invalid preset engine or defaults');
   const defaults = machine.presetDefaults ?? {};

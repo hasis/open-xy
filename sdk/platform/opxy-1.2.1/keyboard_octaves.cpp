@@ -9,6 +9,9 @@ extern "C" {
 opxy::u32 sdk_octave_store(opxy::u32, opxy::i32) __asm__("sdk_octave_store");
 }
 volatile opxy::i32 sdk_track_octaves[8];
+// Local (kit-031 transplants): the same table under the name an earlier SDK port
+// published it as, which prebuilt machines compiled against that port still read.
+__asm__(".globl sdk_sample_drum_octaves\n\t.set sdk_sample_drum_octaves, sdk_track_octaves");
 
 using opxy::i32;
 using opxy::u32;
