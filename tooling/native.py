@@ -19,7 +19,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from . import benchmark, extensions, runtime, screen, startup_label, stock_tables
-from .adapters import (sends_per_key, aux_preset_files, catalog_entry, check_aux_presets, generate_control, generate_display, generate_fx_object,
+from .adapters import (pad_mix, sends_per_key, aux_preset_files, catalog_entry, check_aux_presets, generate_control, generate_display, generate_fx_object,
                        generate_player_object, generate_player_table, generate_registration,
                        generate_registration_stock, generate_sample_voice,
                        generate_sample_callbacks, generate_screen, generate_screen_order,
@@ -219,7 +219,7 @@ SDK_UNITS = ('divide', 'memory', 'registration', 'registration_stock', 'startup'
              'master_filter_state', 'master_filter_collection', 'master_filter_stock', 'master_filter_hooks', 'master_filter_panel',
              'players', 'player_hooks', 'player_table', 'keyboard_octaves', 'sample_overview', 'sample_overview_stock',
              'drum_machines', 'drum_callbacks', 'drum_values_stock', 'drum_synthesis_stock', 'drum_hooks',
-             'drum_send', 'drum_send_hooks')
+             'drum_send', 'drum_send_hooks', 'drum_locks', 'lock_handles')
 # SDK units that exist only for a profile service, linked when a machine needs it.
 UNIT_SERVICES = dict.fromkeys(('sample_machines', 'sample_hooks', 'sample_callbacks', 'sample_cache',
                                'sample_cache_stock', 'sample_cache_hooks', 'sample_progress',
@@ -232,6 +232,10 @@ UNIT_SERVICES['drum_hooks'] = 'drums'
 UNIT_SERVICES['drum_synthesis_stock'] = 'drums'
 # Per-key sends hook stock's mixer, so only a build with a padMix kit links them.
 UNIT_SERVICES.update(dict.fromkeys(('drum_send', 'drum_send_hooks'), 'drum_sends'))
+# A padMix kit's step locks hook note start's pad payload (drum_locks.cpp).
+UNIT_SERVICES['drum_locks'] = 'drum_locks'
+# Their values by handle (lock_handles.cpp): the pool, the step hook and open-xy.locks.
+UNIT_SERVICES['lock_handles'] = 'drum_locks'
 # Track control and hidden pages run from the GUI tick hook; startup stands in for
 # the saved data's entry points in builds that don't link it.
 UNIT_SERVICES.update(dict.fromkeys(('track_control', 'track_control_table', 'track_control_hooks',
@@ -245,13 +249,13 @@ UNIT_SERVICES.update(dict.fromkeys(('master_filter_stock','master_filter_hooks',
 
 def service_users(machines):
     """What a native build's services are chosen by: its machines' kinds, the features
-    they declare ('trackControl', 'auxTrack', 'hidePages'), and 'extension' when it
-    links extensions (native builds link all of the collection's)."""
+    they declare ('trackControl', 'auxTrack', 'hidePages', 'padMix'), and
+    'extension' when it links extensions (native builds link all of the collection's)."""
     users = [m.kind for m in machines] + (['extension'] if extensions_of(machines) else [])
     return (users + ['trackControl' for m in machines if track_control(m)] +
             ['auxTrack' for m in machines if track_control(m) and track_control(m).get('aux')] +
             ['hidePages' for m in machines if 'hidePages' in m.definition] +
-            ['padMix' for m in machines if sends_per_key(m)] +
+            ['padMix' for m in machines if pad_mix(m)] +
             (['master_filter'] if any(e.master_processor is not None for e in extensions_of(machines)) else []))
 
 
@@ -331,6 +335,9 @@ def absent_symbols(m):
             absent[m.prefix + '_screen_ready'] = 'kit_absent'
         # The shared track control table names these; unselected, its ready check declines first.
         absent.update({symbol: 'kit_absent' for symbol in control_callbacks(m)})
+        # So does the synth control table a saved press action ("press": "action").
+        if m.definition.get('press') == 'action':
+            absent[m.prefix + '_control_press'] = 'kit_absent'
     if m.kind in ('effect', 'sample', 'drum'):
         absent[m.prefix + '_benchmark'] = 'kit_absent'
     return absent
@@ -408,7 +415,14 @@ def linked_machines(directory, tools, profile, machines, definitions, runtime_me
         if m not in core:
             beside = link(directory, tools, profile, definitions, machines,
                           [x for x in machines if x in core or x is m], 'fit', runtime_members)
-            require(beside is None, f'{m.id} does not fit beside the official machines, ' + str(beside))
+            if beside is None:
+                continue
+            # Veff fork: Linear by Veff's arranger shares the module, so a large machine may
+            # not fit beside every official one. It is still offered when it fits on its
+            # own; the builder's memory meter then limits what it is chosen with.
+            alone = link(directory, tools, profile, definitions, machines, [m], 'fit', runtime_members)
+            require(alone is None, f'{m.id} does not fit even on its own, ' + str(alone))
+            print(f'Note: {m.id} fits on its own but not beside every official machine, {beside}')
     for leftover in ('fit.elf', 'fit.map'):
         (directory / leftover).unlink(missing_ok=True)
     overflow = link(directory, tools, profile, definitions, machines, core, runtime_members=runtime_members)
@@ -480,6 +494,8 @@ def compile_collection(directory, toolchain, compiler, profile, machines, defini
                 return assemble_unit(ROOT / RUNTIME_ASM, obj)
             if step == 'memory':
                 return cxx(RUNTIME_CXX, obj)
+            if step == 'arranger_stock':
+                return assemble_unit(arranger.generate(folder, profile), obj)
             if step == 'startup_label':
                 return assemble_unit(startup_label.generate(folder, version), obj)
             if step == 'startup':
@@ -490,7 +506,8 @@ def compile_collection(directory, toolchain, compiler, profile, machines, defini
                                                 [x.prefix for x in sample_engines if x.display != 'stock'],
                                                 effect_screens=[x.prefix for x in effects if x.display != 'stock'],
                                                 player_pages=[x.prefix for x in by_kind(machines, 'player')],
-                                                control='control' in services, aux='aux' in services)), obj)
+                                                control='control' in services, aux='aux' in services,
+                                                locks='drum_locks' in services)), obj)
             if (ROOT / TEMPLATES / (step + '.cpp')).is_file():
                 return cxx(TEMPLATES + step + '.cpp', obj)
             return assemble_unit(ROOT / TEMPLATES / (step + '.s'), obj)
@@ -693,7 +710,10 @@ def check_module(directory, tools, profile, machines, profiling=True, runtime_me
     label = symbols[startup_label.SYMBOL]
     undecoded = [int(line.split(':')[0], 16) for line in disassembly.splitlines()
                  if 'ILLEGAL' in line and re.match(r'\s*[0-9a-f]+:', line)]
-    require(all(label['value'] <= at < label['value'] + label['size'] for at in undecoded) and
+    # So do the arranger's stock continuations, checked byte for byte too.
+    verified_ranges = arranger.checked_ranges(profile, module, symbols, allocated['.text'])
+    verified_ranges.append((label['value'], label['value'] + label['size']))
+    require(all(any(begin <= at < end for begin, end in verified_ranges) for at in undecoded) and
             'R_BFIN_' not in disassembly, 'Invalid or unresolved instructions')
     require(startup_label.thunk_ok(read(directory / 'module.bin'), label['value'] - profile['module_base'],
                                    label['size'], symbols['kit_startup_label_text']['value']),
@@ -896,6 +916,9 @@ def prepare_assets(catalog, profile, machines):
     check_aux_presets(machines)
     for m in machines:
         outputs.update(aux_preset_files(m))
+    artwork = read(ROOT / TEMPLATES / 'arranger.svg')
+    require(sha(artwork) == profile['arranger_svg_sha256'], 'Arranger artwork differs from reviewed asset')
+    outputs['content/display/open-xy-arranger.svg'] = artwork
     for e in extensions_of(machines):
         if e.master_processor is not None:
             path = e.root / e.master_processor['artwork']
@@ -1125,3 +1148,11 @@ def main(argv=None, command=None):
         if created and args.out.exists():
             shutil.rmtree(args.out)
         return 1
+
+
+# Linear by Veff (fork, docs/arranger.md): its import and SDK units live at the end of the
+# module, apart from Open-XY's own lists, so upstream edits there merge without conflicts.
+from . import arranger  # noqa: E402
+SDK_UNITS += ('arranger_state', 'arranger_ui', 'arranger_transport', 'arranger_stock', 'arranger_project',
+              'arranger_bounce', 'arranger_bounce_remote', 'arranger_bounce_job', 'arranger_bounce_destination',
+              'module_events')

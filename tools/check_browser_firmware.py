@@ -113,7 +113,7 @@ def main():
                     'Selection numbers differ: ' + machine['id'])
         services = active_services(kit['profile'], [m['kind'] for m in kit['machines'] if m['id'] in result['selected']] +
                                    (['extension'] if result['extensions'] else []) +
-                                   (['master_filter'] if any(e.get('master_filter') and e['id'] in result['extensions']
+                                   (['master_filter'] if any((e.get('master_processor') or e.get('master_filter')) and e['id'] in result['extensions']
                                                             for e in kit.get('extensions', [])) else []))
         modes = {}
         for profiling in (True, False):
@@ -189,6 +189,13 @@ def main():
                 art = extensions.validate_master_artwork(path)
                 require((prefix / name).read_bytes() == art, 'Extension artwork differs')
                 expected_files[name] = art
+        # Linear by Veff's reviewed timeline artwork ships with every build.
+        if profile.get('arranger_svg_sha256'):
+            name = 'content/display/open-xy-arranger.svg'
+            art = (ROOT / 'sdk/platform/opxy-1.2.1/arranger.svg').read_bytes()
+            require(sha(art) == profile['arranger_svg_sha256'] and (prefix / name).read_bytes() == art,
+                    'Arranger artwork differs')
+            expected_files[name] = art
         with zipfile.ZipFile(prefix.with_suffix('.zip')) as archive:
             require(set(archive.namelist()) == set(expected_files) and archive.testzip() is None, 'Invalid ZIP file')
             for name, data in expected_files.items():

@@ -8,16 +8,25 @@ import * as Visuals from './visuals.mjs';
 import {editedShown, shownControls} from '../sdk/browser/controls.mjs';
 import {supportsDeviceApis} from './browser.mjs';
 
-// The entry point supplies audition's bundled worker sources; the controller
-// can also be mounted with explicit adapters by firmware-free integration tests.
+// The entry point supplies audition's bundled worker sources and the optional catalog
+// presentation (catalog-view.mjs); the controller can also be mounted with explicit
+// adapters by firmware-free integration tests. With browseFirst, the page opens on the
+// machine catalog, as #preview/machines does: browsing and choosing machines need no
+// notice, OS file or compatible browser; starting the installation shows the notice.
 export async function createBuilder({core = Core, wizardApi = Wizard, retained = Retained, visuals = Visuals,
-  audition, supportsBrowser = supportsDeviceApis} = {}) {
+  audition, catalogView = null, browseFirst = false, supportsBrowser = supportsDeviceApis} = {}) {
   const $ = id => document.getElementById(id);
   document.querySelectorAll('[data-icon]').forEach(el => el.append(visuals.icon(el.dataset.icon)));
   document.querySelectorAll('[data-device-art]').forEach(el => el.append(visuals.device()));
   // Preview links can show the guide immediately; using the builder still needs acknowledgement.
   let acknowledged = false;
   let builderPreview = false, loadCollection;
+  // The catalog landing (browseFirst) until installation starts; whether machines were
+  // chosen there, which an Open-XY OS file then keeps instead of its own selection.
+  let catalogLanding = browseFirst, pickedInCatalog = false;
+  // Installing from the catalog keeps its machines and extensions: after the OS file the
+  // firmware is built directly. Rebuilding an installed OS reviews what it recovers instead.
+  let installFromCatalog = false, startAtFiles = false;
   const browserAllowed = supportsBrowser();
   $('browser-blocked').hidden = browserAllowed;
   $('risk-acknowledgement').checked = false;
@@ -31,6 +40,25 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
   // last build here, or a layout.json they load. Kept in this browser as a convenience;
   // the layout.json in every download is the record.
   const NUMBERS_KEY = 'open-xy-machine-numbers';
+  const VEFF_KEYWORD = 'by veff';
+  // The catalog's last selection, and when each machine was first seen here (a machine
+  // that appeared since the previous visit is marked NEW for a day). This browser only.
+  const SELECTION_KEY = 'veff-catalog-selection', SEEN_KEY = 'veff-catalog-seen', NEW_FOR = 24 * 3600 * 1000;
+  let firstSeen = {};
+  function rememberSelection() {
+    if (!browseFirst || !kit) return;
+    try { localStorage.setItem(SELECTION_KEY, JSON.stringify({machines: selected, extensions: selectedExtensions})); } catch {}
+  }
+  function noteSeen(ids) {
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') ?? {}; } catch {}
+    const returning = Object.keys(stored).length > 0, now = Date.now();
+    // On a first visit nothing is new; afterwards an unseen machine is new from now.
+    for (const id of ids) if (typeof stored[id] !== 'number') stored[id] = returning ? now : 0;
+    firstSeen = stored;
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(stored)); } catch {}
+  }
+  const isNew = id => browseFirst && firstSeen[id] > 0 && Date.now() - firstSeen[id] < NEW_FOR;
   let numbers = null;
   function rememberNumbers(value) {
     numbers = value;
@@ -80,12 +108,15 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     stopAudio();
     if ($('selected-previews').open) $('selected-previews').close();
     if (builderPreview && ![2, 3].includes(step)) {
-      builderPreview = false;
+      builderPreview = false; catalogLanding = false;
+      $('builder-workspace').dataset.browse = 'false';
       history.replaceState(null, '', location.pathname + location.search);
       ready();
       if (!acknowledged) { showEntryGate(); return; }
     }
     wizard.navigate(step);
+    showInstallFlow();
+    if (step === 1 && startAtFiles && acknowledged) { startAtFiles = false; wizard.skipToFiles(); }
     if ([2, 3].includes(step)) $(step === 2 ? 'machine-capacity-host' : 'extension-capacity-host').append($('selection-capacity'));
     document.querySelectorAll('[data-page]').forEach(p => p.hidden = Number(p.dataset.page) !== step);
     document.querySelectorAll('.steps button').forEach(b => {
@@ -94,12 +125,51 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     document.querySelector(`[data-page="${step}"] h1`).focus();
     visuals.reveal(document.querySelector(`[data-page="${step}"]`));
   }
+  // Installing from the catalog: the bar names what is being installed and shows only
+  // the OS and Install steps; Change selection returns to the catalog.
+  function showInstallFlow() {
+    if (!browseFirst) return;
+    const flow = installFromCatalog && !builderPreview;
+    if (flow) document.documentElement.dataset.flow = 'catalog'; else delete document.documentElement.dataset.flow;
+    $('install-summary').hidden = !flow;
+    const label = (step, text) => { const b = document.querySelector(`.steps [data-step="${step}"] b`); if (b) b.textContent = text; };
+    label(4, flow ? '02' : '04');
+    if (!flow || !kit) return;
+    const chosen = kit.machines.filter(m => selected.includes(m.id));
+    const count = (n, one, many) => n ? [n, n === 1 ? one : many] : null;
+    const parts = [
+      count(chosen.filter(m => m.kind === 'synth').length, 'synth', 'synths'),
+      count(chosen.filter(m => m.kind === 'drum').length, 'drum kit', 'drum kits'),
+      count(chosen.filter(m => m.kind === 'sample').length, 'sample engine', 'sample engines'),
+      count(chosen.filter(m => m.kind === 'effect').length, 'effect', 'effects'),
+      count(chosen.filter(m => m.kind === 'player').length, 'player', 'players'),
+      count(selectedExtensions.length, 'extension', 'extensions'),
+    ].filter(Boolean);
+    const text = $('install-summary-text');
+    text.replaceChildren('Installing ');
+    parts.forEach(([n, word], i) => { if (i) text.append(', '); text.append(node('b', String(n), 'summary-count'), ' ' + word); });
+    text.append(' + Linear ', node('b', 'by Veff', 'summary-count'));
+    // Hovering (or focusing) the summary lists everything, grouped like the catalog.
+    text.removeAttribute('title'); text.tabIndex = 0;
+    const groups = [['Synths', 'synth'], ['Drum kits', 'drum'], ['Sample engines', 'sample'], ['Effects', 'effect'], ['Players', 'player']]
+      .map(([title, kind]) => [title, chosen.filter(m => m.kind === kind).map(m => m.name)]);
+    groups.push(['Extensions', [...(kit.extensions ?? []).filter(e => selectedExtensions.includes(e.id)).map(e => e.name), 'Linear by Veff']]);
+    const list = node('div', undefined, 'summary-list'); list.setAttribute('role', 'tooltip');
+    for (const [title, names] of groups) if (names.length) {
+      const group = node('div', undefined, 'summary-group'), items = node('ul');
+      for (const name of names) items.append(node('li', name));
+      group.append(node('h3', title), items); list.append(group);
+    }
+    text.append(list);
+  }
   function ready() {
+    if (browseFirst) $('choose').firstChild.nodeValue = installFromCatalog ? 'Build firmware ' : 'Choose machines ';
     $('choose').disabled = !(kit && stock);
     document.querySelector('.steps [data-step="2"]').disabled = !(kit && (stock || builderPreview));
     $('choose-extensions').disabled = !(kit && selected.length && (stock || builderPreview));
     document.querySelector('.steps [data-step="3"]').disabled = $('choose-extensions').disabled;
     $('build').disabled = builderPreview || !(stock && linked);
+    if (installFromCatalog) $('choose').disabled = $('build').disabled;
     $('preview-selected').disabled = !(kit && selected.length);
   }
 
@@ -110,6 +180,9 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       if (acknowledged) navigate(1); else showEntryGate();
     },
   });
+  // Machine cards, their detail view and the fork's notes; it only presents what this controller decides.
+  const view = catalogView?.({core, visuals, snapshots:createSnapshotService(), modeFor:m => graphicsConfiguration.modeFor(m),
+    getKit:() => kit, isSelected:id => selected.includes(id), setSelected:chooseMachine});
   function showEntryGate() {
     stopPreview();
     ++previewRevision;
@@ -119,10 +192,23 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     $('phase-nav').hidden = true;
     $('builder-workspace').hidden = true;
     $('builder-workspace').inert = true;
+    // The notice before installing from the catalog already names what will be installed.
+    showInstallFlow();
   }
   function openPreviewLink() {
-    const match = /^#preview\/(machines|extensions|settings)(?:\/([a-z0-9_-]+))?$/.exec(location.hash);
+    const link = /^#preview\/(machines|extensions|settings)(?:\/([a-z0-9_-]+))?$/.exec(location.hash);
+    // The catalog landing is the machines preview, opened without a link.
+    const route = view?.route?.();
+    const landing = !link && catalogLanding && !acknowledged && (!location.hash || !!route);
+    const match = link ?? (landing ? [location.hash, 'machines', undefined] : null);
     const leavingMachines = builderPreview && !match;
+    // Moving between the catalog's own routes keeps the page as it is: open or close a machine, or About.
+    if (landing && builderPreview && kit && $('builder-workspace').dataset.browse === 'true') {
+      if (route?.machine && kit.machines.some(m => m.id === route.machine)) { inspect(route.machine); view.open(); }
+      else view.close();
+      view.showAbout(!!route?.about); view.showGuide?.(!!route?.linear);
+      return;
+    }
     builderPreview = !!match;
     if (builderPreview || wizard.previewLink(location.hash)) {
       $('browser-gate').hidden = true;
@@ -130,13 +216,17 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       $('builder-workspace').hidden = false;
       $('builder-workspace').inert = false;
       if (!acknowledged) $('status').textContent = '';
+      $('builder-workspace').dataset.browse = String(builderPreview);
       if (builderPreview) {
         loadCollection?.();
-        $('phase-nav').hidden = false;
+        $('phase-nav').hidden = landing;
         navigate(match[1] === 'machines' ? 2 : 3);
         if (kit) {
           if (match[1] !== 'machines') inspectExtension(kit.extensions?.find(e => e.id === match[2])?.id ?? kit.extensions?.[0]?.id);
           else inspect(kit.machines.find(m => m.id === match[2])?.id ?? kit.machines[0].id);
+          if (match[1] === 'machines' && kit.machines.some(m => m.id === match[2])) view?.open();
+          if (route?.machine && kit.machines.some(m => m.id === route.machine)) { inspect(route.machine); view.open(); }
+          view?.showAbout?.(!!route?.about); view?.showGuide?.(!!route?.linear);
           recalculate();
         }
       } else {
@@ -146,6 +236,29 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     } else if (!acknowledged) showEntryGate();
     else if (leavingMachines) navigate(1);
     if (builderPreview || leavingMachines) ready();
+  }
+  if (browseFirst) {
+    // Every way into the installation goes through navigate(1), and so through the notice.
+    document.querySelectorAll('[data-catalog-tool]').forEach(el => { el.hidden = false; });
+    const refreshSelection = () => { pickedInCatalog = true; invalidate(); renderMachines(); renderExtensions(); recalculate(); };
+    $('unselect-all').onclick = () => { selected = []; selectedExtensions = []; refreshSelection(); };
+    $('select-favorites').onclick = () => {
+      selected = [...new Set([...selected, ...kit.machines.filter(m => favorites.has(m.id)).map(m => m.id)])];
+      selectedExtensions = core.extensionSelection(kit, [...new Set([...selectedExtensions,
+        ...(kit.extensions ?? []).filter(e => favorites.has(e.id)).map(e => e.id)])]);
+      if (favorites.has('setting:grayscale') && !$('grayscale-graphics').checked) { $('grayscale-graphics').checked = true; $('grayscale-graphics').onchange(); }
+      refreshSelection();
+    };
+    // Fresh install walks through getting the OS file; Begin install goes straight to choosing it.
+    const startInstall = atFiles => { startAtFiles = atFiles; installFromCatalog = pickedInCatalog = true; navigate(1); ready(); };
+    $('path-install').onclick = () => startInstall(false);
+    $('browse-install').onclick = () => startInstall(false);
+    $('path-direct').onclick = () => startInstall(true);
+    $('install-change').onclick = () => { catalogLanding = true; acknowledged = false; openPreviewLink(); };
+    document.querySelectorAll('[data-browse]').forEach(button => {
+      button.hidden = false;
+      button.onclick = () => { catalogLanding = true; openPreviewLink(); };
+    });
   }
   window.addEventListener('hashchange', openPreviewLink);
   openPreviewLink();
@@ -220,10 +333,13 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       if (current !== ticket || !isCurrent()) return false;
       stock = recovered.stock;
       if (recovered.selected) {
-        selected = recovered.selected; selectedExtensions = recovered.extensions ?? [];
+        // Machines chosen in the catalog before the OS step stay chosen.
+        const installed = kit.machines.filter(m => recovered.selected.includes(m.id)).map(m => m.name);
+        if (!pickedInCatalog) selected = recovered.selected;
+        if (!pickedInCatalog) selectedExtensions = recovered.extensions ?? [];
         renderMachines(); renderExtensions(); recalculate();
-        $('firmware-result').textContent = '✓ open-xy OS with ' +
-          selectionNames().join(' + ');
+        $('firmware-result').textContent = pickedInCatalog ? '✓ open-xy OS with ' + installed.join(' + ') +
+          ' · keeping the machines you chose' : '✓ open-xy OS with ' + selectionNames().join(' + ');
       } else if (recovered.earlier) {
         $('firmware-result').textContent = '✓ OP–XY OS 1.2.1 recovered from an earlier open-xy OS · choose your machines and extensions again';
       } else $('firmware-result').textContent = '✓ OP–XY OS 1.2.1 verified · ' + file.name;
@@ -303,6 +419,7 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     const ticket = ++previewRevision;
     inspected = id; const m = kit.machines.find(x => x.id === id);
     describeMachine($('machine-summary'), m);
+    view?.detail(m);
     $('art-preview').replaceChildren();
     $('audition-controls').replaceChildren();
     stopAudio = () => {};
@@ -475,14 +592,17 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
   // Kinds and keywords this kit has: the others are not offered as filters.
   function renderBrowsing() {
     document.querySelectorAll('[data-filter]').forEach(b =>
-      b.hidden = b.dataset.filter !== 'all' && !kit.machines.some(m => m.kind === b.dataset.filter));
-    if (!kit.machines.some(m => m.kind === browsing.kind)) browsing.kind = 'all';
+      b.hidden = b.dataset.filter === 'extension' ? !(view && browseFirst) :
+        b.dataset.filter !== 'all' && !kit.machines.some(m => m.kind === b.dataset.filter));
+    if (browsing.kind !== 'extension' && !kit.machines.some(m => m.kind === browsing.kind)) browsing.kind = 'all';
     const counts = new Map(core.MACHINE_KEYWORDS.map(keyword => [keyword, kit.machines.filter(m => m.keywords?.includes(keyword)).length]));
-    const offered = core.MACHINE_KEYWORDS.filter(keyword => counts.get(keyword));
+    // 'by veff' sits among the keywords, in alphabetical order: the fork's own machines and Linear by Veff.
+    if (view?.isVeff && browseFirst) counts.set(VEFF_KEYWORD, kit.machines.filter(m => view.isVeff(m)).length + (view.builtIn?.().length ?? 0));
+    const offered = [...counts.keys()].filter(keyword => counts.get(keyword)).sort((a, b) => a.localeCompare(b));
     browsing.keywords = browsing.keywords.filter(keyword => offered.includes(keyword));
     $('keyword-filters').hidden = !offered.length;
     $('keyword-filters').replaceChildren(...offered.map(keyword => {
-      const chip = node('button', keyword, 'keyword-filter'); chip.type = 'button'; chip.dataset.keyword = keyword;
+      const chip = node('button', keyword === VEFF_KEYWORD ? 'by Veff' : keyword, 'keyword-filter'); chip.type = 'button'; chip.dataset.keyword = keyword;
       const count = node('span', String(counts.get(keyword)), 'keyword-count'); count.setAttribute('aria-hidden', 'true');
       chip.append(count); chip.setAttribute('aria-label', keyword + ', ' + counts.get(keyword) + (counts.get(keyword) === 1 ? ' machine' : ' machines'));
       chip.onclick = () => {
@@ -497,15 +617,21 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     syncBrowsing();
   }
   function renderMachines() {
+    const veffOnly = browsing.keywords.includes(VEFF_KEYWORD);
+    const keywords = browsing.keywords.filter(k => k !== VEFF_KEYWORD);
     $('machines').style.setProperty('--machine-count', kit.machines.length);
     $('machines').replaceChildren();
     // Each row keeps its collection index, and so its memory-map colour, in any order.
-    const rows = core.browseMachines(kit.machines, {...browsing, favorites: browsing.favoritesOnly ? favorites : null});
+    if (!builderPreview && browsing.kind === 'extension') browsing.kind = 'all';
+    const rows = browsing.kind === 'extension' ? [] :
+      core.browseMachines(kit.machines, {...browsing, keywords, favorites: browsing.favoritesOnly ? favorites : null})
+        .filter(({m}) => !veffOnly || view?.isVeff?.(m));
+    const extensionCards = catalogExtensions();
     const filtered = Boolean(browsing.query.trim() || browsing.kind !== 'all' || browsing.keywords.length || browsing.favoritesOnly);
     const hiddenSelected = selected.filter(id => !rows.some(({m}) => m.id === id)).length;
     $('browse-result').textContent = !filtered ? '' : rows.length + ' of ' + kit.machines.length + ' machines' +
       (hiddenSelected ? ' · ' + hiddenSelected + ' selected not shown' : '');
-    if (!rows.length) {
+    if (!rows.length && !extensionCards.length) {
       const empty = node('p', browsing.favoritesOnly && !favorites.size ? 'No favorites yet. Star a machine to keep it here.'
         : 'No machines match.', 'machine-empty');
       const clear = node('button', 'Clear filters', 'text-button'); clear.type = 'button';
@@ -532,8 +658,14 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       meta.append(memory);
       const originLabel = {bundled: 'Core', official: 'Core', catalog: 'Community', personal: 'Yours'}[m.origin];
       meta.append(node('span', originLabel, 'machine-origin'));
-      button.append(meta); button.onclick = () => inspect(m.id);
+      button.append(meta);
+      // A catalog card toggles its selection; only its title (catalog view) opens its page.
+      button.onclick = event => {
+        if (!view || event.target.closest('.machine-name')) { inspect(m.id); return; }
+        input.checked = !input.checked; input.onchange();
+      };
       input.onchange = () => {
+        if (builderPreview) pickedInCatalog = true;
         selected = input.checked ? [...selected, m.id] : selected.filter(id => id !== m.id);
         row.classList.toggle('selected', input.checked); invalidate(); recalculate();
       };
@@ -551,7 +683,98 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       showFavorite();
       star.onclick = () => { toggleFavorite(m.id); showFavorite(); };
       row.append(label, glyph, button, star); $('machines').append(row);
+      view?.card(row, m, button);
+      if (isNew(m.id)) { row.dataset.new = 'true'; button.querySelector('.card-tags')?.prepend(node('span', 'New', 'new-badge')); }
     });
+    for (const card of extensionCards) $('machines').append(card());
+  }
+  // In the catalog an extension is a card like a machine's, listed under All and Extensions;
+  // searching matches its name and description. Keyword and favorite filters list machines only.
+  function catalogExtensions() {
+    const veffOnly = browsing.keywords.includes(VEFF_KEYWORD);
+    if (!view || !builderPreview || !['all', 'extension'].includes(browsing.kind) ||
+        browsing.keywords.some(k => k !== VEFF_KEYWORD)) return [];
+    const query = browsing.query.trim().toLowerCase();
+    const matches = (...texts) => !query || texts.some(t => (t ?? '').toLowerCase().includes(query));
+    const starred = id => !browsing.favoritesOnly || favorites.has(id);
+    const entries = (kit.extensions ?? []).filter(e => matches(e.name, e.description) && starred(e.id));
+    // Built into every firmware here: always included, never deselectable.
+    const builtIn = (view.builtIn?.() ?? []).filter(f => matches(f.name, f.summary) && starred('feature:' + f.name)).map(f => () =>
+      extensionCard(f.name, f.summary, ['Extension', 'Always included'], true, null, () => {}, {
+        locked: 'The whole firmware is built on ' + f.name + ': every build here includes it, so it cannot be deselected.',
+        screen: f.screen, favorite: 'feature:' + f.name, guide: f.guide}));
+    if (veffOnly) return builtIn;
+    const cards = [...builtIn, ...entries.map(extension => () => {
+      const included = selectedExtensions.includes(extension.id);
+      const others = selectedExtensions.some(id => id !== extension.id);
+      const ownBytes = kit.objects.filter(o => o.extension === extension.id || (!others && o.service === 'extensions'))
+        .flatMap(o => o.sections.filter(s => s.group)).reduce((total, s) => total + s.size, 0);
+      const conflict = (kit.extensions ?? []).find(e => e.id !== extension.id && selectedExtensions.includes(e.id) &&
+        core.sharedClaim([e, extension]));
+      const origin = {official: 'Core', catalog: 'Community', personal: 'Yours'}[extension.origin];
+      return extensionCard(extension.name, extension.description, ['Extension', kib(ownBytes), origin], included,
+        conflict && !included ? 'Uses ' + core.claimLabel([conflict, extension], core.sharedClaim([conflict, extension])) +
+          ', like ' + conflict.name + '. Deselect it first.' : null,
+        include => {
+          pickedInCatalog = true;
+          selectedExtensions = core.extensionSelection(kit, include ? [...selectedExtensions, extension.id]
+            : selectedExtensions.filter(id => id !== extension.id));
+          invalidate(); renderExtensions(); renderMachines(); recalculate();
+        }, {id: extension.id, favorite: extension.id});
+    })];
+    if (matches('Grayscale machine graphics', $('graphics-note').textContent) && starred('setting:grayscale'))
+      cards.push(() => extensionCard('Grayscale machine graphics', $('graphics-note').textContent,
+        ['Extension', 'Builder setting'], $('grayscale-graphics').checked, null, include => {
+          $('grayscale-graphics').checked = include; $('grayscale-graphics').onchange(); renderMachines();
+        }, {favorite: 'setting:grayscale'}));
+    return cards;
+  }
+  function extensionCard(name, description, facts, included, blocked, toggle, {locked = null, screen: art = null, id = null, favorite = null, guide = false} = {}) {
+    const row = node('article', undefined, 'machine card' + (included ? ' selected' : ''));
+    row.dataset.kind = 'extension';
+    if (locked) { row.dataset.locked = 'true'; row.title = locked; }
+    row.style.setProperty('--machine', 'var(--machine-2)');
+    const label = node('label'), input = node('input'); input.type = 'checkbox'; input.checked = included;
+    input.disabled = !!(blocked || locked); input.setAttribute('aria-label', 'Include ' + name); label.append(input);
+    input.onchange = () => toggle(input.checked);
+    const button = node('button'); button.type = 'button';
+    const screen = node('span', undefined, 'card-screen'); screen.setAttribute('aria-hidden', 'true');
+    if (art) { const image = node('img'); image.alt = ''; image.src = art; image.decoding = 'async'; screen.append(image); screen.dataset.art = 'true'; }
+    else { const glyph = node('span', undefined, 'card-glyph'); glyph.append(visuals.icon('settings')); screen.append(glyph); }
+    const name_ = node('span', name, 'machine-name');
+    if (locked) name_.append(' ', node('span', 'by Veff', 'machine-author'));
+    const tags = node('span', undefined, 'card-tags'); tags.append(node('span', 'Extension', 'card-kind'));
+    if (id && isNew(id)) tags.prepend(node('span', 'New', 'new-badge'));
+    if (locked) tags.append(node('span', 'by Veff', 'veff-badge'));
+    const meta = node('span', undefined, 'machine-meta');
+    for (const fact of facts) meta.append(node('span', fact));
+    button.append(screen, name_, tags, node('span', description, 'machine-desc'), meta);
+    if (blocked) button.append(node('span', blocked, 'card-keywords'));
+    if (locked) { button.append(node('span', 'Built into every firmware', 'card-keywords')); button.title = locked; label.title = locked; }
+    if (locked && guide) {
+      const more = node('a', 'Read more →', 'card-more'); more.href = '#/linear';
+      more.onclick = event => { event.preventDefault(); location.hash = '#/linear'; };
+      row.append(more); row.dataset.guide = 'linear';
+    }
+    button.setAttribute('aria-label', name + ', extension. ' + (locked ? locked : (included ? 'Remove from' : 'Add to') + ' the install'));
+    // A locked card (Linear by Veff) cannot be toggled: anywhere on it opens its guide.
+    button.onclick = () => { if (locked && guide) location.hash = '#/linear'; else if (!input.disabled) toggle(!included); };
+    row.append(label, button);
+    if (favorite) {
+      const star = node('button', undefined, 'machine-favorite'); star.type = 'button';
+      star.setAttribute('aria-label', 'Favorite ' + name);
+      const show = () => { star.textContent = favorites.has(favorite) ? '★' : '☆'; star.setAttribute('aria-pressed', String(favorites.has(favorite))); };
+      show(); star.onclick = () => { toggleFavorite(favorite); show(); };
+      row.append(star);
+    }
+    return row;
+  }
+  // Selecting or deselecting one machine from outside its row (the catalog's detail view).
+  function chooseMachine(id, include) {
+    if (include === selected.includes(id)) return;
+    if (builderPreview) pickedInCatalog = true;
+    selected = include ? [...selected, id] : selected.filter(other => other !== id);
+    invalidate(); renderMachines(); recalculate();
   }
   function selectionNames() {
     return [...kit.machines.filter(m => selected.includes(m.id)),
@@ -576,7 +799,7 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       const meta = node('span', undefined, 'machine-meta');
       meta.append(node('span', 'Extension'), node('span', kib(ownBytes), 'machine-memory'),
         node('span', {official: 'Core', catalog: 'Community', personal: 'Yours'}[extension.origin], 'machine-origin'));
-      button.append(node('span', extension.name, 'machine-name'), meta);
+      button.append(node('span', extension.name, 'machine-name'), node('span', extension.description ?? '', 'extension-desc'), meta);
       button.onclick = () => inspectExtension(extension.id);
       const conflict = entries.find(e => e.id !== extension.id && selectedExtensions.includes(e.id) &&
         core.sharedClaim([e, extension]));
@@ -609,9 +832,31 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     $('extension-note').hidden = !extension.note;
     document.querySelectorAll('#extensions button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
   }
+  // Too much for the module memory: say so while choosing, once, and grey the install buttons.
+  let overLimit = false, toastTimer;
+  function showLimit() {
+    if (!browseFirst) return;
+    const over = !!kit && selected.length > 0 && !linked;
+    const empty = !!kit && !selected.length;
+    for (const id of ['browse-install', 'path-install', 'path-direct']) if ($(id)) $(id).disabled = over || empty;
+    let note = $('install-limit');
+    if (!note) { note = node('p', '', 'install-limit'); note.id = 'install-limit'; note.setAttribute('role', 'status'); $('selection-capacity').append(note); }
+    const message = 'Too much selected for the OP–XY’s ' + kib(core.moduleBytes(kit.profile)) + ' of machine memory. Deselect some machines or extensions to install.';
+    note.textContent = over ? message : empty ? 'Choose at least one machine to install.' : '';
+    note.hidden = !over && !empty;
+    $('selection-capacity').dataset.over = String(over);
+    if (over && !overLimit) {
+      const toast = $('capacity-toast'); toast.textContent = 'Too much selected — it no longer fits in ' + kib(core.moduleBytes(kit.profile)) + '.';
+      toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
+    }
+    if (!over) $('capacity-toast').hidden = true;
+    overLimit = over;
+  }
   function recalculate() {
     updateOverrideCount();
+    rememberSelection();
     linked = null; $('selection-count').textContent = selected.length + ' selected';
+    view?.selected();
     $('extension-memory').textContent = '';
     $('memory-map').replaceChildren(); $('memory-legend').replaceChildren();
     try {
@@ -620,6 +865,18 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
       const allocations = kit.machines.filter(m => selected.includes(m.id)).map(m => ({name: m.name,
         size: linked.segments.filter(s => s.owner === m.id).reduce((n, s) => n + s.size, 0),
         color: colors[kit.machines.indexOf(m) % colors.length]}));
+      // Linear by Veff (the arranger objects every build here links) and each selected
+      // extension get their own share, instead of disappearing into Shared.
+      const objectBytes = test => kit.objects.filter(test).flatMap(o => o.sections.filter(s => s.group))
+        .reduce((total, s) => total + s.size, 0);
+      if (browseFirst) {
+        const linear = objectBytes(o => o.owner === null && /^sdk\/(arranger_|module_events\.o$)/.test(o.name));
+        if (linear) allocations.push({name: 'Linear by Veff', size: linear, color: 'var(--linear-share)'});
+        for (const extension of (kit.extensions ?? []).filter(e => selectedExtensions.includes(e.id))) {
+          const size = objectBytes(o => o.extension === extension.id);
+          if (size) allocations.push({name: extension.name, size, color: 'var(--extension-share)'});
+        }
+      }
       allocations.push({name: 'Shared', size: linked.sizes.allocated - allocations.reduce((n, a) => n + a.size, 0), color: 'var(--shared)'},
         {name: 'Available', size: linked.sizes.available, color: 'var(--paper)'}, {name: 'System', size: kit.profile.table_bytes, color: 'var(--tables)'});
       for (const a of allocations) {
@@ -635,6 +892,7 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
         'Available': kib(linked.sizes.available)});
       status();
     } catch (error) { $('room-value').textContent = 'Selection cannot be built'; $('extension-memory').textContent = error.message; fail(error); }
+    showLimit();
     ready();
   }
   async function build() {
@@ -668,7 +926,7 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     } catch (error) { if (ticket === revision) fail(error); } finally { ready(); }
   }
   document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => navigate(Number(b.dataset.step)));
-  $('choose').onclick = () => { navigate(2); recalculate(); };
+  $('choose').onclick = () => { if (installFromCatalog) build(); else { navigate(2); recalculate(); } };
   const graphicsInput = $('grayscale-graphics');
   graphicsInput.checked = false;
   graphicsInput.onchange = () => {
@@ -736,6 +994,7 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
   function choosePreset(preset) {
     const {selected: chosen, missing} = core.applyPreset(kit, preset);
     selected = chosen;
+    if (builderPreview) pickedInCatalog = true;
     invalidate(); renderMachines(); recalculate();
     $('machine-presets').open = false;
     status('Preset “' + preset.name + '”: ' + chosen.length + (chosen.length === 1 ? ' machine' : ' machines') + ' selected.' +
@@ -789,8 +1048,21 @@ export async function createBuilder({core = Core, wizardApi = Wizard, retained =
     invalidate(); stock = null; kit = next;
     // A tap opens the memory breakdown on screens without hover.
     $('builder-version').textContent = 'v' + kit.version;
+    view?.loaded(kit);
     $('capacity-foot').textContent = kib(core.moduleBytes(kit.profile)) + ' for machines; CPU load is not measured';
-    selected = kit.machines.filter(core.chosenByDefault).map(machine => machine.id);
+    selected = kit.machines.filter(m => core.chosenByDefault(m) && (view?.chosenByDefault?.(m) ?? true)).map(machine => machine.id);
+    if (browseFirst) {
+      noteSeen([...kit.machines.map(m => m.id), ...(kit.extensions ?? []).map(e => e.id)]);
+      try {
+        const saved = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? 'null');
+        if (saved && Array.isArray(saved.machines)) {
+          const known = saved.machines.filter(id => kit.machines.some(m => m.id === id));
+          if (known.length) { selected = known; pickedInCatalog = true; }
+          if (Array.isArray(saved.extensions))
+            selectedExtensions = core.extensionSelection(kit, saved.extensions.filter(id => (kit.extensions ?? []).some(e => e.id === id)));
+        }
+      } catch {}
+    }
     try {
       const remembered = JSON.parse(localStorage.getItem(NUMBERS_KEY) ?? 'null');
       if (remembered) numbers = core.readLayout(kit, {format: 'opxy-layout/1', ...remembered}).machines;

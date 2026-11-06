@@ -10,7 +10,7 @@ export const selectArtwork = Graphics.selectArtwork;
 // The init preset's authored settings, shared with tooling.adapters.default_preset
 // (write_builder inlines this same file's content for the offline export).
 import DEFAULT_PRESET_TEMPLATE from '../tooling/default_preset.json' with { type: 'json' };
-export const PROFILE_SHA256 = '85cd55ceb2b3f766f6029595a7f4480517507f53532e5d110b2338c101f52611';
+export const PROFILE_SHA256 = 'aa90faaf891082060503b1fc1c7128240e29d53d17b3551e82f28cd44300bcae';
 export function requireThat(ok, message) { if (!ok) throw new Error(message); }
 const check = requireThat;
 const utf8 = new TextEncoder();
@@ -726,6 +726,20 @@ export function redirect(edit, destination) {
     return words(0xdc00, destination >>> 16, destination & 0xffff, 0, 0);
   }
   check(edit.kind === 'hook' && typeof edit.call === 'boolean', 'Not a hook');
+  check(edit.encoding === undefined || ['pointer', 'absolute_jump'].includes(edit.encoding), 'Unknown hook encoding');
+  if (edit.encoding === 'pointer') {
+    check(edit.length === 4 && Number(edit.address) % 4 === 0 && edit.call === false, 'Invalid pointer hook');
+    const after = new Uint8Array(4);
+    view(after).setUint32(0, destination, true);
+    return after;
+  }
+  if (edit.encoding === 'absolute_jump') {
+    check([8, 10, 12].includes(edit.length) && Number(edit.address) % 2 === 0 && edit.call === false,
+      'Invalid absolute jump hook');
+    const after = new Uint8Array(edit.length);
+    after.set(words(0xdc00, destination >>> 16, destination & 0xffff, 0));
+    return after;
+  }
   if (edit.length === 8 || edit.length === 12) {
     check(edit.call || edit.length === 8, 'Invalid absolute hook policy');
     const after = new Uint8Array(edit.length);
@@ -877,6 +891,17 @@ export async function recoverFirmware(kit, input, layout = null) {
         if (await rebuilds(present, extensions)) return {stock, selected: present, extensions};
       } catch {}  // a guess that cannot link is not this kit's build
     }
+    // Two machines can share their largest code section byte for byte (one author's
+    // related machines), so one absent machine may look present: try the present
+    // machines without each one in turn, one link per machine.
+    for (const absent of present.length > 1 ? present : []) {
+      const selected = present.filter(id => id !== absent);
+      for (const extensions of [guess, ...choices]) {
+        try {
+          if (await rebuilds(selected, extensions)) return {stock, selected, extensions};
+        } catch {}
+      }
+    }
     // Small kits also try every selection: at most 1,023 deterministic links per
     // extension choice, each under a millisecond. Yield between candidates so file
     // changes and navigation remain responsive; the caller discards stale results.
@@ -992,6 +1017,13 @@ export async function buildAssets(kit, selection, catalog, numbers, options = {}
     expected[key] = [...base[key], ...group.map(m => JSON.parse(catalogEntry(m, numbers).trim().replace(/^,/, '')))];
   check(JSON.stringify(JSON.parse(text)) === JSON.stringify(expected), 'Unexpected catalog modification');
   const files = {'content/op1_factory.json': extended};
+  // Linear by Veff's timeline artwork, reviewed by the profile.
+  if (kit.profile.arranger_svg_sha256) {
+    check(typeof kit.arrangerSvg === 'string' &&
+      await sha256(utf8.encode(kit.arrangerSvg)) === kit.profile.arranger_svg_sha256,
+      'Arranger artwork differs from reviewed asset');
+    files['content/display/open-xy-arranger.svg'] = utf8.encode(kit.arrangerSvg);
+  }
   for(const id of extensionSelection(kit,extensionIds)) {
     const filter=processorOf(kit.extensions.find(e => e.id===id));
     if(!filter)continue;

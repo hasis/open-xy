@@ -1,0 +1,74 @@
+{
+  "format": "veff-installer/2",
+  "about": {
+    "name": "Veff",
+    "title": "About Veff",
+    "photo": "data:image/jpeg;base64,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",
+    "photoAlt": "Portrait of Veff",
+    "roles": [
+      "Electronic music producer",
+      "Art director",
+      "UX designer",
+      "iOS developer"
+    ],
+    "bio": [
+      "I’m an electronic music producer first. I make music as [Veff](https://open.spotify.com/artist/23UNzX4bA5gyBVfsEkhcrl) — earlier as [Batme](https://open.spotify.com/artist/4gFF0d85BJ1uBuSKX39F2F) — and I’ve composed music for film.",
+      "The OP–XY is at the centre of how I write. I bought it in the first minute it went on sale; I love teenage engineering’s instruments and own every one of them — even the old IKEA Frekvens speakers and the Playdate. Open-XY Mods by Veff is where the tools I wish it had end up: Linear by Veff first, and machines like Seed, Granular and the Veff effects.",
+      "Today I work as an art director in games.",
+      "Before that I was an iOS developer: I designed and built apps end to end, and my work received Apple Design Awards. I spent many years as a 2D and 3D artist too, and UX design runs through all of it — how something feels to use matters to me as much as how it works."
+    ],
+    "links": {
+      "veffmusic.com": "https://veffmusic.com",
+      "Spotify": "https://open.spotify.com/artist/23UNzX4bA5gyBVfsEkhcrl",
+      "Apple Music": "https://music.apple.com/artist/veff/1726756888",
+      "YouTube": "https://www.youtube.com/@veffmusic"
+    }
+  },
+  "fork": {
+    "name": "Open-XY Mods by Veff",
+    "product": "Open-XY installer",
+    "maintainer": "Veff",
+    "repository": "https://github.com/galfaroth/open-xy"
+  },
+  "upstream": {
+    "name": "Open-XY",
+    "site": "https://open-xy.com",
+    "repository": "https://github.com/etcetc000/open-xy"
+  },
+  "features": [
+    {
+      "id": "linear",
+      "name": "Linear by Veff",
+      "preview": "linear",
+      "summary": "A linear song arranger, built into this installer's firmware.",
+      "help": [
+        "Lay out a song on your OP–XY from start to finish instead of only chaining patterns. It is part of every firmware built here; there is nothing to select."
+      ],
+      "note": "Linear by Veff lives here for now. Once the Open-XY SDK has grown the pieces it needs, we want to bring it to Open-XY properly — not rushed."
+    }
+  ],
+  "machines": {
+    "granular": {
+      "name": "Granular",
+      "summary": "A granular sample engine with its own animated page."
+    },
+    "seedsynth": {
+      "name": "Seed Synth"
+    },
+    "veffchord": {
+      "name": "Chords by Veff"
+    },
+    "formantdist": {
+      "name": "Formant by Veff"
+    },
+    "graindelay": {
+      "name": "Granular Delay by Veff"
+    },
+    "spectralsmear": {
+      "name": "Spectral Smear by Veff"
+    },
+    "transient": {
+      "name": "Transient by Veff"
+    }
+  }
+}
