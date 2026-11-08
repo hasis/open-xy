@@ -89,6 +89,10 @@ void assign_sampler(u32 track, const char* path, u32 frames) {
     stock<void(u32, u32, u32, u32)>(0x8d5acf28)(0x86bd027c, track, 52, 0x3ffffff8);
     stock<void(u32, u32, u32, i32, i32, u32, u32)>(0x8d589b8c)(track, 60, 60, -1, -1, frames, 0);
 }
+// Stock's own test (8c0a43ae): the recorder is busy while armed (1) or
+// recording (2). A finished stock save leaves 4 until the next take, so a
+// nonzero state is not busy.
+bool recorder_busy(u32 editor) { const u32 s = word(editor + 0x34); return s == 1 || s == 2; }
 u32 engine_of(u32 track) { return stock<u32(u32)>(0x8d58781c)(track); }  // 2: stock's sampler
 void punched(u32 value) {
     if (punch || !value || value > 882000u) return;
@@ -145,7 +149,7 @@ u32 sdk_arranger_bounce_request(u32 slot, u32 engine, bool replace) {
     const u32 duration = duration_frames(clip->length, project_bpm_x10());
     if (!duration) return 3;
     editor = stock<u32()>(0x8c0a424c)();
-    if (!editor || word(editor + 0x34)) return 1;
+    if (!editor || recorder_busy(editor)) return 1;
     request = Request{slot, engine, clip->track, clip->start, clip->start + clip->length,
         duration, word(0x840a0524), stock<u32()>(0x8d584224)(), replace};
     return open_session();
@@ -177,7 +181,7 @@ u32 sdk_capture_begin(const capture::Take& take) {
         if (reason) return reason;
     } else if (engine_of(take.track) != 2) return capture::not_sampler;
     editor = stock<u32()>(0x8c0a424c)();
-    if (!editor || word(editor + 0x34)) return capture::busy;
+    if (!editor || recorder_busy(editor)) return capture::busy;
     request = Request{0, 2, take.track, 0, 0, frames, word(0x840a0524), stock<u32()>(0x8d584224)(), false};
     mode = 1; take_source = take.source; take_offset = take.offset; punch = 0; linear = timeline;
     linear_start = take.start * 20u; linear_length = take.length * 20u;
