@@ -101,7 +101,9 @@ def extension_at(folder):
         require(not artwork.is_absolute() and '..' not in artwork.parts and
                 re.fullmatch(r'[a-z][a-z0-9_]*\.svg', artwork.name) and
                 (root / artwork).resolve().is_relative_to(root), f'{name}: invalid master processor artwork path')
-        from .definitions import validate_definition
+        from .definitions import STOCK_SCREENS, validate_definition
+        require(artwork.stem not in STOCK_SCREENS,
+                f'{name}: master processor artwork {artwork.name} replaces the stock screen of that name; rename it')
         definition=validate_definition(document(root/'definition.json'),'master')
         require(definition['id']==name, 'Master definition ID differs from extension ID')
         require((root/'display.h').is_file() and (root/'display.cpp').is_file(), 'Master processor needs shared display.h/display.cpp')

@@ -26,6 +26,16 @@ def identifier(value):
 STOCK_TYPES = frozenset({'sampler', 'drum', 'drumline', 'organ', 'epiano', 'prism', 'hardsync', 'dissolve', 'axis',
                          'wavetable', 'simple', 'midi', 'multisampler',
                          'delay', 'reverb', 'chorus', 'phaser', 'dist', 'lofi', 'arpeggio', 'hold', 'maestro'})
+# Screens stock firmware 1.2.1 loads from content/display by name (its os.ldr strings). A
+# machine or master processor installing one of these replaces it, and the stock page that
+# opens it fails on a missing element (Tape's tape.svg crashed the stock recorder).
+STOCK_SCREENS = frozenset('''adsr arpeggio aux_track auxlfo bar battery_low chord clock com cv dbox dbox_t2
+    delay delete_popup device_icons device_popup devices dissolve drum2 duallfo dynaenv ep eq external_midi
+    filter fmstrings fmstrings2 font_test fx_filter fx_send generic_fx2 generic_synth group_popup hardsync hold
+    in legal magic master master_dist mixer monitor octave off_popup organ pattern pitchbend playmode
+    power_popup prefs prefs_generic prefs_left_menu presetbrowser prism project punch_popup reroutelfo reverb
+    rndlfo routing sample_editor sample_slicer sampler save sidechainlfo singlelfo slinky songmode step_popup
+    tape tbuttons tempo tuning_editor usb_audio wavetable xy_palette'''.split())
 # Symbol namespaces the SDK and firmware glue use; a machine's name prefixes its symbols.
 RESERVED_PREFIXES = ('extensions', 'sdk', 'kit', 'stock', 'local')
 # A machine's name is also its C++ namespace.
@@ -42,6 +52,7 @@ def stock_name(value):
     require(isinstance(value, str) and re.fullmatch(r'[a-z][a-z0-9_]{0,14}', value),
             'Machine names are a lowercase letter, then letters, digits or _, at most 15 characters')
     require(value not in STOCK_TYPES, 'Machine name is a stock engine or effect type: ' + value)
+    require(value not in STOCK_SCREENS, 'Machine name is a stock screen file: ' + value)
     require(value not in CXX_KEYWORDS, 'Machine name is a C++ keyword or SDK namespace: ' + value)
     require(not any(value == p or value.startswith(p + '_') for p in RESERVED_PREFIXES),
             'Machine name uses a reserved symbol prefix: ' + value)
