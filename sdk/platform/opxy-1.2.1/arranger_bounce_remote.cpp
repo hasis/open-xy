@@ -211,7 +211,7 @@ void sdk_arranger_bounce_trim(u32 job) {
     // Match the owned queued save; ordinary sample recording keeps auto-trim.
     if (job && owned && stopped && saving && !writer_done &&
         word(job + 0x20) == expected_frames && byte(job + 0x24) == 60 &&
-        byte(job + 0x25) == 1) {
+        byte(job + 0x25) == (channels() == 2 ? 1u : 0u)) {  // +25: stereo (a mono input take is 0)
         const u32 size = word(job + 0x14), capacity = word(job + 0x18);
         if (size && size <= 96 && capacity >= size) {
             const char* path = at<const char>(capacity >= 16 ? word(job + 4) : job + 4);

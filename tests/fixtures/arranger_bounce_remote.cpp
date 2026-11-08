@@ -298,6 +298,9 @@ int main() {
     require(fake_word(0x1020)==8000,"wrong queued key retains native behavior");
     setup_job(path,8128);put_byte(0x1025,0);sdk_arranger_bounce_trim(0x1000);
     require(fake_word(0x1020)==8000,"non-bounce mono job retains native behavior");
+    put_byte(test::recorder + 0x27, 0); setup_job(path,8128); put_byte(0x1025,0); sdk_arranger_bounce_trim(0x1000);
+    require(fake_word(0x1020)==8128,"a mono recorder's own mono job keeps its rests");
+    put_byte(test::recorder + 0x27, 1);
     sdk_arranger_bounce_write(path, 2, 44100, recorder_memory, 16384, 0, 60);
     sdk_arranger_bounce_remote_saved(8192);
     sdk_arranger_bounce_remote_poll();
