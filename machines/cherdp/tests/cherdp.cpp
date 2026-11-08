@@ -157,6 +157,21 @@ void left_keys_follow_the_keyboard_octave() {
     require(r.on(C4) && r.has(C4 + 3));
     require(r.on(Minor) && r.plan.count > 0);              // played where the left octave used to be: a root now
 }
+void a_release_strikes_again_the_tones_another_root_shares() {
+    Rig r; Update u = {};
+    r.on(C4);                       // C E G
+    r.on(C4 + 7);                   // G B D, sharing the G with the C chord
+    const Plan a = r.plan;
+    require(!r.update(u));          // nothing pending while both are held
+    r.off(C4 + 7);
+    require(r.update(u) && u.root == C4 && u.mode == Replace && u.plan.count == 3 && u.plan.tones[0].delay == 0);
+    require(!r.update(u));          // once
+    r.on(C4 + 7); r.off(C4);        // the other way round
+    require(r.update(u) && u.root == C4 + 7 && std::memcmp(&u.plan.tones, &a.tones, sizeof(Tone) * a.count) == 0);
+    r.off(C4 + 7);
+    r.on(C4); r.on(C4 + 1); r.off(C4 + 1);   // C#: C# F G#, no tone shared with C E G
+    require(!r.update(u));
+}
 void held_chords_follow_modifiers_and_controls() {
     Rig r; Update u = {};
     require(!r.update(u));                                  // nothing held, nothing to rebuild
@@ -285,7 +300,7 @@ void every_header_value_fits_its_column() {
 int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
     notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
-    roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
+    roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); a_release_strikes_again_the_tones_another_root_shares(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
     spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it(); lead_plays_single_scale_notes(); comp_strikes_again_on_the_beat(); every_header_value_fits_its_column();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }

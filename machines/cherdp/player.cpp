@@ -26,6 +26,8 @@ struct Root {
     u8 dirty;                      // the left keys changed since
     u8 descending;                 // this chord strums from the top (alternate flips it per new root; a rebuild keeps it)
     u32 step;                      // comp: the sixteenth of the song this root last looked at, none when stopped
+    u8 count, pitch[opxy::player::max_tones];   // the tones it sounds
+    u8 resound;                    // another root's release stopped one of those tones: strike them again
 };
 
 struct State {
@@ -179,6 +181,16 @@ void show(State& state, const Built& b, u32 note) {
     state.root_class = static_cast<u8>(note % 12);
     state.name = static_cast<u8>(b.chord.name);
 }
+void remember(Root& root, const Plan& plan) {
+    root.count = static_cast<u8>(plan.count);
+    for (u32 i = 0; i < plan.count; ++i) root.pitch[i] = plan.tones[i].pitch;
+}
+bool share_pitch(const Root& a, const Root& b) {
+    for (u32 i = 0; i < a.count; ++i)
+        for (u32 j = 0; j < b.count; ++j)
+            if (a.pitch[i] == b.pitch[j]) return true;
+    return false;
+}
 void modifiers_changed(State& state) {
     for (Root& root : state.roots) if (root.note) root.dirty = 1;
 }
@@ -219,6 +231,8 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     slot->modifiers = modifiers_of(state);
     slot->dirty = 0;
     slot->step = step_now(controls.transport);
+    slot->resound = 0;
+    remember(*slot, plan);
     if (b.lead) { state.shown = 0; return true; }   // a lead note is no chord: the page keeps the notes lit, with no name
     state.has_previous = 1;
     state.previous_root = static_cast<u8>(root_class);
@@ -241,7 +255,13 @@ bool release(State& state, u32 note) {
             modifiers_changed(state);
             return true;
         }
-    for (Root& root : state.roots) if (root.note == note + 1) root = Root{};
+    for (Root& root : state.roots) {
+        if (root.note != note + 1) continue;
+        const Root gone = root;
+        root = Root{};
+        // Stock stops the released pitches outright, so a held root sharing one is struck again on the next update.
+        for (Root& other : state.roots) if (other.note && share_pitch(other, gone)) other.resound = 1;
+    }
     return false;   // a root: stock releases its chord
 }
 
@@ -252,6 +272,16 @@ bool update(State& state, const Controls& controls, opxy::player::Update& change
     const u32 spread = voicing_of(controls);
     for (Root& root : state.roots) {
         if (!root.note) continue;
+        if (root.resound && !root.dirty) {   // the same tones at once, no strum: only the ones cut need to come back
+            root.resound = 0;
+            change.root = root.note - 1u;
+            change.mode = opxy::player::Replace;
+            change.plan.count = root.count;
+            for (u32 i = 0; i < root.count; ++i) change.plan.tones[i] = {root.pitch[i], root.velocity, 0};
+            if (root.count) return true;
+            continue;
+        }
+        root.resound = 0;   // a rebuild below strikes the whole chord anyway
         const bool same = root.key == now.key && root.scale == now.scale && root.flow == now.flow && root.spread == spread;
         u32 velocity = root.velocity;
         if (same && !root.dirty) {
@@ -273,6 +303,7 @@ bool update(State& state, const Controls& controls, opxy::player::Update& change
         root.spread = static_cast<u8>(spread);
         root.modifiers = modifiers_of(state);
         if (!change.plan.count) continue;
+        remember(root, change.plan);
         if (!b.lead && state.shown && state.root_class == note % 12) show(state, b, note);
         return true;
     }
