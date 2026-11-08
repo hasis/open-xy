@@ -40,7 +40,7 @@ u32 state, editor, previous_key, previous_native_state, previous_native_frames, 
 volatile bool prepare_sent, stop_sent, release_sent, saving;
 volatile u32 diagnostic_polls, diagnostic_dispatches, diagnostic_captures;
 u32 diagnostic_timeout;
-volatile u32 failure_reason;
+volatile u32 failure_reason, remote_error;
 // Capture: the client, its take, the slave's punch-in frame plus one, and the
 // Linear placement in timeline ticks (20 per 96th).
 u32 mode, take_source, stock_start, punch, linear_start, linear_length, capture_state, capture_failure;
@@ -110,7 +110,7 @@ u32 open_session() {
     finish_requested = finish_ack = released = 0;
     writer_done = writer_ok = writer_frames = writer_path_hash = save_complete = saved_frames = 0;
     prepare_sent = stop_sent = release_sent = saving = false;
-    failure_reason = 0; finish_result = 0; state = 1; started_ms = now_ms();
+    failure_reason = remote_error = 0; finish_result = 0; state = 1; started_ms = now_ms();
     store_word(editor + 0x38, 60);
     stock<void(u32, u32)>(0x8c0a46b4)(editor, 1);
     barrier(); active = 1;
@@ -162,8 +162,8 @@ opxy::Transport sdk_capture_transport() {
     return transport;
 }
 capture::Report sdk_capture_report() {
-    if (mode) return capture::Report{state, failure_reason};
-    return capture::Report{capture_state, capture_failure};
+    if (mode) return capture::Report{state, failure_reason, diagnostic_flags(), diagnostic_captures, remote_error};
+    return capture::Report{capture_state, capture_failure, 0, 0, 0};
 }
 u32 sdk_capture_begin(const capture::Take& take) {
     if (active || byte(0x860c6adc + 0x305f) || byte(0x860c6adc + 0x3060)) return capture::busy;
@@ -234,6 +234,7 @@ void sdk_arranger_bounce_receive(const wire::Message* message) {
         barrier(); released = 1; break;
     case wire::Error:
         if (!prepare_sent) return;
+        remote_error = message->args[0];
         // The slave's Late (6) is a capture's; every other recorder error is transport.
         fail_reason(saving ? 3 : mode && message->args[0] == 6 ? capture::late : 1); barrier(); cancelled = 2; break;
     default: break;

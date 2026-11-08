@@ -22,7 +22,7 @@ u32 start_tick, last_tick;
 const u32 kLead = 96;  // start the recorder one beat before the take
 volatile u32 saving, writer_done, writer_ok, writer_frames, writer_hash, save_complete;
 u32 last_cookie, rejected_cookie, released_cookie, previous_source, previous_enabled, previous_threshold;
-u32 started_ms, saving_ms, reported_frames, reported_error, expected_frames;
+u32 stage_ms, started_ms, saving_ms, reported_frames, reported_error, expected_frames;
 bool ready_sent, stop_sent, result_sent, release_pending;
 char expected_path[97];
 
@@ -272,6 +272,17 @@ void sdk_arranger_bounce_remote_poll() {
     if (capture_error) {
         stop_capture();
         if (!reported_error) { reported_error = capture_error; emit(wire::Error, capture_error, frames, captures); }
+    }
+    // Diagnostics: until the take rolls, a quarter-second Progress with no
+    // frames carries the recorder side's stage in its block count:
+    // bit 31 marks it, 0 waiting, 1 playing, 2 recorder enabled, 3 capture
+    // pointer set, 4-7 error, 8-19 the start's distance in 96ths + 2048.
+    if (!ready_sent && !stopped && remote_now() - stage_ms >= 250u) {
+        stage_ms = remote_now();
+        const i32 ahead = static_cast<i32>(start_tick - word(kTicks96));
+        const u32 distance = static_cast<u32>((ahead < -2048 ? -2048 : ahead > 2047 ? 2047 : ahead) + 2048);
+        emit(wire::Progress, 0, 0x80000000u | (waiting ? 1u : 0u) | ((byte(kPlaying) || byte(kPlaying + 1)) ? 2u : 0u) |
+            (byte(recorder + 0x25) ? 4u : 0u) | (word(0x842e2a18) ? 8u : 0u) | ((capture_error & 15u) << 4) | (distance << 8), 0);
     }
     if (!stopped && frames >= 64) {
         if (!ready_sent) { ready_sent = true; reported_frames = frames; emit(wire::Ready, frames, captures, mark_word()); }

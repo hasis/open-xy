@@ -40,7 +40,9 @@ struct Take {
     u32 length;  // 96ths
     i32 offset;  // frames added to the punch-in: latency calibration, -2205..2205
 };
-struct Report { u32 status, failure; };
+// flags, remote and error are diagnostics for a device test: the session's
+// progress bits, the recorder side's last word, and its last error code.
+struct Report { u32 status, failure, flags, remote, error; };
 
 // begin returns 0 when the take is armed, else a Failure; end stops a take
 // early keeping its first `length` 96ths (0 cancels). The SDK refuses both
