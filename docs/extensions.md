@@ -71,7 +71,7 @@ filters to that track for it.
 | Kind | What | Here |
 | --- | --- | --- |
 | Events | Something happened | The `Hooks` callbacks |
-| Actions | Change something through stock | `Actions::insert_notes`, `Actions::replace_notes`, `Actions::notify` |
+| Actions | Change something through stock | `Actions::insert_notes`, `Actions::replace_notes`, `Actions::notify`; for master processors, `capture::Actions` |
 | Surfaces | Add to the screen | None for extensions yet: menu rows, pages, overlays |
 | Saved state | Data kept with a project | None for extensions yet |
 
@@ -130,6 +130,11 @@ SDK's claims and actions. Each extension's `extension.json` lists those it uses.
 
   Calls outside the callback, with a stale context, or a second write or
   popup in one callback are refused.
+- **A processor action** (`"grant": "master_processor"` in the registry) needs
+  no claim: the master processor host grants it in the declaring extension's
+  processor `control` callback. `capture_sample` unlocks `capture::Actions`:
+  record a take punched in on the song position, write it as a sample and
+  assign it to a track ([master processors](master-filter.md#capture-to-sample)).
 
 Observers cannot transform notes or suppress stock input.
 
@@ -168,7 +173,9 @@ runtime and leaves every one of its stock call sites unchanged.
 A [master-processor extension](master-filter.md) supplies a stereo audio transform
 and an authored panel through the SDK's shared master-processor capability, with one active processor at a time.
 It uses the stock selector and the project companion service; it does not
-intercept the controller recording events listed above.
+intercept the controller recording events listed above. Its optional
+`transport` (audio) and `control` (GUI tick) callbacks give it the transport,
+and `control` the processor actions.
 
 ## Change the SDK for an extension
 

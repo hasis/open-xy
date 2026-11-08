@@ -144,5 +144,24 @@ int main() {
         publish_model = arranger::Model(); return false;
     },[](){return false;}) && !publish_model.clip(bounce_source),
         "generation change keeps newly restored project instead of stale rollback");
+    // A capture's take: its own lane (lane 0 and 7 included), at the punch-in's
+    // timeline bar, never replacing what is there.
+    arranger::Model takes, placed; arranger::Clip take_clip; u32 take_steps = 0, take_scale = 0;
+    require(takes.insert(arranger::Clip{4,0,7680,7680,0,7680}) >= 0, "existing clip");
+    require(arranger_take_layout(takes,0,0,30720,1,false,placed,take_clip,take_steps,take_scale) &&
+        take_clip.track == 0 && take_clip.start == 0 && take_clip.length == 30720 && take_steps == 64 && take_scale == 3,
+        "four bars on lane 0 at bar one");
+    require(arranger_take_layout(takes,7,7680,7680,1,false,placed,take_clip,take_steps,take_scale) &&
+        take_clip.track == 7, "the last lane takes its own capture");
+    require(!arranger_take_layout(takes,4,0,7681,1,false,placed,take_clip,take_steps,take_scale) &&
+        !arranger_take_layout(takes,4,15359,7680,1,false,placed,take_clip,take_steps,take_scale),
+        "a take overlapping a clip on its lane is refused");
+    require(arranger_take_layout(takes,4,15360,7680,1,false,placed,take_clip,take_steps,take_scale) &&
+        arranger_take_layout(takes,4,0,7680,1,false,placed,take_clip,take_steps,take_scale),
+        "takes touching a clip fit");
+    require(!arranger_take_layout(takes,8,0,7680,1,false,placed,take_clip,take_steps,take_scale) &&
+        !arranger_take_layout(takes,0,0,0,1,false,placed,take_clip,take_steps,take_scale) &&
+        !arranger_take_layout(takes,0,0xffffff00u,7680,1,false,placed,take_clip,take_steps,take_scale),
+        "invalid lane, empty take and overflowing end refused");
     return 0;
 }

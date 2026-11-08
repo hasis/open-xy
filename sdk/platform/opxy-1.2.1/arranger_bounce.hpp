@@ -1,6 +1,8 @@
 #pragma once
 #include <opxy/types.hpp>
 #include "arranger_bounce_wire.hpp"
+#include <opxy/capture.hpp>
+#include <opxy/transport.hpp>
 struct ArrangerBounceDiagnostic {
     opxy::u32 polls, dispatches, captures, flags, timeout_flags;
 };
@@ -33,3 +35,11 @@ opxy::u32 sdk_arranger_bounce_write(const char* path, opxy::u32 channels, opxy::
     const void* pcm, opxy::u32 samples, opxy::u32 format, opxy::i32 key)
     __asm__("sdk_arranger_bounce_write");
 }
+// Capture, the session's second client (GUI role). Poll it with the bounce.
+opxy::Transport sdk_capture_transport() __asm__("sdk_capture_transport");
+opxy::capture::Report sdk_capture_report() __asm__("sdk_capture_report");
+opxy::u32 sdk_capture_begin(const opxy::capture::Take& take) __asm__("sdk_capture_begin");
+void sdk_capture_end(opxy::u32 length) __asm__("sdk_capture_end");
+const opxy::capture::Actions* sdk_capture_actions() __asm__("sdk_capture_actions");
+// The latest session (and the bounce status above) belongs to a capture.
+bool sdk_capture_owned() __asm__("sdk_capture_owned");

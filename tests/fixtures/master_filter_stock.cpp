@@ -166,9 +166,19 @@ static u32 project() {
 static void dirty() {
     ++dirty_marks;
 }
+// The audio clock a processor's transport callback reads: 120.0 BPM, tick 777, playing.
+static u32 audio_bpm_bits = 0x42f00000u, song_ticks = 777, play_bytes = 1;
 namespace opxy { namespace platform {
 Address host_stock_address(Address a) {
     switch (a) {
+    case kAudioBpm:
+        return reinterpret_cast<Address>(&audio_bpm_bits);
+    case kTicks96:
+        return reinterpret_cast<Address>(&song_ticks);
+    case kPlaying:
+        return reinterpret_cast<Address>(&play_bytes);
+    case kPlaying + 1:
+        return reinterpret_cast<Address>(&play_bytes) + 1;
     case 0x8d585ee8:
         return reinterpret_cast<Address>(&dirty);
     case kScreen:
@@ -239,14 +249,24 @@ void process_probe(u32 which,i32* left,i32* right) {
 void process_audio(i32* left,i32* right){process_probe(0,left,right);}
 void process_second(i32* left,i32* right){process_probe(1,left,right);}
 const master::Processor probe_processor={"probe filter",reset_audio,prepare_audio,process_audio};
-const master::Processor second_processor={"probe second",reset_second,prepare_second,process_second};
+// The second probe takes the optional transport (audio) and control (GUI) callbacks.
+u32 transports, transport_order_error, controls, fresh_controls, control_begin;
+Transport last_transport;
+i32 controlled_value;
+void transport_second(const Transport& t){++transports;last_transport=t;if(transports!=audio_prepares[1]+1)++transport_order_error;}
+void control_second(const master::Control& c,const capture::Actions& actions){
+    ++controls;if(c.fresh)++fresh_controls;controlled_value=c.parameters[0];
+    const capture::Take take={0,0,0,0,0};control_begin=actions.begin(take);
+}
+const master::Processor second_processor={"probe second",reset_second,prepare_second,process_second,transport_second,control_second};
+bool second_capture=true;
 u32 parameter_count=1;
 u32 processor_count(){return 2;}
 Registration registration(u32 type){
     static const Parameter p[]={{"sweep","filter",0x40000000,0,0},{"gain","gain",100,1,0},{"mix","mix",200,2,0},{"mode","mode",0,3,3},{"alternate","alt",300,0,0}};
     static const Parameter second[]={{"depth","depth",1234,0,0},{"speed","speed",4321,1,0}};
     if(type==1)return {"probe",&probe_processor,p,parameter_count,nullptr};
-    if(type==2)return {"second",&second_processor,second,2,nullptr};
+    if(type==2)return {"second",&second_processor,second,2,nullptr,second_capture};
     return {};
 }
 }}} // namespace opxy::platform::master_filter
@@ -464,5 +484,27 @@ int main() {
     require(audio_processes[0]==inactive_a && audio_processes[1]==inactive_b,"EQ stops all extension processing after transition");
     choose(2);blocks(1,0);
     require(!retained[1] && l[63]==0,"Reselection cannot replay old audio");
+    require(transports && transports==audio_prepares[1] && !transport_order_error &&
+            last_transport.bpm_x10==1200 && last_transport.ticks96==777 && last_transport.playing,
+            "audio transport reaches a processor before each of its prepares");
+    // GUI control: the selected processor only, fresh after selection or a project, capture granted by registration.
+    struct Granted { static u32 begin(const capture::Take&){return 77;} static void end(u32){} };
+    const capture::Actions granted={Granted::begin,Granted::end};
+    const Transport gui={1200,384,true};const capture::Report idle={0,0};
+    menu.open=false;menu.type=2;menu.values[0]=4321;
+    control(gui,idle,granted);
+    require(controls==1&&fresh_controls==1&&controlled_value==4321&&control_begin==77,"first control call is fresh and granted");
+    control(gui,idle,granted);
+    require(controls==2&&fresh_controls==1,"later calls are not fresh");
+    second_capture=false;control(gui,idle,granted);
+    require(control_begin==capture::invalid,"capture refused without capture_sample");
+    second_capture=true;
+    menu.reset();menu.type=2;control(gui,idle,granted);
+    require(fresh_controls==2,"a project activation makes the next call fresh");
+    menu.open=true;control(gui,idle,granted);menu.open=false;
+    require(controls==4,"no control while the chooser is open");
+    control(gui,idle,granted);require(fresh_controls==3,"closing the chooser latches again");
+    menu.type=1;control(gui,idle,granted);menu.type=0;control(gui,idle,granted);
+    require(controls==5,"processors without control and stock EQ get no calls");
 
 }

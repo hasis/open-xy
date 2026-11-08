@@ -36,7 +36,7 @@ u32 Menu::signature() const {
     return hash;
 }
 void Menu::reset() {
-    initialized=true;
+    initialized=true;++epoch;
     for(u32 n=0;n<=max_processors;++n) {
         const State initial=defaults(n);
         for(u32 i=0;i<parameter_slots;++i)bank[n][i]=initial.values[i];
@@ -66,5 +66,20 @@ void Menu::click(u32 encoder){
     u32 next=slot;
     for(u32 n=1;n<count;++n)if(p[(slot+n)%count].position==encoder){next=(slot+n)%count;break;}
     if(next!=slot)shown[encoder]=next;else values[slot]=p[slot].initial;
+}
+namespace {
+u32 refused_begin(const capture::Take&) { return capture::invalid; }
+void refused_end(u32) {}
+const capture::Actions refused = {refused_begin, refused_end};
+u32 controlled_type, controlled_epoch;
+}
+void control(const Transport& transport, const capture::Report& report, const capture::Actions& actions) {
+    if (!menu.initialized || !menu.type || menu.open) { controlled_type = 0; return; }
+    const auto entry = registration(menu.type);
+    if (!entry.processor || !entry.processor->control) { controlled_type = 0; return; }
+    const bool fresh = controlled_type != menu.type || controlled_epoch != menu.epoch;
+    controlled_type = menu.type; controlled_epoch = menu.epoch;
+    const master::Control state = {menu.values, transport, report, fresh};
+    entry.processor->control(state, entry.capture ? actions : refused);
 }
 }}}

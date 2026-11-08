@@ -5,6 +5,7 @@
 #include "arranger_resolver.hpp"
 #include "stock.hpp"
 #include "barrier.hpp"
+#include <opxy/capture.hpp>
 extern "C" {
 bool sdk_arranger_bounce_job_begin(opxy::u32, opxy::u32) __asm__("sdk_arranger_bounce_job_begin");
 bool sdk_arranger_bounce_job_busy() __asm__("sdk_arranger_bounce_job_busy");
@@ -23,21 +24,36 @@ bool bound() {
     return project_address && word(0x840a0524) == project_address &&
         stock<u32()>(0x8d584224)() == generation && sdk_arranger_project_linear() && sdk_arranger_project_edit_ready();
 }
-bool prepare(u32 slot, u32 type, bool replace) {
-    if (!sdk_arranger_project_edit_ready() || !sdk_arranger_project_linear() || (type != 2 && type != 3)) return false;
-    const arranger::Clip* original = sdk_arranger_model().clip(slot);
-    if (!original || original->track >= 7 || !original->length || original->length > 244800) return false;
+// 0 when a new source of `type` and its clip fit on `lane`, else a capture::Failure.
+u32 prepare_at(u32 lane, u32 start, u32 span, u32 type, bool replace) {
+    if (!sdk_arranger_project_edit_ready() || !sdk_arranger_project_linear()) return capture::busy;
+    if ((type != 2 && type != 3) || lane >= 8 || !span || span > 244800) return capture::invalid;
     u8* p = reinterpret_cast<u8*>(word(0x840a0524));
-    const u32 lane = original->track + 1;
-    if (!p || ((p[12] | (u32(p[13]) << 8)) & (1u << lane))) return false;
+    if (!p) return capture::busy;
+    if ((p[12] | (u32(p[13]) << 8)) & (1u << lane)) return capture::locked;
     const u8* pool = p + 0xd7c + lane * 0x53f44;
     const u32 count = *reinterpret_cast<const u32*>(pool + 0x53f40);
-    if (!count || count >= 16) return false;
+    if (!count || count >= 16) return capture::pool_full;
     arranger::Clip value;
-    if (!arranger_bounce_layout(sdk_arranger_model(), slot, count, replace, candidate, value, steps, scale)) return false;
-    track = lane; pattern = count; engine = type; length = original->length;
+    if (!arranger_take_layout(sdk_arranger_model(), lane, start, span, count, replace, candidate, value, steps, scale))
+        return capture::overlap;
+    track = lane; pattern = count; engine = type; length = span;
     source_steps = scale == 3 ? length : (length + 1) / 2;
-    return true;
+    return 0;
+}
+bool prepare(u32 slot, u32 type, bool replace) {
+    const arranger::Clip* original = sdk_arranger_model().clip(slot);
+    return original && original->track < 7 && original->length &&
+        !prepare_at(original->track + 1u, original->start, original->length, type, replace);
+}
+bool begin(const char* path, u32 count) {
+    u32 n = 0; while (path[n] && n < sizeof(sample_path) - 1) { sample_path[n] = path[n]; ++n; }
+    if (!n || path[n]) return false;
+    sample_path[n] = 0;
+    project_address = word(0x840a0524); generation = stock<u32()>(0x8d584224)();
+    frames = count; pending = true; result = 0;
+    if (sdk_arranger_bounce_job_begin(engine, track)) return true;
+    pending = false; result = 2; return false;
 }
 }
 bool sdk_arranger_bounce_destination_ready(opxy::u32 slot, opxy::u32 engine, bool replace) {
@@ -46,13 +62,15 @@ bool sdk_arranger_bounce_destination_ready(opxy::u32 slot, opxy::u32 engine, boo
 bool sdk_arranger_bounce_destination_begin(opxy::u32 slot, opxy::u32 type, bool replace,
                                            const char* path, opxy::u32 count) {
     if (sdk_arranger_bounce_job_busy() || !path || count <= 6000 || count > 882000 || !prepare(slot, type, replace)) return false;
-    u32 n = 0; while (path[n] && n < sizeof(sample_path) - 1) { sample_path[n] = path[n]; ++n; }
-    if (!n || path[n]) return false;
-    sample_path[n] = 0;
-    project_address = word(0x840a0524); generation = stock<u32()>(0x8d584224)();
-    frames = count; pending = true; result = 0;
-    if (sdk_arranger_bounce_job_begin(engine, track)) return true;
-    pending = false; result = 2; return false;
+    return begin(path, count);
+}
+opxy::u32 sdk_capture_destination_check(opxy::u32 lane, opxy::u32 start, opxy::u32 span) {
+    return sdk_arranger_bounce_job_busy() ? capture::busy : prepare_at(lane, start, span, 2, false);
+}
+bool sdk_capture_destination_begin(opxy::u32 lane, opxy::u32 start, opxy::u32 span, const char* path, opxy::u32 count) {
+    if (sdk_arranger_bounce_job_busy() || !path || count <= 6000 || count > 882000 ||
+        prepare_at(lane, start, span, 2, false)) return false;
+    return begin(path, count);
 }
 opxy::u32 sdk_arranger_bounce_destination_status() { return result; }
 bool sdk_arranger_bounce_destination_busy() { return sdk_arranger_bounce_job_busy(); }

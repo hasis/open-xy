@@ -1,5 +1,10 @@
-// Master-side bounce coordinator. Recorder and writer acknowledgements arrive
-// over the stock inter-CPU message transport; their globals are not shared RAM.
+// Master-side recorder session coordinator. Recorder and writer acknowledgements
+// arrive over the stock inter-CPU message transport; their globals are not shared RAM.
+// Two clients share the session, its hooks and its save path: the timeline's
+// bounce (mode 0: drives the arranger transport, then places the render) and
+// capture (mode 1, <opxy/capture.hpp>: a live take punched in on the song
+// position while the sequencer plays, assigned to a sampler track in Song or
+// placed as a new source and clip, like a bounce, in a Linear project).
 #include "arranger_bounce.hpp"
 #include "arranger_bounce_wire.hpp"
 #include "arranger_state.hpp"
@@ -17,6 +22,9 @@ extern "C" bool sdk_arranger_bounce_destination_busy() __asm__("sdk_arranger_bou
 extern "C" void sdk_arranger_bounce_destination_cancel() __asm__("sdk_arranger_bounce_destination_cancel");
 extern "C" void sdk_arranger_bounce_send(opxy::u32, opxy::u32, opxy::u32, opxy::u32, opxy::u32)
     __asm__("sdk_arranger_bounce_send");
+extern "C" opxy::u32 sdk_capture_destination_check(opxy::u32, opxy::u32, opxy::u32) __asm__("sdk_capture_destination_check");
+extern "C" bool sdk_capture_destination_begin(opxy::u32, opxy::u32, opxy::u32, const char*, opxy::u32)
+    __asm__("sdk_capture_destination_begin");
 
 namespace {
 using namespace opxy;
@@ -33,6 +41,11 @@ volatile bool prepare_sent, stop_sent, release_sent, saving;
 volatile u32 diagnostic_polls, diagnostic_dispatches, diagnostic_captures;
 u32 diagnostic_timeout;
 volatile u32 failure_reason;
+// Capture: the client, its take, the slave's punch-in frame plus one, and the
+// Linear placement in timeline ticks (20 per 96th).
+u32 mode, take_source, stock_start, punch, linear_start, linear_length, capture_state, capture_failure;
+i32 take_offset;
+bool linear;
 void fail_reason(u32 value) { if (!failure_reason) failure_reason = value; }
 void count(volatile u32& value) { if (value < 65535u) ++value; }
 u32 diagnostic_flags() {
@@ -68,6 +81,37 @@ u32 path_hash(const char* path) {
     for (u32 i = 0; path[i]; ++i) hash = (hash ^ static_cast<u8>(path[i])) * 16777619u;
     return hash;
 }
+// Stock's own sampler completion (8c0a43d4 for engine 2, at 8c0a448c..8c0a44d8)
+// on an explicit track instead of the GUI's selected one: the sample in region
+// 0, parameter 52 as stock sets it, and the region's range and key 60.
+void assign_sampler(u32 track, const char* path, u32 frames) {
+    stock<void(u32, u32, const char*)>(0x8d5895dc)(track, 0, path);
+    stock<void(u32, u32, u32, u32)>(0x8d5acf28)(0x86bd027c, track, 52, 0x3ffffff8);
+    stock<void(u32, u32, u32, i32, i32, u32, u32)>(0x8d589b8c)(track, 60, 60, -1, -1, frames, 0);
+}
+u32 engine_of(u32 track) { return stock<u32(u32)>(0x8d58781c)(track); }  // 2: stock's sampler
+void punched(u32 value) {
+    if (punch || !value || value > 882000u) return;
+    punch = value; barrier(); transport_started = 1;
+}
+// Both clients' session start, once request and editor are set: the editor
+// held on key 60 and every acknowledgement cleared under a new cookie.
+u32 open_session() {
+    if (!++cookie) ++cookie;
+    diagnostic_polls = diagnostic_dispatches = diagnostic_captures = diagnostic_timeout = 0;
+    previous_key = word(editor + 0x38);
+    previous_native_state = word(0x84039384); previous_native_frames = word(0x84039394);
+    cancelled = dispatch_started = dispatch_done = ready = ready_frames = captured_frames = 0;
+    stop_ack = stop_intent = transport_started = trim_frames = 0;
+    finish_requested = finish_ack = released = 0;
+    writer_done = writer_ok = writer_frames = writer_path_hash = save_complete = saved_frames = 0;
+    prepare_sent = stop_sent = release_sent = saving = false;
+    failure_reason = 0; finish_result = 0; state = 1; started_ms = now_ms();
+    store_word(editor + 0x38, 60);
+    stock<void(u32, u32)>(0x8c0a46b4)(editor, 1);
+    barrier(); active = 1;
+    return 0;
+}
 void finish(u32 result) {
     if (result == 6) fail_reason(1);
     finish_result = result;
@@ -91,6 +135,7 @@ void finish(u32 result) {
 }
 
 u32 sdk_arranger_bounce_request(u32 slot, u32 engine, bool replace) {
+    if (!active && mode) { capture_state = state; capture_failure = failure_reason; mode = 0; }
     if (active || byte(0x860c6adc + 0x305f) || byte(0x860c6adc + 0x3060)) return 1;
     if (!sdk_arranger_project_edit_ready() || !sdk_arranger_project_linear()) return 4;
     const opxy::arranger::Clip* clip = sdk_arranger_model().clip(slot);
@@ -103,20 +148,54 @@ u32 sdk_arranger_bounce_request(u32 slot, u32 engine, bool replace) {
     if (!editor || word(editor + 0x34)) return 1;
     request = Request{slot, engine, clip->track, clip->start, clip->start + clip->length,
         duration, word(0x840a0524), stock<u32()>(0x8d584224)(), replace};
-    if (!++cookie) ++cookie;
-    diagnostic_polls = diagnostic_dispatches = diagnostic_captures = diagnostic_timeout = 0;
-    previous_key = word(editor + 0x38);
-    previous_native_state = word(0x84039384); previous_native_frames = word(0x84039394);
-    cancelled = dispatch_started = dispatch_done = ready = ready_frames = captured_frames = 0;
-    stop_ack = stop_intent = transport_started = trim_frames = 0;
-    finish_requested = finish_ack = released = 0;
-    writer_done = writer_ok = writer_frames = writer_path_hash = save_complete = saved_frames = 0;
-    prepare_sent = stop_sent = release_sent = saving = false;
-    failure_reason = 0; finish_result = 0; state = 1; started_ms = now_ms();
-    store_word(editor + 0x38, 60);
-    stock<void(u32, u32)>(0x8c0a46b4)(editor, 1);
-    barrier(); active = 1;
-    return 0;
+    return open_session();
+}
+
+// GUI: the song position a capture's start is in: stock's, or the timeline's in a Linear project.
+opxy::Transport sdk_capture_transport() {
+    Transport transport = {project_bpm_x10(), word(kTicks96), byte(kPlaying) || byte(kPlaying + 1)};
+    if (sdk_arranger_project_linear()) transport.ticks96 = sdk_arranger_playback_position() / 20;
+    return transport;
+}
+capture::Report sdk_capture_report() {
+    if (mode) return capture::Report{state, failure_reason};
+    return capture::Report{capture_state, capture_failure};
+}
+u32 sdk_capture_begin(const capture::Take& take) {
+    if (active || byte(0x860c6adc + 0x305f) || byte(0x860c6adc + 0x3060)) return capture::busy;
+    const u32 bpm = project_bpm_x10(), frames = capture::frames(take.length, bpm);
+    if (take.source > capture::master || take.track >= 8 || take.length < 96 ||
+        take.offset < -2205 || take.offset > 2205 || frames <= 6000 || frames > capture::longest(bpm))
+        return capture::invalid;
+    const Transport now = sdk_capture_transport();
+    const u32 ahead = take.start - now.ticks96;
+    if (!now.playing || ahead < capture::minimum_lead || ahead > capture::maximum_lead) return capture::late;
+    const bool timeline = sdk_arranger_project_linear();
+    if (timeline) {
+        const u32 reason = take.start > 0xffffffffu / 20u - take.length ? capture::invalid :
+            sdk_capture_destination_check(take.track, take.start * 20u, take.length * 20u);
+        if (reason) return reason;
+    } else if (engine_of(take.track) != 2) return capture::not_sampler;
+    editor = stock<u32()>(0x8c0a424c)();
+    if (!editor || word(editor + 0x34)) return capture::busy;
+    request = Request{0, 2, take.track, 0, 0, frames, word(0x840a0524), stock<u32()>(0x8d584224)(), false};
+    mode = 1; take_source = take.source; take_offset = take.offset; punch = 0; linear = timeline;
+    linear_start = take.start * 20u; linear_length = take.length * 20u;
+    // The slave compares its own song position, which is what it plays.
+    stock_start = word(kTicks96) + ahead;
+    return open_session();
+}
+void sdk_capture_end(u32 length) {
+    if (!active || !mode || saving || stop_intent) return;
+    const u32 frames = capture::frames(length, project_bpm_x10());
+    if (!transport_started || frames <= 6000) { cancelled = 1; barrier(); return; }
+    if (frames < request.frames) { request.frames = frames; linear_length = length * 20u; }
+    barrier(); stop_intent = 1; dispatch_done = 1;
+}
+bool sdk_capture_owned() { return mode != 0; }
+const capture::Actions* sdk_capture_actions() {
+    static const capture::Actions actions = {sdk_capture_begin, sdk_capture_end};
+    return &actions;
 }
 
 void sdk_arranger_bounce_receive(const wire::Message* message) {
@@ -127,15 +206,20 @@ void sdk_arranger_bounce_receive(const wire::Message* message) {
         if (message->args[0] < 64u || message->args[0] > 882000u || message->args[0] < captured_frames) { cancelled = 2; return; }
         ready_frames = message->args[0];
         captured_frames = message->args[0]; diagnostic_captures = message->args[1];
+        if (mode) punched(message->args[2]);
         barrier(); ready = 1; break;
     case wire::Progress:
         if (!prepare_sent || stop_ack) return;
         if (message->args[0] > 882000u || message->args[0] < captured_frames) { cancelled = 2; return; }
-        captured_frames = message->args[0]; diagnostic_captures = message->args[1]; break;
+        captured_frames = message->args[0]; diagnostic_captures = message->args[1];
+        if (mode) punched(message->args[2]);
+        break;
     case wire::Stopped:
-        if (!stop_sent || stop_ack) return;
+        // A capture's recorder stops itself once its take is complete.
+        if ((!stop_sent && !mode) || stop_ack) return;
         if (message->args[0] > 882000u || message->args[0] < captured_frames) cancelled = 2;
         captured_frames = message->args[0]; diagnostic_captures = message->args[1];
+        if (mode) { punched(message->args[2]); stop_intent = 1; dispatch_done = 1; }
         barrier(); stop_ack = 1; break;
     case wire::WriteResult:
         if (!saving || writer_done) return;
@@ -146,7 +230,8 @@ void sdk_arranger_bounce_receive(const wire::Message* message) {
         barrier(); released = 1; break;
     case wire::Error:
         if (!prepare_sent) return;
-        fail_reason(saving ? 3 : 1); barrier(); cancelled = 2; break;
+        // The slave's Late (6) is a capture's; every other recorder error is transport.
+        fail_reason(saving ? 3 : mode && message->args[0] == 6 ? capture::late : 1); barrier(); cancelled = 2; break;
     default: break;
     }
 }
@@ -167,7 +252,7 @@ u32 sdk_arranger_bounce_progress() {
 }
 
 void sdk_arranger_bounce_dispatch(u32) {
-    if (!active) return;
+    if (!active || mode) return;  // capture never drives the transport
     count(diagnostic_dispatches); barrier();
     if (finish_requested) {
         if (!finish_ack) { if (dispatch_started) sdk_arranger_bounce_end(); barrier(); finish_ack = 1; }
@@ -203,7 +288,8 @@ void sdk_arranger_bounce_poll() {
     if (finish_requested) { if (finish_ack) finish(finish_result); return; }
     if (release_sent) { finish(finish_result); return; }
     if (!bound()) cancelled = 1;
-    if (state == 1 && !transport_started && now_ms() - started_ms > 3000u) {
+    // A capture waits up to a bar and two beats for the punch-in (15 s at 20 BPM).
+    if (state == 1 && !transport_started && now_ms() - started_ms > (mode ? 20000u : 3000u)) {
         if (!diagnostic_timeout) diagnostic_timeout = diagnostic_flags() | 0x80000000u;
         fail_reason(1); cancelled = 2;
     }
@@ -216,19 +302,25 @@ void sdk_arranger_bounce_poll() {
         }
         return;
     }
-    if (!prepare_sent && dispatch_started && !cancelled) {
+    if (!prepare_sent && (dispatch_started || mode) && !cancelled) {
         prepare_sent = true; barrier();
-        sdk_arranger_bounce_send(wire::Prepare, cookie, request.frames, 0, 0);
+        if (mode) sdk_arranger_bounce_send(wire::Prepare, cookie, request.frames, 1 + take_source, stock_start);
+        else sdk_arranger_bounce_send(wire::Prepare, cookie, request.frames, 0, 0);
     }
     if (transport_started && state == 1) state = 2;
     if (!prepare_sent) {
-        if (cancelled && dispatch_done) finish(cancelled == 1 ? 5 : 6);
+        if (cancelled && (dispatch_done || mode)) finish(cancelled == 1 ? 5 : 6);
         return;
     }
     if ((cancelled || stop_intent) && !stop_sent) {
         stop_sent = true; barrier(); sdk_arranger_bounce_send(wire::Stop, cookie, 0, 0, 0);
     }
-    if (!stop_ack || !dispatch_done) return;
+    if (!stop_ack || (!dispatch_done && !mode)) return;
+    if (!saving && mode && transport_started) {
+        // The take is the frames from the punch-in, moved by the calibration offset.
+        const i32 begin = static_cast<i32>(punch - 1) + take_offset;
+        trim_frames = begin > 0 ? static_cast<u32>(begin) : 0;
+    }
     if (!saving) {
         if (cancelled || !transport_started || captured_frames < trim_frames + request.frames ||
             captured_frames > 882000u) {
@@ -244,12 +336,19 @@ void sdk_arranger_bounce_poll() {
     if (!save_complete || !writer_done) return;
     barrier();
     if (cancelled || !bound()) { finish(cancelled == 1 ? 5 : 6); return; }
-    const u32 frames = captured_frames - trim_frames;
+    const u32 frames = mode ? request.frames : captured_frames - trim_frames;
     if (!writer_ok) { fail_reason(3); finish(6); return; }
     if (writer_frames != frames || saved_frames != frames || !copy_path(saved_path) ||
         writer_path_hash != path_hash(saved_path)) { fail_reason(4); finish(6); return; }
-    if (!sdk_arranger_bounce_destination_begin(request.slot, request.engine, request.replace, saved_path, frames)) {
-        fail_reason(5); finish(6); return;
+    if (mode && !linear) {
+        if (engine_of(request.track) != 2) { fail_reason(capture::not_sampler); finish(6); return; }
+        assign_sampler(request.track, saved_path, frames);
+        finish(4); return;
+    }
+    if (mode ? !sdk_capture_destination_begin(request.track, linear_start, linear_length, saved_path, frames) :
+        !sdk_arranger_bounce_destination_begin(request.slot, request.engine, request.replace, saved_path, frames)) {
+        const u32 reason = mode ? sdk_capture_destination_check(request.track, linear_start, linear_length) : 0;
+        fail_reason(reason ? reason : 5); finish(6); return;
     }
     state = 7;
 }
@@ -260,6 +359,9 @@ void sdk_arranger_bounce_saved(u32 object, u32 frames) {
     saved_frames = frames; barrier(); save_complete = 1;
 }
 void sdk_arranger_bounce_save_range(const char* path, u32 begin, u32 end, i32 key) {
-    if (active && saving && !begin && end == captured_frames && key == 60) begin = trim_frames;
+    if (active && saving && !begin && end == captured_frames && key == 60) {
+        begin = trim_frames;
+        if (mode) end = begin + request.frames;
+    }
     stock<void(const char*, u32, u32, i32)>(0x8d4d8874)(path, begin, end, key);
 }

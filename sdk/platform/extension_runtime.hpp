@@ -10,6 +10,8 @@ using RecordedNote = extensions::Note;
 // each claim's key, and each action the claims that grant it (0: any claim).
 const u32 action_edit_notes = 1u << 0;
 const u32 action_notify = 1u << 1;
+// Granted by the master processor host, never through a claim (master_filter_state.cpp).
+const u32 action_capture_sample = 1u << 2;
 
 struct ExtensionEntry {
     const char* id;

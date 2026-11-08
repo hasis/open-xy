@@ -339,6 +339,12 @@ failure or cancellation. A failure reason remains in the footer until the next
 bounce: capture/transport, short capture, sample write, file verification or
 destination assignment. Report that reason when a bounce reaches the end but fails.
 
+A master processor's [capture](master-filter.md#capture-to-sample) shares this
+session: while a take records, bounce reports busy and editing is blocked as
+during a bounce. A finished take lands like a bounce, as a sampler source and
+its clip on its own track at the bar it started, and the footer shows TAKE
+SAVED, TAKE CANCELLED or TAKE FAILED.
+
 ## 8. Save, back up and restore
 
 The project uses stock autosave. Linear mode and arrangement data live beside

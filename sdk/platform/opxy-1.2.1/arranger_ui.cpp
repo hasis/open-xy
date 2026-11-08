@@ -16,6 +16,7 @@
 #include "screen.hpp"
 #include "arranger_pending_add.hpp"
 #include "arranger_song_import.hpp"
+#include "master_processor.hpp"
 
 extern "C" {
 // The relocated screen slot table (linker/opxy-1.2.1.ld __stock_screen_slots). A constant,
@@ -1134,7 +1135,11 @@ struct Renderer {
         char* out = info; *out = 0;
         if (total > visible_clips) { out = append(out, "VISIBLE LIMIT: 64 / "); number(out, total); }
         const u32 bounce_status = sdk_arranger_bounce_status();
-        if (sdk_arranger_bounce_busy()) {
+        if (sdk_arranger_bounce_busy() && sdk_capture_owned()) {
+            append(info, "TAKE - STOP CANCEL");
+            set_text(o->controls, bounce_status == 1 ? "TAKE WAITING FOR ITS BAR" : bounce_status == 2 ? "RECORDING TAKE" :
+                bounce_status == 7 ? "PLACING TAKE" : "SAVING TAKE");
+        } else if (sdk_arranger_bounce_busy()) {
             out = append(info, "BOUNCE "); out = number(out, sdk_arranger_bounce_progress() / 10);
             out = append(out, "% - STOP CANCEL");
             set_text(o->controls, bounce_status == 2 ? "RENDERING CLIP" : bounce_status == 7 ? "ASSIGNING SAMPLE BELOW" : "PREPARING / SAVING SAMPLE");
@@ -1143,7 +1148,7 @@ struct Renderer {
             out = append(info, bounce_choice.confirmed ? "REPLACE BELOW? E4 CONFIRM / STOP CANCEL" :
                 bounce_choice.replace ? "REPLACE BELOW - E4 NEXT / STOP CANCEL" : "FREE LANE BELOW - E4 BOUNCE / STOP CANCEL");
         }
-        if (bounce_status == 6 && !sdk_arranger_bounce_busy() && !bounce_choice.open)
+        if (bounce_status == 6 && !sdk_arranger_bounce_busy() && !bounce_choice.open && !sdk_capture_owned())
             append(info, bounce_failure_text());
         if (*info) set_text(o->feedback, info);
         if (pending_add.pending) set_text(o->feedback, add_progress());
@@ -1624,6 +1629,8 @@ void sdk_arranger_poll() {
     sync_selected_lane();
     sdk_arranger_publish_poll();
     sdk_arranger_bounce_poll();
+    // The GUI tick of the selected master processor, which may capture a take.
+    platform::master_processor::control(sdk_capture_transport(), sdk_capture_report(), *sdk_capture_actions());
     if (!view_active() || piano_view || sdk_arranger_bounce_busy() || bounce_choice.open) {
         menu_open = false; menu_tool = 0; menu_gesture.cancel();
     } else if (arrange_owned && menu_gesture.poll(ui_now())) open_menu();
@@ -1632,9 +1639,10 @@ void sdk_arranger_poll() {
     const u32 status = sdk_arranger_bounce_status();
     if (status != bounce_last_status) {
         bounce_last_status = status;
-        if (status == 4) { history.reset(); announce("BOUNCE SAVED"); select_clip(false); }
-        else if (status == 5) announce("BOUNCE CANCELLED");
-        else if (status == 6) announce(bounce_failure_text());
+        const bool take = sdk_capture_owned();
+        if (status == 4) { history.reset(); announce(take ? "TAKE SAVED" : "BOUNCE SAVED"); select_clip(false); }
+        else if (status == 5) announce(take ? "TAKE CANCELLED" : "BOUNCE CANCELLED");
+        else if (status == 6) announce(take ? "TAKE FAILED" : bounce_failure_text());
     }
 
 }

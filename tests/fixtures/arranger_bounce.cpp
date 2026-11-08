@@ -37,6 +37,12 @@ u32 milliseconds, gen=1, starts, ends, commits, forwarded, saves, queued_frames,
 bool spinner_active;
 bool running, destination_ok=true, destination_working, begin_ok=true, start_ok=true;
 u32 destination_result=1;
+// Capture doubles: Song/Linear mode, the track's engine, the timeline cursor,
+// the Linear destination's verdict, and what each assignment received.
+bool linear_mode=true;
+u32 engine_type=2, timeline=0, destination_reason=0, assigned_track=99, assigned_frames, assign_calls;
+u32 placed_lane, placed_start, placed_length, placed_frames, placements;
+std::vector<u32> assign_order;
 std::vector<wire::Message> sent;
 void require(bool yes,const char* label) { if(!yes){std::puts(label);std::exit(1);} }
 u32 clock_ms(u32,u32){return milliseconds;}
@@ -44,6 +50,13 @@ u32 generation(){return gen;}
 u32 get_editor(){return 0x1000;}
 void set_state(u32,u32 n){store_word(0x1034,n);}
 void saved(u32,u32){++forwarded;}
+u32 engine(u32){return engine_type;}
+void assign_file(u32 track,u32 region,const char*){assigned_track=track;require(region==0,"sampler region 0");assign_order.push_back(1);++assign_calls;}
+void assign_parameter(u32 base,u32 track,u32 index,u32 value){
+    require(base==0x86bd027c&&track==assigned_track&&index==52&&value==0x3ffffff8,"stock sampler completion parameter");assign_order.push_back(2);}
+void assign_range(u32 track,u32 low,u32 high,opxy::i32 a,opxy::i32 b,u32 frames,u32 zero){
+    require(track==assigned_track&&low==60&&high==60&&a==-1&&b==-1&&!zero,"stock sampler region range");
+    assigned_frames=frames;assign_order.push_back(3);}
 void close_spinner(){require(spinner_active,"only close an owned native save indicator"); spinner_active=false; ++spinner_closes;}
 void native_range(const char*,u32 begin,u32 end,opxy::i32){queued_frames=end-begin;}
 void save(u32,u32 frames){
@@ -101,6 +114,102 @@ void cancel_before_ready(){
     receive(wire::Stopped,64,1);sdk_arranger_bounce_poll();settle();
 }
 }
+namespace {
+const u32 ticks96=0x86bd0080, playing=0x860c9b39;
+opxy::capture::Take take(u32 track,u32 start,u32 length,u32 source=0,opxy::i32 offset=0){
+    return opxy::capture::Take{source,track,start,length,offset};}
+// Prepare goes out on the first poll, with the slave's own start position.
+void capture_start(const opxy::capture::Take& t,u32 slave_start){
+    const u32 before=sent.size();
+    require(sdk_capture_begin(t)==0,"capture accepted");
+    require(sdk_capture_report().status==1,"capture armed");
+    sdk_arranger_bounce_poll();
+    require(sent.size()==before+1&&sent.back().kind==wire::Prepare&&sent.back().args[0]==request.frames&&
+        sent.back().args[1]==1+t.source&&sent.back().args[2]==slave_start,"capture prepare names frames, source and start");
+}
+// The slave punches in at frame `mark`, then stops itself once the take is in.
+void capture_record(u32 mark){
+    receive(wire::Ready,64,1,0);sdk_arranger_bounce_poll();
+    require(state==1,"rolling recorder alone is not the punch-in");
+    receive(wire::Progress,mark+640,9,mark+1);sdk_arranger_bounce_poll();
+    require(state==2&&sdk_capture_report().status==2,"punch-in reported as recording");
+    receive(wire::Stopped,mark+request.frames+64,30,mark+1);sdk_arranger_bounce_poll();
+    require(state==3&&saving,"self-stopped take saves");
+}
+void captures(){
+    using namespace opxy::capture;
+    destination_ok=true;destination_working=false;destination_result=1;
+    store_word(playing,1);store_word(ticks96,100);
+    // Song: the take is assigned to the chosen sampler track, as stock completes a recording.
+    linear_mode=false;
+    capture_start(take(3,384,384),384);
+    require(request.frames==88200,"one bar at 120 BPM is 88200 frames");
+    require(sdk_arranger_bounce_busy(),"a capture holds the shared session");
+    require(sdk_arranger_bounce_request(0,2,false)==1&&sdk_capture_begin(take(3,384,384))==busy,"one session at a time");
+    sdk_arranger_bounce_dispatch(1);require(!starts||ends,"capture never drives the arranger transport");
+    capture_record(4000);
+    require(queued_frames==88200,"save range is exactly the take");
+    complete_save();
+    require(assigned_track==3&&assigned_frames==88200&&assign_order.size()==3&&assign_order[0]==1&&
+        assign_order[1]==2&&assign_order[2]==3,"stock sampler completion order on the chosen track");
+    settle();require(state==4&&sdk_capture_report().status==done,"song capture completes");
+    require(sdk_capture_owned(),"status belongs to the capture");
+    // Song refusals change nothing.
+    engine_type=3;require(sdk_capture_begin(take(3,384,384))==not_sampler&&!active,"song destination must be a sampler");
+    engine_type=2;
+    require(sdk_capture_begin(take(3,110,384))==late,"start under the minimum lead");
+    require(sdk_capture_begin(take(3,100+480+1,384))==late,"start beyond a bar and a beat");
+    store_word(playing,0);require(sdk_capture_begin(take(3,384,384))==late,"stopped transport");store_word(playing,1);
+    require(sdk_capture_begin(take(8,384,384))==invalid&&sdk_capture_begin(take(3,384,48))==invalid&&
+        sdk_capture_begin(take(3,384,384,2))==invalid&&sdk_capture_begin(take(3,384,384,0,3000))==invalid,"invalid takes");
+    require(sdk_capture_begin(take(3,384,10*384))==invalid,"a take beyond the recorder's 20 s at 120 BPM");
+    // Calibration moves the saved range; an early end keeps whole bars only.
+    capture_start(take(3,384,768,1,-100),384);
+    receive(wire::Ready,64,1,0);receive(wire::Progress,6000,9,5001);sdk_arranger_bounce_poll();
+    sdk_capture_end(384);
+    require(request.frames==88200,"early end keeps the requested part");
+    sdk_arranger_bounce_poll();require(sent.back().kind==wire::Stop,"early end stops the recorder");
+    receive(wire::Stopped,5000+88200+64,40,5001);sdk_arranger_bounce_poll();
+    require(saving&&trim_frames==4900&&queued_frames==88200,"offset moves the punch-in");
+    complete_save();settle();require(state==4,"shortened take completes");
+    // Stopping before the punch-in cancels.
+    capture_start(take(3,384,384),384);
+    receive(wire::Ready,64,1,0);sdk_capture_end(384);sdk_arranger_bounce_poll();
+    require(sent.back().kind==wire::Stop,"cancel stops the waiting recorder");
+    receive(wire::Stopped,64,1,0);sdk_arranger_bounce_poll();settle();
+    require(state==5&&sdk_capture_report().status==opxy::capture::cancelled,"no punch-in, no take");
+    // The slave's Late is the capture's reason.
+    capture_start(take(3,384,384),384);
+    receive(wire::Error,6);sdk_arranger_bounce_poll();receive(wire::Stopped,0,0);sdk_arranger_bounce_poll();settle();
+    require(state==6&&sdk_capture_report().failure==late,"late punch-in identified");
+    // A sampler replaced during the take is not assigned.
+    capture_start(take(3,384,384),384);capture_record(4000);engine_type=3;complete_save();settle();
+    require(state==6&&sdk_capture_report().failure==not_sampler,"destination checked again before assignment");
+    engine_type=2;
+    // Linear: the take lands like a bounce, as a new source and its clip at the punch-in's bar.
+    linear_mode=true;timeline=17000;store_word(ticks96,5000);
+    require(sdk_capture_transport().ticks96==850,"Linear song position is the timeline's");
+    destination_reason=overlap;require(sdk_capture_begin(take(5,1152,384))==overlap&&!active,"Linear overlap refused before recording");
+    destination_reason=locked;require(sdk_capture_begin(take(5,1152,384))==locked,"locked destination refused");
+    destination_reason=pool_full;require(sdk_capture_begin(take(5,1152,384))==pool_full,"full source pool refused");
+    destination_reason=0;
+    capture_start(take(5,1152,384),5302);
+    capture_record(3000);complete_save();
+    require(placements==1&&placed_lane==5&&placed_start==23040&&placed_length==7680&&placed_frames==88200,
+        "Linear placement at the take's timeline position and length");
+    require(state==7,"Linear destination job holds the session");
+    sdk_arranger_bounce_poll();settle();require(state==4,"Linear capture completes");
+    // A destination taken while recording fails with its reason; the file stays.
+    capture_start(take(5,1152,384),5302);capture_record(3000);destination_reason=overlap;complete_save();settle();
+    require(state==6&&sdk_capture_report().failure==overlap,"late overlap identified");
+    destination_reason=0;
+    // A bounce afterwards keeps the capture's last report.
+    require(sdk_arranger_bounce_request(0,2,false)==0&&!sdk_capture_owned()&&sdk_capture_report().failure==overlap,
+        "a bounce does not overwrite the capture report");
+    sdk_arranger_bounce_cancel();sdk_arranger_bounce_dispatch(1);sdk_arranger_bounce_poll();
+    require(!active,"bounce cancelled before isolation");
+}
+}
 unsigned char* fake_memory(u32 address){
     require(address!=0x842e2a18&&!(address>=0x8429d5b0&&address<0x8429d5f0)&&
         address!=0x84a50b7c&&address!=0x84a50b80,"master must not inspect slave recorder memory");
@@ -111,6 +220,7 @@ unsigned char* fake_memory(u32 address){
 void* fake_function(u32 a){
 #define F(address,function) if(a==address)return reinterpret_cast<void*>(&function)
     F(0x8d5be290,clock_ms);F(0x8d584224,generation);F(0x8c0a424c,get_editor);
+    F(0x8d58781c,engine);F(0x8d5895dc,assign_file);F(0x8d5acf28,assign_parameter);F(0x8d589b8c,assign_range);
     F(0x8c0a46b4,set_state);F(0x8d4d8874,native_range);F(0x8c0a4bcc,save);F(0x8c0a44f0,saved);F(0x8d54a26c,close_spinner);
 #undef F
     std::printf("unexpected master stock call %x\n",a);std::exit(1);
@@ -120,7 +230,11 @@ void sdk_arranger_bounce_send(u32 kind,u32 session,u32 a,u32 b,u32 c){
 }
 opxy::arranger::Model& sdk_arranger_model(){return model;}
 bool sdk_arranger_project_edit_ready(){return true;}
-bool sdk_arranger_project_linear(){return true;}
+bool sdk_arranger_project_linear(){return linear_mode;}
+u32 sdk_arranger_playback_position(){return timeline;}
+u32 sdk_capture_destination_check(u32,u32,u32){return destination_reason;}
+bool sdk_capture_destination_begin(u32 lane,u32 start,u32 length,const char*,u32 frames){
+    placed_lane=lane;placed_start=start;placed_length=length;placed_frames=frames;++placements;return !destination_reason;}
 bool sdk_arranger_bounce_destination_ready(u32,u32,bool){return destination_ok;}
 bool sdk_arranger_bounce_destination_begin(u32,u32,bool,const char*,u32){++commits;return destination_ok;}
 u32 sdk_arranger_bounce_destination_status(){return destination_result;}
@@ -218,5 +332,6 @@ int main(){
         require(duration_frames(ticks,tempo)==expected,"exact rounded frame duration");
     }
     require(!duration_frames(0xffffffffu,200)&&!duration_frames(7680,0),"duration overflow rejected");
+    captures();
     return 0;
 }

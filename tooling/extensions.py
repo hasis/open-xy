@@ -47,8 +47,11 @@ def registry():
                 isinstance(claim['label'], str) and 0 < len(claim['label']) <= 40 and
                 type(claim['key']) is int and 0 <= claim['key'] < 256, 'Invalid claim: ' + name)
     for name, action in actions.items():
-        require(NAME.fullmatch(name) and isinstance(action, dict) and set(action) <= {'requires'} and
-                ('requires' not in action or action['requires'] in claims), 'Invalid action: ' + name)
+        # An action is granted through a claim, or ('grant') to a master processor's control callback.
+        require(NAME.fullmatch(name) and isinstance(action, dict) and set(action) <= {'requires', 'grant'} and
+                ('requires' not in action or action['requires'] in claims) and
+                action.get('grant', 'master_processor') == 'master_processor' and
+                not ('grant' in action and 'requires' in action), 'Invalid action: ' + name)
     return claims, actions
 
 
@@ -112,7 +115,10 @@ def extension_at(folder):
     for action in data['actions']:
         needed = actions[action].get('requires')
         require(needed is None or needed in data['claims'], f'{name}: {action} requires the {needed} claim')
-    require(not data['actions'] or data['claims'], f'{name}: actions are granted through a claim it holds')
+        require(actions[action].get('grant') != 'master_processor' or master_filter is not None,
+                f'{name}: {action} is granted to a master processor it declares')
+    claimed = [a for a in data['actions'] if 'grant' not in actions[a]]
+    require(not claimed or data['claims'], f'{name}: actions are granted through a claim it holds')
     for path in root.rglob('*'):
         if path.is_file() and path.suffix in SOURCE_SUFFIXES and '.git' not in path.relative_to(root).parts:
             validate_source_boundary(path.read_text(encoding='utf-8'), f'{name}/{path.relative_to(root).as_posix()}')
@@ -193,7 +199,9 @@ def generate_collection(folder, extensions):
     for e in extensions:
         lines += ['    if (const auto* hooks = sdk_extension_' + e.id + '_hooks())',
                   '        collection_entries[count++] = {"%s", %s, %s, hooks};' % (
-                      e.id, mask(claim_bit, e.claims), mask(action_bit, e.actions))]
+                      e.id, mask(claim_bit, e.claims),
+                      # The master processor host grants its own actions (master_filter_state.cpp).
+                      mask(action_bit, [a for a in e.actions if 'grant' not in actions[a]]))]
     lines += ['    return collection_entries;', '}', '}}', '']
     target = folder / 'extension_collection.cpp'
     target.write_text('\n'.join(lines), encoding='utf-8')
@@ -281,7 +289,8 @@ def generate_master_collection(folder, entries):
                   '            u32 n=0;while(n<16 && p->label[n])++n;',
                   '            if(n && n<16 && ++selected==type) {',
                   '                static const Parameter parameters[] = {'+','.join(rows)+'};',
-                  '                return {"'+e.master_processor.get('state_id',e.id)+'",p,parameters,'+str(len(rows))+','+symbol+'_panel()};',
+                  '                return {"'+e.master_processor.get('state_id',e.id)+'",p,parameters,'+str(len(rows))+','+symbol+'_panel(),'+
+                  ('true' if 'capture_sample' in e.actions else 'false')+'};',
                   '            }', '        }', '    }']
     lines += ['    return {};','}', 'u32 processor_count() {', '    u32 n=0;',
               '    while(n<max_processors && registration(n+1).processor)++n;', '    return n;', '}', '}}}', '']

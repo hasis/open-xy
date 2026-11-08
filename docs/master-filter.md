@@ -37,6 +37,60 @@ only after a matching commit. The SDK owns the 20 ms stock/extension crossfade.
 No sweep, neutral position, filter algorithm or control count is built into the
 processor interface. The old sweep encoding is accepted only for `.oxy` migration.
 
+Two optional members follow `process`; processors that omit them are unchanged:
+
+| Callback | Contract |
+| --- | --- |
+| `transport(const opxy::Transport&)` | Audio role, before each `prepare`: the audio clock's tempo in tenths of BPM (0 when unknown), song position in 96ths of a quarter note and play state, the shape players get in `Controls.transport` |
+| `control(const master::Control&, const capture::Actions&)` | GUI role, once per GUI tick while the processor is selected and its chooser is closed: its current parameters, the project's transport, the capture session's `Report`, and `fresh` |
+
+`control` is where a processor acts on its controls instead of only shaping
+audio. `Control::parameters` are the values the MIX page edits, before they
+cross to audio. `Control::transport` uses the project's stored tempo; its song
+position is stock's, or the timeline's in a Linear project (in 96ths: timeline
+ticks / 20). `fresh` is true on the first call after the processor was selected,
+after the chooser closed and after a project became active: latch the controls
+and act on nothing, so that loading a project or switching processors never
+starts a take. Keep it bounded; it runs on the GUI tick.
+
+### Capture to sample
+
+An extension that lists the `capture_sample` action (`"actions":
+["capture_sample"]`, no claim needed) gets working `capture::Actions` in
+`control`; any other gets refusals. `<opxy/capture.hpp>` describes the take:
+
+- `begin(Take)` arms a take of `length` 96ths from song position `start` on
+  `track` (0-7), from `source`: `input` keeps whatever stock's input page
+  selects (internal or headset mic, line in or USB), `master` records the master
+  mix. `start` must lie 24 to 480 96ths (a bar and a beat) ahead of the current position while the
+  sequencer plays. The take must fit the stock recorder (about 20 s) beside its
+  one-beat lead: `capture::longest(bpm_x10)` frames. `offset` (±2205 frames, about
+  ±50 ms) moves the punch-in to calibrate latency. It returns 0 or a `Failure`.
+- The recorder starts one beat before `start`, on the audio CPU's own song
+  position. The take begins at the first 64-frame block at or past `start`
+  (within one block), and the recorder stops itself once the take is complete.
+  A recorder that was not rolling by then fails as `late`; a song position that
+  jumps back while waiting fails as `transport`.
+- `end(length)` stops early and keeps the first `length` 96ths; `end(0)`, or any
+  `end` before the punch-in, cancels.
+- The take is written as a WAV in the User sample folder under a stock-generated
+  name, without silence trimming, then assigned:
+  - **Song**: to `track`'s current pattern, which must play stock's sampler,
+    exactly as stock completes a sampler recording (region 0, key 60). Nothing is
+    placed in the pattern: a trig on its first step plays the take.
+  - **Linear**: like a timeline bounce, as a new sampler source on `track` with
+    its clip at `start` on the timeline. A clip there (`overlap`), a locked
+    instrument (`locked`) or a full source pool (`pool_full`) is refused by
+    `begin`, before recording, and checked again before assignment.
+- `Report::status` follows `idle`, `armed`, `recording`, `writing`,
+  `assigning`, then `done`, `cancelled` or `failed` with a `Failure`. One
+  session runs at a time, shared with the timeline's bounce; it is refused while
+  stock samples or records notes. A project change cancels it. A file already
+  written stays in User when assignment fails.
+
+Capture uses the bounce's recorder sites and its save path; it adds no
+firmware sites of its own.
+
 A switch fades the current processor to stock EQ over 20 ms, discards its state
 with `reset()`, then starts the selected processor with a fresh `reset()` and a
 20 ms fade from EQ. A project activation does the same even when it selects the

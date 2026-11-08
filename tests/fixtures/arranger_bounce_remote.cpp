@@ -100,7 +100,7 @@ wire::Message last_reply(wire::Kind kind, u32 cookie) {
         if (i->kind == kind && i->cookie == cookie) return *i;
     require(false, "expected reply missing"); return {wire::Error, 0, {0, 0, 0}};
 }
-void capture(u32 blocks) {
+void record(u32 blocks) {
     const size_t count = replies.size();
     inside_capture = true;
     for (u32 i = 0; i < blocks; ++i) sdk_arranger_bounce_capture(recorder, recorder_memory, 128);
@@ -128,6 +128,63 @@ void release(u32 cookie) {
     sdk_arranger_bounce_remote_poll();
     require(reply_count(wire::Released, cookie) != 0, "release acknowledged");
     require(source == 2 && !enabled && !fake_word(0x842e2a18), "release restores source and enable");
+}
+}
+
+namespace test {
+const u32 ticks96 = 0x86bd0080, playing = 0x860c9b39;
+// A capture: the recorder waits for its one-beat lead on the slave's song
+// position, the punch-in is the first block at the start, and the recorder
+// stops itself once the take is in.
+void live_captures() {
+    put_word(playing, 1); put_word(ticks96, 1000);
+    const u32 started = starts;
+    command(wire::Prepare, 20, 88200, 1, 1200);
+    require(starts == started && source == 2 && enabled == 1, "an input capture keeps stock's source and waits");
+    sdk_arranger_bounce_remote_poll();
+    require(starts == started, "no recorder before the lead");
+    put_word(ticks96, 1110); sdk_arranger_bounce_remote_poll();
+    require(starts == started + 1, "recorder starts a beat ahead");
+    record(1); sdk_arranger_bounce_remote_poll();
+    require(last_reply(wire::Ready, 20).args[2] == 0, "rolling is not yet the punch-in");
+    put_word(ticks96, 1200); record(1); sdk_arranger_bounce_remote_poll();
+    require(last_reply(wire::Progress, 20).args[2] == 65, "punch-in is the frame before the start block");
+    u32 blocks = 0;
+    while (!reply_count(wire::Stopped, 20) && blocks < 2000) { record(1); sdk_arranger_bounce_remote_poll(); ++blocks; }
+    const wire::Message stopped = last_reply(wire::Stopped, 20);
+    require(stopped.args[2] == 65 && stopped.args[0] >= 64 + 88200 + 64 && stopped.args[0] <= 64 + 88200 + 192,
+        "the recorder stops itself after the take");
+    require(!reply_count(wire::Error, 20), "a clean take reports no error");
+    release(20);
+
+    put_word(ticks96, 2000);
+    command(wire::Prepare, 21, 88200, 2, 2050);
+    require(source == 4, "a master capture resamples");
+    sdk_arranger_bounce_remote_poll(); put_word(ticks96, 2060); record(1); sdk_arranger_bounce_remote_poll();
+    require(last_reply(wire::Error, 21).args[0] == 6 && reply_count(wire::Stopped, 21), "late recorder reported");
+    release(21);
+
+    put_word(ticks96, 3000);
+    command(wire::Prepare, 22, 88200, 1, 3300); put_word(ticks96, 100); sdk_arranger_bounce_remote_poll();
+    require(last_reply(wire::Error, 22).args[0] == 7, "a jump back while waiting fails");
+    release(22);
+
+    put_word(ticks96, 4000);
+    const u32 stopping = stops, before = starts;
+    command(wire::Prepare, 23, 88200, 1, 4300); command(wire::Stop, 23);
+    require(last_reply(wire::Stopped, 23).args[0] == 0 && starts == before && stops == stopping,
+        "a capture cancelled while waiting never touches the recorder");
+    release(23);
+
+    put_word(ticks96, 5000);
+    command(wire::Prepare, 24, 88200, 1, 5050); sdk_arranger_bounce_remote_poll();
+    put_byte(recorder + 0x27, 0); record(1); sdk_arranger_bounce_remote_poll();
+    require(!reply_count(wire::Error, 24), "an input capture may record mono");
+    command(wire::Stop, 24); release(24);
+
+    command(wire::Prepare, 25, 88200, 3, 0);
+    command(wire::Prepare, 26, 88200, 0, 7);
+    require(reply_count(wire::Error, 25) && reply_count(wire::Error, 26), "unknown capture modes rejected");
 }
 }
 
@@ -173,12 +230,12 @@ int main() {
     sdk_arranger_bounce_message(malformed, sizeof(malformed));
     require(starts == 1 && fake_word(0x842e2a18) == test::recorder,
         "wrong protocol version cannot replace owned session");
-    capture(1);
+    record(1);
     require(!fake_byte(test::recorder + 0x26), "silent capture bypasses threshold");
     sdk_arranger_bounce_remote_poll();
     require(last_reply(wire::Ready, 2).args[0] == 64 && last_reply(wire::Ready, 2).args[1] == 1,
         "ready reports first real slave capture");
-    capture(2); sdk_arranger_bounce_remote_poll();
+    record(2); sdk_arranger_bounce_remote_poll();
     require(last_reply(wire::Progress, 2).args[0] == 192, "progress counts stereo frames");
     command(wire::Stop, 1);
     require(fake_word(0x842e2a18) == test::recorder, "stale stop cannot stop current recorder");
@@ -197,7 +254,7 @@ int main() {
     release(3);
 
     const char* path = "/fat32/samples/user/bounce.wav";
-    begin(4); capture(128); command(wire::Stop, 4);
+    begin(4); record(128); command(wire::Stop, 4);
     const u32 forwarded_before = native_messages;
     save(path, 0, 9000);
     require(native_messages == forwarded_before && reply_count(wire::Error, 4),
@@ -218,7 +275,7 @@ int main() {
     require(last_reply(wire::WriteResult, 4).args[0] == 0, "wrong channel writer cannot report success");
     require(reply_count(wire::Released, 4) && source == 2 && !enabled, "failed writer still releases ownership");
 
-    begin(5); capture(128); command(wire::Stop, 5); save(path, 64, 8192);
+    begin(5); record(128); command(wire::Stop, 5); save(path, 64, 8192);
     test::writer_ok = false;
     sdk_arranger_bounce_write(path, 2, 44100, recorder_memory, 16256, 0, 60);
     sdk_arranger_bounce_remote_saved(8128);
@@ -226,7 +283,7 @@ int main() {
     require(!last_reply(wire::WriteResult, 5).args[0], "disk failure reported explicitly");
     release(5); test::writer_ok = true;
 
-    begin(6); capture(128); command(wire::Stop, 6); save(path, 64, 8192);
+    begin(6); record(128); command(wire::Stop, 6); save(path, 64, 8192);
     setup_job(path,8128);
     const u32 trims_before=native_trims;
     sdk_arranger_bounce_trim(0x1000);
@@ -242,7 +299,7 @@ int main() {
     require(native_trims==trims_before+1 && fake_word(0x1020)==8000,
         "ordinary sample recording retains native silence trim");
 
-    begin(7); capture(128); command(wire::Stop, 7); save(path, 64, 8192);
+    begin(7); record(128); command(wire::Stop, 7); save(path, 64, 8192);
     setup_job("/fat32/samples/user/foreign.wav",8128);sdk_arranger_bounce_trim(0x1000);
     require(fake_word(0x1020)==8000,"foreign queued sample cannot borrow bounce trim exemption");
     setup_job(path,8192);sdk_arranger_bounce_trim(0x1000);
@@ -270,11 +327,11 @@ int main() {
     command(wire::Prepare, 10, 6000);
     require(starts == before_queue_reject && reply_count(wire::Error, 10), "invalid duration rejected before recorder mutation");
 
-    begin(11); capture(128); command(wire::Stop, 11); save(path, 64, 8192);
+    begin(11); record(128); command(wire::Stop, 11); save(path, 64, 8192);
     sdk_arranger_bounce_remote_saved(8128); sdk_arranger_bounce_remote_poll();
     require(!last_reply(wire::WriteResult, 11).args[0], "completion without matching writer fails closed");
     release(11);
-    begin(12); capture(128); command(wire::Stop, 12); save(path, 64, 8192);
+    begin(12); record(128); command(wire::Stop, 12); save(path, 64, 8192);
     sdk_arranger_bounce_write(path, 2, 44100, recorder_memory, 16256, 0, 60);
     sdk_arranger_bounce_remote_saved(8127); sdk_arranger_bounce_remote_poll();
     require(!last_reply(wire::WriteResult, 12).args[0], "completion count must match writer frames");
@@ -286,5 +343,6 @@ int main() {
     const u8 unrelated[] = {7, 1, 2}; sdk_arranger_bounce_message(unrelated, sizeof(unrelated));
     require(test::captures == before_capture + 1 && writes == before_write + 1 && native_messages == before_native + 1,
         "inactive wrappers retain native behavior");
+    live_captures();
     std::puts("remote bounce ownership and wire checks passed");
 }
