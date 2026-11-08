@@ -1,9 +1,9 @@
 // Recorder state is slave-local; only the service owner sends bridge messages.
 // One recorder session serves both clients: a timeline bounce (Prepare with
 // args 1 and 2 zero: resample, start now) and a live capture (args[1] = 1 + the
-// capture::Source, args[2] = the song position of its first frame). A capture
-// starts the recorder a beat ahead, marks the block where the slave's own song
-// position reaches the start, and stops itself once the take is complete.
+// capture::Source). The sequencer runs on the master, so a capture waits for its
+// Go, which starts the recorder a beat ahead and gives the frames to the
+// punch-in; it stops itself once the take is complete.
 #include "arranger_bounce_remote.hpp"
 #include "arranger_bounce.hpp"
 #include "stock.hpp"
@@ -14,12 +14,10 @@ using namespace opxy;
 using namespace opxy::platform;
 namespace wire = opxy::platform::bounce_wire;
 const u32 recorder = 0x8429d5b0;
-enum Failure { Busy = 1, Invalid = 2, Capture = 3, Timeout = 4, Save = 5, Late = 6, Jumped = 7 };
+enum Failure { Busy = 1, Invalid = 2, Capture = 3, Timeout = 4, Save = 5 };
 volatile u32 owned, frames, captures, capture_error, stopped;
 // Live capture: mode 0 bounce, else 1 + capture::Source.
-volatile u32 mode, waiting, rolled, marked, mark, take, full;
-u32 start_tick, last_tick;
-const u32 kLead = 96;  // start the recorder one beat before the take
+volatile u32 mode, waiting, marked, mark, take, full, until;
 volatile u32 saving, writer_done, writer_ok, writer_frames, writer_hash, save_complete;
 u32 last_cookie, rejected_cookie, released_cookie, previous_source, previous_enabled, previous_threshold;
 u32 stage_ms, started_ms, saving_ms, reported_frames, reported_error, expected_frames;
@@ -77,8 +75,7 @@ void prepare(const wire::Message& message) {
         return;
     }
     last_cookie = message.cookie;
-    if (message.args[0] <= 6000 || message.args[0] > 877904 || message.args[1] > 2 ||
-        (!message.args[1] && message.args[2])) {
+    if (message.args[0] <= 6000 || message.args[0] > 877904 || message.args[1] > 2 || message.args[2]) {
         reject(message.cookie, Invalid); return;
     }
     if (owned || word(0x842e2a18) || byte(recorder + 0x25) ||
@@ -87,8 +84,8 @@ void prepare(const wire::Message& message) {
     previous_enabled = stock<u32()>(0x8d4db468)();
     previous_threshold = byte(recorder + 0x26);
     frames = captures = capture_error = stopped = saving = writer_done = writer_ok = writer_frames = writer_hash = save_complete = 0;
-    mode = message.args[1]; waiting = mode != 0; rolled = marked = mark = full = 0;
-    take = message.args[0]; start_tick = message.args[2]; last_tick = word(kTicks96);
+    mode = message.args[1]; waiting = mode != 0; marked = mark = full = until = 0;
+    take = message.args[0];
     reported_frames = reported_error = expected_frames = 0;
     ready_sent = stop_sent = result_sent = release_pending = false;
     expected_path[0] = 0;
@@ -100,15 +97,10 @@ void prepare(const wire::Message& message) {
     barrier(); owned = message.cookie; barrier();
     if (!mode) native_command(0);
 }
-// A waiting capture starts its recorder a beat ahead of the take, on the
-// slave's own song position, which is what it hears. A jump back fails.
-void arm_capture() {
-    const u32 now = word(kTicks96);
-    const bool playing = byte(kPlaying) || byte(kPlaying + 1);
-    if (now < last_tick) { capture_error = Jumped; return; }
-    last_tick = now;
-    if (!playing || static_cast<i32>(start_tick - now) > static_cast<i32>(kLead)) return;
-    waiting = 0; started_ms = remote_now(); barrier();
+// Go: start the waiting capture's recorder; the take begins `frames` in.
+void go(u32 frames) {
+    if (!mode || !waiting || stopped || !frames || frames > 877904u) return;
+    until = frames; waiting = 0; started_ms = remote_now(); barrier();
     native_command(0);
 }
 bool bind_save(const u8* payload, u32 size) {
@@ -156,6 +148,7 @@ void sdk_arranger_bounce_message(const void* data, u32 size) {
     if (wire::decode(data, size, master, message)) {
         if (master) { sdk_arranger_bounce_receive(&message); return; }
         if (message.kind == wire::Prepare) { prepare(message); return; }
+        if (message.kind == wire::Go) { if (message.cookie == owned) go(message.args[0]); return; }
         if (message.cookie != owned) {
             if (message.cookie == released_cookie || message.cookie == rejected_cookie) {
                 const u32 kind = message.kind == wire::Stop ? wire::Stopped : wire::Released;
@@ -192,16 +185,12 @@ void sdk_arranger_bounce_capture(u32 object, const void* pcm, u32 words) {
     }
     set_byte(recorder + 0x26, 0);
     *at<volatile u32>(0x840483e4) = 4;
-    const u32 before = frames;
     stock<void(u32, const void*, u32)>(0x8d5072d8)(object, pcm, words);
     frames = word(recorder + 0xc) / channels();
     if (frames >= 882000) capture_error = Capture;
     if (mode && !marked) {
-        // The first block at or past the start is the punch-in; a recorder
-        // that was not rolling before it came in late.
-        if (static_cast<i32>(word(kTicks96) - start_tick) < 0) rolled = 1;
-        else if (!rolled) capture_error = Late;
-        else { mark = before; marked = 1; }
+        // The punch-in is Go's frame count from the recorder's start.
+        if (frames >= until) { mark = until; marked = 1; }
     }
     if (marked && frames - mark >= take + 64) full = 1;
     barrier();
@@ -263,7 +252,6 @@ void sdk_arranger_bounce_remote_poll() {
     stock<void()>(0x8d4d86c0)();
     if (!owned) return;
     barrier();
-    if (waiting && !capture_error) arm_capture();
     if (!stopped && remote_now() - started_ms > 22000u) capture_error = Timeout;
     if (full && !stopped) stop_capture();
     if (saving && !save_complete && remote_now() - saving_ms > 30000u && !reported_error) {
@@ -276,11 +264,10 @@ void sdk_arranger_bounce_remote_poll() {
     // Diagnostics: until the take rolls, a quarter-second Progress with no
     // frames carries the recorder side's stage in its block count:
     // bit 31 marks it, 0 waiting, 1 playing, 2 recorder enabled, 3 capture
-    // pointer set, 4-7 error, 8-19 the start's distance in 96ths + 2048.
+    // pointer set, 4-7 error, 8-19 Go's frames to the punch-in / 256.
     if (!ready_sent && !stopped && remote_now() - stage_ms >= 250u) {
         stage_ms = remote_now();
-        const i32 ahead = static_cast<i32>(start_tick - word(kTicks96));
-        const u32 distance = static_cast<u32>((ahead < -2048 ? -2048 : ahead > 2047 ? 2047 : ahead) + 2048);
+        const u32 distance = until / 256u > 4095u ? 4095u : until / 256u;
         emit(wire::Progress, 0, 0x80000000u | (waiting ? 1u : 0u) | ((byte(kPlaying) || byte(kPlaying + 1)) ? 2u : 0u) |
             (byte(recorder + 0x25) ? 4u : 0u) | (word(0x842e2a18) ? 8u : 0u) | ((capture_error & 15u) << 4) | (distance << 8), 0);
     }

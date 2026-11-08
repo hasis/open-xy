@@ -118,14 +118,22 @@ namespace {
 const u32 ticks96=0x86bd0080, playing=0x860c9b39;
 opxy::capture::Take take(u32 track,u32 start,u32 length,u32 source=0,opxy::i32 offset=0){
     return opxy::capture::Take{source,track,start,length,offset};}
-// Prepare goes out on the first poll, with the slave's own start position.
-void capture_start(const opxy::capture::Take& t,u32 slave_start){
-    const u32 before=sent.size();
+// Prepare goes out on the first poll; Go once stock's song position is a beat
+// from the start (`stock_start` in stock's 96ths), naming the frames left.
+void capture_start(const opxy::capture::Take& t,u32 stock_start){
+    const u32 before=sent.size(), ticks=fake_word(ticks96);
     require(sdk_capture_begin(t)==0,"capture accepted");
     require(sdk_capture_report().status==1,"capture armed");
     sdk_arranger_bounce_poll();
     require(sent.size()==before+1&&sent.back().kind==wire::Prepare&&sent.back().args[0]==request.frames&&
-        sent.back().args[1]==1+t.source&&sent.back().args[2]==slave_start,"capture prepare names frames, source and start");
+        sent.back().args[1]==1+t.source&&sent.back().args[2]==0,"capture prepare names frames and source");
+    store_word(ticks96,stock_start-97);sdk_arranger_bounce_poll();
+    require(sent.size()==before+1,"no Go before the lead");
+    store_word(ticks96,stock_start-96);sdk_arranger_bounce_poll();
+    require(sent.size()==before+2&&sent.back().kind==wire::Go&&sent.back().args[0]==22050,
+        "Go a beat ahead names the frames to the start at 120 BPM");
+    sdk_arranger_bounce_poll();require(sent.size()==before+2,"one Go");
+    store_word(ticks96,ticks);
 }
 // The slave punches in at frame `mark`, then stops itself once the take is in.
 void capture_record(u32 mark){
@@ -178,9 +186,11 @@ void captures(){
     require(sent.back().kind==wire::Stop,"cancel stops the waiting recorder");
     receive(wire::Stopped,64,1,0);sdk_arranger_bounce_poll();settle();
     require(state==5&&sdk_capture_report().status==opxy::capture::cancelled,"no punch-in, no take");
-    // The slave's Late is the capture's reason.
-    capture_start(take(3,384,384),384);
-    receive(wire::Error,6);sdk_arranger_bounce_poll();receive(wire::Stopped,0,0);sdk_arranger_bounce_poll();settle();
+    // A start this side's song position reaches without a Go is late.
+    require(sdk_capture_begin(take(3,384,384))==0,"capture accepted");sdk_arranger_bounce_poll();
+    store_word(ticks96,384);sdk_arranger_bounce_poll();
+    require(sent.back().kind==wire::Stop,"late capture stops the recorder");
+    receive(wire::Stopped,0,0);sdk_arranger_bounce_poll();settle();store_word(ticks96,100);
     require(state==6&&sdk_capture_report().failure==late,"late punch-in identified");
     // A sampler replaced during the take is not assigned.
     capture_start(take(3,384,384),384);capture_record(4000);engine_type=3;complete_save();settle();

@@ -43,9 +43,9 @@ u32 diagnostic_timeout;
 volatile u32 failure_reason, remote_error;
 // Capture: the client, its take, the slave's punch-in frame plus one, and the
 // Linear placement in timeline ticks (20 per 96th).
-u32 mode, take_source, stock_start, punch, linear_start, linear_length, capture_state, capture_failure;
+u32 mode, take_source, stock_start, last_ticks, punch, linear_start, linear_length, capture_state, capture_failure;
 i32 take_offset;
-bool linear;
+bool linear, go_sent;
 void fail_reason(u32 value) { if (!failure_reason) failure_reason = value; }
 void count(volatile u32& value) { if (value < 65535u) ++value; }
 u32 diagnostic_flags() {
@@ -183,10 +183,10 @@ u32 sdk_capture_begin(const capture::Take& take) {
     editor = stock<u32()>(0x8c0a424c)();
     if (!editor || recorder_busy(editor)) return capture::busy;
     request = Request{0, 2, take.track, 0, 0, frames, word(0x840a0524), stock<u32()>(0x8d584224)(), false};
-    mode = 1; take_source = take.source; take_offset = take.offset; punch = 0; linear = timeline;
+    mode = 1; take_source = take.source; take_offset = take.offset; punch = 0; linear = timeline; go_sent = false;
     linear_start = take.start * 20u; linear_length = take.length * 20u;
-    // The slave compares its own song position, which is what it plays.
-    stock_start = word(kTicks96) + ahead;
+    // The sequencer runs here, not on the slave: this side sends Go a beat ahead.
+    last_ticks = word(kTicks96); stock_start = last_ticks + ahead;
     return open_session();
 }
 void sdk_capture_end(u32 length) {
@@ -309,8 +309,23 @@ void sdk_arranger_bounce_poll() {
     }
     if (!prepare_sent && (dispatch_started || mode) && !cancelled) {
         prepare_sent = true; barrier();
-        if (mode) sdk_arranger_bounce_send(wire::Prepare, cookie, request.frames, 1 + take_source, stock_start);
+        if (mode) sdk_arranger_bounce_send(wire::Prepare, cookie, request.frames, 1 + take_source, 0);
         else sdk_arranger_bounce_send(wire::Prepare, cookie, request.frames, 0, 0);
+    }
+    // Only this side's song position moves (the slave's copy stays still), so
+    // Go starts the recorder a beat ahead with the frames left to the start.
+    // ponytail: GUI-poll and bridge latency land in the punch-in (the nudge
+    // control trims it); a slave-side frame clock would remove it.
+    if (mode && prepare_sent && !go_sent && !cancelled) {
+        const u32 now = word(kTicks96);
+        const i32 left = static_cast<i32>(stock_start - now);
+        if (now < last_ticks) { fail_reason(1); cancelled = 2; }
+        else if (left <= 0) { fail_reason(capture::late); cancelled = 2; }
+        else if ((byte(kPlaying) || byte(kPlaying + 1)) && left <= static_cast<i32>(capture::lead)) {
+            go_sent = true; barrier();
+            sdk_arranger_bounce_send(wire::Go, cookie, capture::frames(static_cast<u32>(left), project_bpm_x10()), 0, 0);
+        }
+        last_ticks = now;
     }
     if (transport_started && state == 1) state = 2;
     if (!prepare_sent) {

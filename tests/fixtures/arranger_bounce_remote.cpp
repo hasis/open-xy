@@ -132,52 +132,42 @@ void release(u32 cookie) {
 }
 
 namespace test {
-const u32 ticks96 = 0x86bd0080, playing = 0x860c9b39;
-// A capture: the recorder waits for its one-beat lead on the slave's song
-// position, the punch-in is the first block at the start, and the recorder
-// stops itself once the take is in.
+// A capture: the recorder waits for the master's Go, which starts it a beat
+// ahead and names the punch-in frame; the slave's own song position is never
+// read. The recorder stops itself once the take is in.
 void live_captures() {
-    put_word(playing, 1); put_word(ticks96, 1000);
     const u32 started = starts;
-    command(wire::Prepare, 20, 88200, 1, 1200);
+    command(wire::Prepare, 20, 88200, 1);
     require(starts == started && source == 2 && enabled == 1, "an input capture keeps stock's source and waits");
     sdk_arranger_bounce_remote_poll();
-    require(starts == started, "no recorder before the lead");
-    put_word(ticks96, 1110); sdk_arranger_bounce_remote_poll();
-    require(starts == started + 1, "recorder starts a beat ahead");
+    require(starts == started, "no recorder before Go");
+    command(wire::Go, 20, 100);
+    require(starts == started + 1, "Go starts the recorder");
     record(1); sdk_arranger_bounce_remote_poll();
     require(last_reply(wire::Ready, 20).args[2] == 0, "rolling is not yet the punch-in");
-    put_word(ticks96, 1200); record(1); sdk_arranger_bounce_remote_poll();
-    require(last_reply(wire::Progress, 20).args[2] == 65, "punch-in is the frame before the start block");
+    record(1); sdk_arranger_bounce_remote_poll();
+    require(last_reply(wire::Progress, 20).args[2] == 101, "punch-in is Go's frame");
     u32 blocks = 0;
     while (!reply_count(wire::Stopped, 20) && blocks < 2000) { record(1); sdk_arranger_bounce_remote_poll(); ++blocks; }
     const wire::Message stopped = last_reply(wire::Stopped, 20);
-    require(stopped.args[2] == 65 && stopped.args[0] >= 64 + 88200 + 64 && stopped.args[0] <= 64 + 88200 + 192,
+    require(stopped.args[2] == 101 && stopped.args[0] >= 100 + 88200 + 64 && stopped.args[0] <= 100 + 88200 + 192,
         "the recorder stops itself after the take");
     require(!reply_count(wire::Error, 20), "a clean take reports no error");
     release(20);
 
-    put_word(ticks96, 2000);
-    command(wire::Prepare, 21, 88200, 2, 2050);
+    command(wire::Prepare, 21, 88200, 2);
     require(source == 4, "a master capture resamples");
-    sdk_arranger_bounce_remote_poll(); put_word(ticks96, 2060); record(1); sdk_arranger_bounce_remote_poll();
-    require(last_reply(wire::Error, 21).args[0] == 6 && reply_count(wire::Stopped, 21), "late recorder reported");
-    release(21);
+    command(wire::Go, 99, 100);
+    require(starts == started + 1, "Go of another session ignored");
+    command(wire::Stop, 21); release(21);
 
-    put_word(ticks96, 3000);
-    command(wire::Prepare, 22, 88200, 1, 3300); put_word(ticks96, 100); sdk_arranger_bounce_remote_poll();
-    require(last_reply(wire::Error, 22).args[0] == 7, "a jump back while waiting fails");
-    release(22);
-
-    put_word(ticks96, 4000);
     const u32 stopping = stops, before = starts;
-    command(wire::Prepare, 23, 88200, 1, 4300); command(wire::Stop, 23);
+    command(wire::Prepare, 23, 88200, 1); command(wire::Stop, 23);
     require(last_reply(wire::Stopped, 23).args[0] == 0 && starts == before && stops == stopping,
         "a capture cancelled while waiting never touches the recorder");
     release(23);
 
-    put_word(ticks96, 5000);
-    command(wire::Prepare, 24, 88200, 1, 5050); sdk_arranger_bounce_remote_poll();
+    command(wire::Prepare, 24, 88200, 1); command(wire::Go, 24, 64); sdk_arranger_bounce_remote_poll();
     put_byte(recorder + 0x27, 0); record(1); sdk_arranger_bounce_remote_poll();
     require(!reply_count(wire::Error, 24), "an input capture may record mono");
     command(wire::Stop, 24); release(24);
