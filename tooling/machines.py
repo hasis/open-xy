@@ -478,6 +478,8 @@ def machine_at(root, identity=None):
             require_sdk(version, (1, 4), 'A partially filled second page')
     if 'hidePages' in definition:
         require_sdk(version, (1, 9), 'Hidden stock pages ("hidePages")')
+    if isinstance(definition.get('press'), dict):
+        require_sdk(version, (1, 10), 'A note player click-toggle control ("press")')
     if kind == 'effect' and paged(definition):
         require_sdk(version, (1, 7), 'An effect whose press switches the page ("press": "page")')
     if shift_parameters(definition):

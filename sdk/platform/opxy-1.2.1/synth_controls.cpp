@@ -22,6 +22,9 @@ const char* sdk_synth_title(opxy::u32, opxy::u32) __asm__("sdk_synth_title");
 }
 opxy::u32 (*sdk_aux_engine)(opxy::u32) = nullptr;
 bool (*sdk_aux_owns_page)(opxy::u32) = nullptr;
+// The note-player service's click handler, set by sdk_player_startup when a build links
+// players (players.cpp); null in a build without them, so a click reaches no player.
+opxy::u32 (*sdk_player_press)(opxy::u32) = nullptr;
 
 namespace {
 using opxy::u32;
@@ -237,6 +240,10 @@ void sdk_synth_press(u32 encoder) {
             const u32 next = m->next[t->slots[i]];
             if (next < opxy::parameter_slots) t->slots[i] = static_cast<u8>(next);
         }
+    } else if (sdk_player_press) {
+        // An owned note player's own page: a click toggles the player's lead voicing.
+        // sdk_player_press gates on the player's controller, so other pages are untouched.
+        sdk_player_press(encoder);
     }
 }
 

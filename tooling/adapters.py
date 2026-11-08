@@ -758,6 +758,16 @@ def generate_player_object(directory, m):
                   PAGE='nullptr', PAGE_READY='nullptr', PAGE_DECLARATIONS='', PAGE_UNIT='')
     steps = [enum_steps(p) for p in m.definition['parameters']]
     values['STEPS'] = ', '.join(map(str, steps + [0] * (4 - len(steps))))
+    # A click-toggle control (definition "press"): the control's index and the enum
+    # choice a press toggles it to; 255 (no control) when the player declares no press.
+    press = m.definition.get('press')
+    if isinstance(press, dict):
+        parameters = m.definition['parameters']
+        control = next(i for i, p in enumerate(parameters) if p['id'] == press['toggle'])
+        choice = parameters[control]['mapping']['labels'].index(press['choice'])
+        values['PRESS_CONTROL'], values['PRESS_CHOICE'] = str(control), str(choice)
+    else:
+        values['PRESS_CONTROL'], values['PRESS_CHOICE'] = '255', '0'
     if m.display == 'player':
         p = m.prefix
         drawn = 'display' in m.definition['resources']

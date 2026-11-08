@@ -110,6 +110,9 @@ void sdk_send_refresh() __asm__("sdk_send_refresh");
 // aux tracks (aux_tracks.cpp) in builds that link them, null in others.
 extern opxy::u32 (*sdk_aux_engine)(opxy::u32) __asm__("sdk_aux_engine");
 extern bool (*sdk_aux_owns_page)(opxy::u32) __asm__("sdk_aux_owns_page");
+// A click of encoder 0..3 on an owned note player's own page (players.cpp); null until
+// sdk_player_startup sets it, and in a build that links no players.
+extern opxy::u32 (*sdk_player_press)(opxy::u32) __asm__("sdk_player_press");
 // The send page's title for position `index` of the effect on the selected send
 // track: the name of the slot it shows, which a press may have moved to an alternate.
 const char* sdk_fx_title(opxy::u32 effect, opxy::u32 index) __asm__("sdk_fx_title");
