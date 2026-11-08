@@ -264,10 +264,10 @@ def main():
                 require((prefix / name).read_bytes() == art, 'Extension artwork differs')
                 expected_files[name] = art
         # Linear by Veff's reviewed timeline artwork ships with every build.
-        if profile.get('arranger_svg_sha256'):
+        if kit['profile'].get('arranger_svg_sha256'):
             name = 'content/display/open-xy-arranger.svg'
             art = (ROOT / 'sdk/platform/opxy-1.2.1/arranger.svg').read_bytes()
-            require(sha(art) == profile['arranger_svg_sha256'] and (prefix / name).read_bytes() == art,
+            require(sha(art) == kit['profile']['arranger_svg_sha256'] and (prefix / name).read_bytes() == art,
                     'Arranger artwork differs')
             expected_files[name] = art
         with zipfile.ZipFile(prefix.with_suffix('.zip')) as archive:
