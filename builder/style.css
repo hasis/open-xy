@@ -768,3 +768,10 @@ footer details[open] { flex-basis:100%; }
 .memory-expand input { margin:2px 0 0; cursor:pointer; }
 .memory-expand-name { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-weight:600; cursor:pointer; }
 .memory-expand-note { color:var(--muted); font-size:12px; margin:4px 0 0; }
+
+.machine-meta .machine-cpu-high { display:inline; margin-left:6px; font-size:10px; color:#ffd45c; border:1px solid #ffd45c; padding:1px 6px; border-radius:4px; white-space:nowrap; }
+.inspector-tags { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
+.tag.detail-cpu-high { color:#ffd45c; border:1px solid #ffd45c; }
+.tag.detail-cpu-high[hidden] { display:none; }
+.cpu-high-tooltip { position:fixed; z-index:1000; width:max-content; max-width:min(320px,calc(100vw - 16px)); padding:10px 12px; border:1px solid #ffd45c; border-radius:6px; background:var(--panel); color:var(--ink); font:12px/1.5 Arial,Helvetica,sans-serif; pointer-events:none; box-shadow:0 4px 16px #0008; }
+.cpu-high-tooltip[hidden] { display:none; }

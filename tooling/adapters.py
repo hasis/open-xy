@@ -83,8 +83,15 @@ def generate_voice(directory, m, sweep=False):
         values['PAD_COUNT'] = len(pads)
         values['PAD_BITS'] = ', '.join(str(f['bits']) for f in pads) or '1'
         values['PAD_SIGNS'] = sum(1 << i for i, f in enumerate(pads) if f.get('signed'))
+        values['TRANSPORT'] = 'true' if drum_transport(m) else 'false'
     path = expand('drum_voice.cpp.in' if m.kind == 'drum' else 'voice.cpp.in', values, Path(directory) / 'voice.cpp')
     return append_callback(path, m) if m.kind == 'drum' else path
+
+
+def drum_transport(m):
+    """Whether a drum kit's adapter passes the tempo to its drum_transport: a kit declaring
+    SDK 1.10 or later. Older kits never get the call, whatever their source defines."""
+    return m.kind == 'drum' and getattr(m, 'sdk', (1, 0)) >= (1, 10)
 
 
 def pad_mix(m):
@@ -756,7 +763,8 @@ def generate_player_object(directory, m):
     from .native import display_ids, player_page_ids
     values = dict(PREFIX=m.prefix, NAMESPACE=m.definition['id'], NAME=m.native_name,
                   PAGE='nullptr', PAGE_READY='nullptr', PAGE_DECLARATIONS='', PAGE_UNIT='')
-    steps = [enum_steps(p) for p in m.definition['parameters']]
+    # One choice marks an absent slot: its encoder turns nothing (players.cpp).
+    steps = [1 if p.get('absent') else enum_steps(p) for p in m.definition['parameters']]
     values['STEPS'] = ', '.join(map(str, steps + [0] * (4 - len(steps))))
     # A click-toggle control (definition "press"): the control's index and the enum
     # choice a press toggles it to; 255 (no control) when the player declares no press.

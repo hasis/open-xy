@@ -6,6 +6,8 @@
 #define require(x) do { if (!(x)) { std::fprintf(stderr,"line %d\n",__LINE__); std::abort(); } } while(0)
 using namespace opxy;
 u32 fake_track=0;
+// synth_controls.cpp owns the click handler pointer on the device.
+u32 (*sdk_player_press)(u32) __asm__("sdk_player_press")=nullptr;
 volatile i32 sdk_track_octaves[8]={};
 namespace {
 u32 selected=6, writes=0, continuous=0, edited=99;
@@ -26,13 +28,21 @@ const platform::Player* linear() {
     static const platform::Player player={reinterpret_cast<const char*>(7),"linear",nullptr,nullptr,nullptr,{0,0,0,0}};
     return &player;
 }
+const platform::Player* absent() {
+    static const platform::Player player={reinterpret_cast<const char*>(8),"absent",nullptr,nullptr,nullptr,{0,4,13,1}};
+    return &player;
+}
 }
 extern "C" {
-const platform::PlayerEntry sdk_players[]={{enums},{linear}};
-const u32 sdk_player_count=2;
+const platform::PlayerEntry sdk_players[]={{enums},{linear},{absent}};
+const u32 sdk_player_count=3;
 u32 (*sdk_screen_substitute)(u32)=nullptr;
 }
+// The controller on top: a turn records it so a click only toggles under Maestro.
+u32 top_vtable=1;
+const u32* top_controller_fake() { return &top_vtable; }
 const void* stock_address(u32 address) {
+    if(address==0x8c0944b0) return reinterpret_cast<const void*>(&top_controller_fake);
     if(address==0x8d57efb8) return reinterpret_cast<const void*>(&selected_type);
     if(address==0x8d5863d8) return reinterpret_cast<const void*>(&parameters);
     if(address==0x8d586474) return reinterpret_cast<const void*>(&set_parameter);
@@ -59,6 +69,12 @@ int main() {
     selected=6; fake_track=8;
     require(sdk_player_turn(2,one)==0);
     fake_track=0;
+    // An absent slot is handled and edits nothing; the other slots still edit.
+    selected=8;
+    const u32 absent_writes=writes;
+    require(sdk_player_turn(3,one)==1 && writes==absent_writes);
+    require(sdk_player_turn(2,one)==1 && writes==absent_writes+1);
+    selected=6;
     require(sdk_player_turn(4,one)==0 && sdk_player_turn(2,nullptr)==0);
     std::puts("owned player controls bypass stock hold mode; enum detents and stock fallback passed");
 }
