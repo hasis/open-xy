@@ -37,6 +37,7 @@ int sdk_arranger_screen_owned(u32) __asm__("sdk_arranger_screen_owned");
 
 namespace {
 typedef __UINTPTR_TYPE__ Address;
+// Only engine, effect and sample rows call it; a collection of players has none.
 __attribute__((unused)) u32 value(const char* symbol) { return static_cast<u32>(reinterpret_cast<Address>(symbol)); }
 }
 
