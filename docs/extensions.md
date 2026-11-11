@@ -177,6 +177,13 @@ intercept the controller recording events listed above. Its optional
 `transport` (audio) and `control` (GUI tick) callbacks give it the transport,
 and `control` the processor actions.
 
+## Drumline page
+
+A [Drumline-page extension](drumline-page.md) gives stock Drumline a second page
+of one to four per-key parameters, with step locks, and processes each hit's
+voice through the SDK's `drumline_page` capability. One extension per build owns
+it; the builder offers it like a claim.
+
 ## Change the SDK for an extension
 
 Reuse first: read the events table. Most needs are a subscriber that filters an
