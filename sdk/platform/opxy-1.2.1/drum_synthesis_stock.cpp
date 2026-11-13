@@ -230,14 +230,53 @@ opxy::u32 sdk_scramble_engine(opxy::u32 track) {
     return sdk_drum_alias(opxy::platform::stock<opxy::u32(opxy::u32)>(0x8d58781c)(track));
 }
 
+// A kit's key re-rolled as the track menu's scramble rolls it: a model (unless
+// `keep_model`: a held pad's scramble, as stock Drumline's 8d4d60f4 re-rolls only a
+// pad's four parameter words and keeps its type) and a value for every control that
+// model uses, within the kit's scramble range, packed as an edit packs them; its choke group, pan, level and pad fields stay, and a padMix key
+// the kit had not set up is set up as its first edit would be (sdk_drum_edit), so it
+// sounds as before apart from the scramble. `seed` is the xorshift state. False when
+// the key has no record.
+static bool scramble_key(const opxy::platform::DrumMachine& machine, const opxy::platform::DrumCodec& codec,
+                         opxy::u32 track, opxy::u32 key, opxy::u32& seed, bool keep_model = false) {
+    using namespace opxy;
+    using namespace opxy::platform;
+    const auto next = [&seed](u32 span) {
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        return ((seed >> 16) * span) >> 16;   // 0 .. span - 1, without a divide
+    };
+    void* region = pad_region(track, key);
+    u8 model, controls[kDrumControlCount];
+    if (!drum_region_values(machine, track, key, region, &model, controls)) return false;
+    if (!keep_model) model = static_cast<u8>(next(machine.model_count));
+    for (u32 slot = 0; slot < kDrumControlCount; ++slot) {
+        if (!machine.used(model, slot)) continue;
+        u8 low = 0, high = 127;
+        if (machine.scramble_range) machine.scramble_range(model, slot, &low, &high);
+        if (high > 127) high = 127;
+        if (low > high) low = high;
+        controls[slot] = static_cast<u8>(low + next(high - low + 1u));
+    }
+    unsigned char* record = static_cast<unsigned char*>(region);
+    const bool setup = machine.pad_mix && !drum_ready(record);
+    if (!drum_pack(model, controls, static_cast<i32*>(region) + 1, codec)) return false;
+    record[24] = drum_mark(record[24]);
+    if (setup) {
+        static_cast<i32*>(region)[kDrumPadWord / 4] = static_cast<i32>(kDrumPadReady);
+        record[kDrumLevel] = 0;
+    }
+    stock<void(u32)>(0x8d4d5f18)(key);
+    return true;
+}
+// Stock's own generator seeds a scramble, so each one differs.
+static opxy::u32 scramble_seed() {
+    return static_cast<opxy::u32>(opxy::platform::stock<opxy::i32(opxy::u32, opxy::u32)>(0x8c0b5230)(0, 0)) | 1u;
+}
+
 // 8c0b5430: the drum branch's one call. Stock's (8d4d622c) re-rolls each of the
 // 24 pads' instrument type and settings, keeping its choke group, publishes
 // each pad (8d4d5f18) and then the change (8d585ee8). On an owned kit each key
-// gets a model and a value for every control that model uses, within the
-// kit's scramble range, packed as an edit packs them. Its choke group, pan,
-// level and pad fields stay; a padMix key the kit had not set up is set up as
-// its first edit would be (sdk_drum_edit), so it sounds as before apart from
-// the scramble. Other tracks keep stock's.
+// is re-rolled as scramble_key does. Other tracks keep stock's.
 void sdk_drum_scramble() {
     using namespace opxy;
     using namespace opxy::platform;
@@ -246,34 +285,90 @@ void sdk_drum_scramble() {
     if (!machine) return stock<void()>(0x8d4d622c)();
     const DrumCodec codec = drum_codec(machine->model_count, machine->count);
     if (!codec.fits() || !machine->model_count) return;
-    // Stock's own generator seeds it, so each scramble differs.
-    u32 seed = static_cast<u32>(stock<i32(u32, u32)>(0x8c0b5230)(0, 0)) | 1u;
-    const auto next = [&seed](u32 span) {
-        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-        return ((seed >> 16) * span) >> 16;   // 0 .. span - 1, without a divide
-    };
-    for (u32 key = 53; key < 77; ++key) {
-        void* region = pad_region(track, key);
-        u8 model, controls[kDrumControlCount];
-        if (!drum_region_values(*machine, track, key, region, &model, controls)) continue;
-        model = static_cast<u8>(next(machine->model_count));
-        for (u32 slot = 0; slot < kDrumControlCount; ++slot) {
-            if (!machine->used(model, slot)) continue;
-            u8 low = 0, high = 127;
-            if (machine->scramble_range) machine->scramble_range(model, slot, &low, &high);
-            if (high > 127) high = 127;
-            if (low > high) low = high;
-            controls[slot] = static_cast<u8>(low + next(high - low + 1u));
-        }
-        unsigned char* record = static_cast<unsigned char*>(region);
-        const bool setup = machine->pad_mix && !drum_ready(record);
-        if (!drum_pack(model, controls, static_cast<i32*>(region) + 1, codec)) continue;
-        record[24] = drum_mark(record[24]);
-        if (setup) {
-            static_cast<i32*>(region)[kDrumPadWord / 4] = static_cast<i32>(kDrumPadReady);
-            record[kDrumLevel] = 0;
-        }
-        stock<void(u32)>(0x8d4d5f18)(key);
-    }
+    u32 seed = scramble_seed();
+    for (u32 key = 53; key < 77; ++key) scramble_key(*machine, codec, track, key, seed);
     stock<void()>(0x8d585ee8)();
+}
+
+// Held-pad actions. With a pad held, the instrument key-down handler (8c0b2e4c) runs
+// M1..M4 (table 0x8400e36c) as scramble, copy, paste and reset of the held key
+// (0x8400dfc8, which a pad's key-down stores, 8c0b2ff4) for engine 4 with its held-pad
+// overlay on (controller + 0x2c, which 8c0b2068 sets on a pad's key-down and clears on
+// its key-up). An owned kit answers both handlers as 4 (sdk_sample_pad_key_engine) and
+// 8c0b2068's own engine query as 4 (sdk_drum_held_pad_engine), so it gets the same
+// mode; copy and paste move the whole pad entry (its sends included) through stock's
+// clipboard (sdk_sample_pad_copy, sdk_sample_pad_paste), and these two calls are
+// the kit's own.
+//
+// 8c0b20a2: 8c0b2068's query of the track's engine, which picks the page whose
+// held-pad menu it shows: Drumline's for 4, the drum sampler's otherwise. An owned kit
+// answers 4, so the drum sampler's page is never touched for one.
+opxy::u32 sdk_drum_held_pad_engine(opxy::u32 track) {
+    using namespace opxy::platform;
+    const opxy::u32 id = track_engine(track);
+    return track < kTracks && sdk_drum_machine(id) ? 4 : id;
+}
+
+// 8c0b3170: M1's call of Drumline's one-pad scramble 8d4d60f4(key), the held key. On
+// an owned kit's track that key alone is re-rolled, its model kept (stock's re-rolls a
+// pad's parameters and keeps its type): every control the model uses, within the
+// kit's scramble range; elsewhere stock's.
+void sdk_drum_pad_scramble(opxy::u32 key) {
+    using namespace opxy;
+    using namespace opxy::platform;
+    const u32 track = byte(kSelectedTrack);
+    const DrumMachine* machine = track < kTracks ? sdk_drum_machine(track_engine(track)) : nullptr;
+    if (!machine) return stock<void(u32)>(0x8d4d60f4)(key);
+    const DrumCodec codec = drum_codec(machine->model_count, machine->count);
+    if (key >= 128 || !codec.fits() || !machine->model_count) return;
+    u32 seed = scramble_seed();
+    if (scramble_key(*machine, codec, track, key, seed, true)) stock<void()>(0x8d585ee8)();
+}
+
+// 8c0b32d6: M4's call of Drumline's pad reset 8d582048(track, key), which writes stock's
+// default kit entry for the pad (type, choke group, params, word, level) and centres its
+// pan, then publishes it (8d585ee8, the builder 8d5ad660). On an owned kit's track the
+// key goes back to the kit's defaults instead: its default model and controls marked,
+// stock's default choke group for the pad (0x8409fce0 + 4 * slot, as 8d5820a8 reads
+// it), every pad field neutral and its sends TRK (set up, with the amount bytes 0),
+// 0 dB and centred. True as stock's, for the audition that follows (8c0b32de).
+opxy::u32 sdk_drum_pad_reset(opxy::u32 track, opxy::u32 key) {
+    using namespace opxy;
+    using namespace opxy::platform;
+    const DrumMachine* machine = track < kTracks ? sdk_drum_machine(track_engine(track)) : nullptr;
+    if (!machine) return stock<u32(u32, u32)>(0x8d582048)(track, key);
+    unsigned char* record = static_cast<unsigned char*>(pad_region(track, key));
+    if (!record || key < 53 || key >= 53 + kDrumPatternPads) return 0;
+    u8 model, controls[kDrumControlCount];
+    machine->defaults(key, &model, controls);
+    if (!drum_pack(model, controls, reinterpret_cast<i32*>(record) + 1, drum_codec(machine->model_count, machine->count)))
+        return 0;
+    const u32 group = word(0x8409fce0 + 4 * (key - 53)) & 15u;
+    record[24] = drum_mark(static_cast<u8>(group << 4));
+    reinterpret_cast<i32*>(record)[kDrumPadWord / 4] = machine->pad_mix ? static_cast<i32>(kDrumPadReady) : 0;
+    for (u32 send = 0; send < kDrumSends; ++send) record[kDrumSendByte[send]] = 0;
+    record[kDrumLevel] = 0;
+    record[kDrumPan] = 0;
+    stock<void()>(0x8d585ee8)();
+    stock<void(u32)>(0x8d4d5f18)(key);
+    return 1;
+}
+
+// 8c0b2978: the instrument controller's shifted key handler (8c0b28a8) asks whether a
+// key is a pad (8d5b8814) and then, for stock's drum pages only (the track's engine
+// 3 or 4, 8c0b2986, unaliased), not while playing (0x860c9b39), holds the pad for
+// per-key editing: its canonical key (8d5b89ac with the track's octave, 8d58f65c) into
+// 0x8400dfc8 (8c0b29ce). On an owned kit's track the SDK holds it the same way, so
+// Shift and a pad move the Shift row and the encoders to that pad, as on Drumline;
+// before, only a plain pad press held one (8c0b2ff4), and a Shift press left the last
+// one held until a track or page change cleared it. The rest is stock's.
+opxy::u32 sdk_drum_shift_pad(opxy::u32 code) {
+    using namespace opxy;
+    using namespace opxy::platform;
+    const u32 pad = stock<u32(u32)>(0x8d5b8814)(code);
+    const u32 track = byte(kSelectedTrack);
+    if (!pad || !owned_kit(track) || byte(kPlaying) || byte(kPlaying + 1)) return pad;
+    const i32 octave = stock<i32(u32)>(0x8d58f65c)(track);
+    *at<volatile u32>(kDrumEditKey) = stock<u32(u32, i32)>(0x8d5b89ac)(code, octave);
+    return pad;
 }

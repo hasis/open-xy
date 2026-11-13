@@ -21,6 +21,10 @@ opxy::u32 sdk_synth_turn(opxy::u32, opxy::u32, opxy::u32, opxy::u32) __asm__("sd
 opxy::u32 sdk_synth_scramble(opxy::u32, opxy::u32, opxy::u32, opxy::i32) __asm__("sdk_synth_scramble");
 opxy::u32 sdk_scramble_engine(opxy::u32) __asm__("sdk_scramble_engine");
 void sdk_drum_scramble() __asm__("sdk_drum_scramble");
+opxy::u32 sdk_drum_held_pad_engine(opxy::u32) __asm__("sdk_drum_held_pad_engine");
+opxy::u32 sdk_drum_pad_reset(opxy::u32, opxy::u32) __asm__("sdk_drum_pad_reset");
+void sdk_drum_pad_scramble(opxy::u32) __asm__("sdk_drum_pad_scramble");
+opxy::u32 sdk_drum_shift_pad(opxy::u32) __asm__("sdk_drum_shift_pad");
 }
 namespace {
 using namespace opxy;
@@ -86,6 +90,20 @@ i32 scrambled(u32 slot, u32 flag) {
 }
 u32 stock_scrambles;
 void stock_scramble() { ++stock_scrambles; }
+// A pad's key-layer doubles: pads are codes 26..49 (stock's 8d5b8814), each the
+// canonical key 53 + code - 26 at octave 0, 12 more an octave; one code may be held
+// (M1, code 6, among others); stock's playing bytes; stock Drumline's one-pad scramble.
+u32 held_code, stock_pad_scrambles, stock_pad_scrambled;
+i32 octave;
+unsigned char playing[2];
+u32 is_pad(u32 code) { return code - 26 < 24; }
+i32 track_octave(u32 selected) { require(selected == track); return octave; }
+u32 canonical_pad(u32 code, i32 shift) { return static_cast<u32>(static_cast<i32>(code) + 27 + 12 * shift); }
+u32 key_held(u32 code) { return held_code && code == held_code; }
+void stock_pad_scramble(u32 pad) { ++stock_pad_scrambles; stock_pad_scrambled = pad; }
+// Stock's default kit (8d582048 reads its choke groups at 0x8409fce0) and its reset.
+u32 default_groups[24], stock_resets;
+u32 stock_reset(u32, u32) { ++stock_resets; return 7; }
 // The 33-model kit narrows its first control to 100 and its third to 40..50.
 void narrow(u32, u32 slot, u8* low, u8* high) {
     require(*low == 0 && *high == 127);
@@ -256,12 +274,22 @@ opxy::platform::Address opxy::platform::host_stock_address(Address address) {
     case 0x8d5acf28: return reinterpret_cast<Address>(&set);
     case 0x8c0b5230: return reinterpret_cast<Address>(&scrambled);
     case 0x8d4d622c: return reinterpret_cast<Address>(&stock_scramble);
+    case 0x8d5b8814: return reinterpret_cast<Address>(&is_pad);
+    case 0x8d58f65c: return reinterpret_cast<Address>(&track_octave);
+    case 0x8d5b89ac: return reinterpret_cast<Address>(&canonical_pad);
+    case 0x8d5b7d7c: return reinterpret_cast<Address>(&key_held);
+    case 0x8d4d60f4: return reinterpret_cast<Address>(&stock_pad_scramble);
+    case 0x8d582048: return reinterpret_cast<Address>(&stock_reset);
+    case 0x860c9b39: return reinterpret_cast<Address>(playing);
+    case 0x860c9b3a: return reinterpret_cast<Address>(playing + 1);
     case 0x8c0b2468: return reinterpret_cast<Address>(&stock_steps);
     case 0x840a0528: return reinterpret_cast<Address>(&loading);
     case 0x1000: return reinterpret_cast<Address>(turn_event);
     default:
         if (address >= kObject && address < kObject + sizeof(object))
             return reinterpret_cast<Address>(object) + (address - kObject);
+        if (address >= 0x8409fce0 && address < 0x8409fce0 + sizeof(default_groups))
+            return reinterpret_cast<Address>(default_groups) + (address - 0x8409fce0);
         if (address >= reinterpret_cast<Address>(preset_pattern) &&
             address < reinterpret_cast<Address>(preset_pattern) + sizeof(preset_pattern)) return address;
         std::abort();
@@ -1102,6 +1130,89 @@ int main() {
         std::memcpy(regions, saved, sizeof(regions));
         engine = saved_engine; key = saved_key; publications = saved_publications; dirty = saved_dirty;
         last_key = saved_last;
+    }
+
+    {
+        // Shift and a pad (the shifted key handler's pad check, 8c0b2978): on an owned
+        // kit the pad is held for per-key editing, its canonical key at the track's
+        // octave, as stock holds a Drumline pad; not while playing, not for a key that
+        // is no pad, and never on another engine (stock holds Drumline's itself).
+        const u32 saved_engine = engine, saved_latch = edit_latch;
+        engine = 41; edit_latch = 60;
+        require(sdk_drum_shift_pad(30) == 1 && edit_latch == 57 && drum_edit_key(0) == 57);
+        octave = 1;
+        require(sdk_drum_shift_pad(27) == 1 && edit_latch == 66);
+        octave = 0;
+        for (u32 other_key : {12u, 25u, 50u, 53u, 55u, 57u})   // no pad: past 26..49
+            require(sdk_drum_shift_pad(other_key) == 0 && edit_latch == 66);
+        playing[1] = 1;
+        require(sdk_drum_shift_pad(31) == 1 && edit_latch == 66);
+        playing[1] = 0;
+        for (u32 other : {4u, 3u, 34u + 43u}) {
+            engine = other;
+            require(sdk_drum_shift_pad(32) == 1 && edit_latch == 66);
+        }
+
+        // A pad held and key code 6 (the key-down handler's held-pad action, 8c0b309c):
+        // an owned kit's held key alone is re-rolled, as its track scramble rolls each
+        // key; Drumline and every other engine keep stock's own test and scramble.
+        i32 saved[24][32];
+        std::memcpy(saved, regions, sizeof(regions));
+        const u32 saved_publications = publications, saved_dirty = dirty, saved_last = last_key;
+        rolling = true;
+        engine = 41;
+        // 8c0b2068 shows an owned kit's held pad on Drumline's page (4), never the drum
+        // sampler's; every other engine keeps its own.
+        require(sdk_drum_held_pad_engine(0) == 4);
+        for (u32 other : {3u, 4u, 34u + 43u}) {
+            engine = other;
+            require(sdk_drum_held_pad_engine(0) == other);
+        }
+        engine = 41;
+        const u32 before = publications, changes = dirty;
+        bool moved = false;
+        for (u32 round = 0; round < 6; ++round) {
+            i32 was[24][32];
+            std::memcpy(was, regions, sizeof(regions));
+            sdk_drum_pad_scramble(58);
+            require(publications == before + round + 1 && dirty == changes + round + 1 && last_key == 58);
+            // The key keeps its model: a held pad's scramble re-rolls only its controls, as
+            // stock's does.
+            u8 kept = 99, now = 98, values[8];
+            if (round) require(drum_unpack(was[5] + 1, &kept, values));
+            require(drum_unpack(regions[5] + 1, &now, values) && (!round || now == kept));
+            for (u32 pad = 0; pad < 24; ++pad)
+                if (pad != 5) require(!std::memcmp(regions[pad], was[pad], sizeof(was[pad])));
+            moved = moved || std::memcmp(regions[5], was[5], sizeof(was[5]));
+            require(drum_marked(reinterpret_cast<const u8*>(regions[5])[24]) && drum_ready(regions[5]));
+        }
+        require(moved && !stock_pad_scrambles);
+        // M4's reset: the key back to the kit's defaults (defaults(): model 1 for key 58,
+        // controls 20 + slot, the last the key), marked with stock's default choke group, every pad field
+        // neutral, its sends TRK, 0 dB and centred; the pads beside it untouched.
+        u8* pad = reinterpret_cast<u8*>(regions[5]);
+        regions[5][kDrumPadWord / 4] = static_cast<i32>((7u << 16) | (5u << 25) | kDrumPadReady);
+        pad[0x19] = 40; pad[0x1b] = 9; pad[kDrumLevel] = static_cast<u8>(-12); pad[kDrumPan] = 33;
+        default_groups[5] = 2;
+        i32 beside[32];
+        std::memcpy(beside, regions[6], sizeof(beside));
+        const u32 resets_before = publications;
+        require(sdk_drum_pad_reset(0, 58) == 1 && publications == resets_before + 1 && last_key == 58);
+        u8 reset_model = 99, reset_controls[8];
+        require(drum_unpack(regions[5] + 1, &reset_model, reset_controls) && reset_model == 1);
+        for (u32 slot = 0; slot < 8; ++slot) require(reset_controls[slot] == (slot == 7 ? 58u : 20u + slot));
+        require(drum_marked(pad[24]) && drum_choke(pad[24]) == 1 && (pad[24] >> 4) == 2);
+        require(regions[5][kDrumPadWord / 4] == static_cast<i32>(kDrumPadReady) && !pad[0x19] && !pad[0x1b]);
+        require(!pad[kDrumLevel] && !pad[kDrumPan] && !std::memcmp(beside, regions[6], sizeof(beside)));
+        engine = 4;
+        require(sdk_drum_pad_reset(0, 60) == 7 && stock_resets == 1);
+        sdk_drum_pad_scramble(60);
+        require(stock_pad_scrambles == 1 && stock_pad_scrambled == 60);
+        held_code = 0;
+        rolling = false;
+        std::memcpy(regions, saved, sizeof(regions));
+        engine = saved_engine; edit_latch = saved_latch;
+        publications = saved_publications; dirty = saved_dirty; last_key = saved_last;
     }
 
     {

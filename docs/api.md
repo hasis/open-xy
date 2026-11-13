@@ -845,9 +845,11 @@ through stock's editor, as on a synth, and act on every voice the track is
 sounding during the step. With M3 switched off, as a kit's init preset has it
 (stock's `fx`, `active: false`), the kit sounds exactly as without the filter
 and costs one test a voice; switched on it costs about 1,300 to 2,600
-instructions a voice a block depending on the type (the ladder and svf most),
-and a kit's profiling workload runs the ladder on every voice so its catalog
-figure includes it ([firmware](abi-1.2.1.md#the-track-filter-on-kit-voices)).
+instructions a voice a block depending on the type (the ladder and svf most).
+A kit's profiling workload plays it with M3 off, as it starts, then once more
+at full polyphony with the ladder on every voice, so its catalog record gives
+both ([profiling](profiling.md),
+[firmware](abi-1.2.1.md#the-track-filter-on-kit-voices)).
 A resonant peak more than 6 dB above a kit's half-scale ceiling clips.
 
 A `padMix` kit's steps lock its keys' PAN, LEVEL, pad controls, FX I and FX II
@@ -955,6 +957,14 @@ void scramble_range(opxy::u32 model, opxy::u32 slot, opxy::u8* low, opxy::u8* hi
 
 `low` and `high` arrive as 0 and 127; narrow either, inclusive. A kit without
 it draws every control from 0..127.
+
+As on Drumline, holding a pad and pressing M1, M2, M3 or M4 scrambles, copies,
+pastes or resets that key: scramble re-rolls its controls alone, keeping its model, copy and paste
+carry all of its settings (its sends included), and reset gives it the kit's
+defaults with every pad field neutral and its sends `TRK`. While the pad is
+held, stock's strip naming the four slides up over the bottom of the kit's screen,
+as on Drumline and as on a held track key ([display](display.md#shift-and-a-drum-kits-machine-sdk-18)).
+Holding Shift and pressing a pad moves the Shift row and the encoders to that pad ([firmware](abi-1.2.1.md#step-locks-of-a-kits-shift-fields)).
 
 A kit's engine may also report that a voice's sound has ended, so stock
 retires its note and the voice is free for the next one before stock's
