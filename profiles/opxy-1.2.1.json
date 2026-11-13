@@ -3605,6 +3605,26 @@
       "before": "ffe309ff",
       "symbol": "sdk_arranger_mtp_match",
       "call": true
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d50dfc0",
+      "file_offset": "0x14521c",
+      "length": 4,
+      "before": "00e80000",
+      "symbol": "sdk_multifx_scratch_pair",
+      "call": false,
+      "name": "MultiFX: a send's paired scratch allocator, offset per chain stage"
+    },
+    {
+      "kind": "hook",
+      "address": "0x8d50e048",
+      "file_offset": "0x1452a4",
+      "length": 4,
+      "before": "00e80000",
+      "symbol": "sdk_multifx_scratch",
+      "call": false,
+      "name": "MultiFX: a send's scratch allocator, offset per chain stage"
     }
   ],
   "compiler": "bfin-elf-gcc 8.0.0 (deanm1278/blackfin-plus-gnu e4408a1) + toolchain/gcc patches",
