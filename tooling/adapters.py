@@ -772,12 +772,26 @@ def generate_fx_object(directory, m, benchmark=False):
     # The buffer's scratch call, the transport and the shift row use stock addresses.
     if bytes_ is not None or resources.get('transport') or shift:
         values['OBJECT'] = '#include "stock.hpp"\n' + ('#include "shift_row.hpp"\n' if shift else '') + values['OBJECT']
+    values.update(effect_bus_values(m))
+    if resources.get('busShift'):
+        values['OBJECT'] = '#include "send_bus.hpp"\n' + values['OBJECT']
     path = expand('fx_object.cpp.in', dict(values, PREFIX=m.prefix, NAMESPACE=m.definition['id'],
                                            NAME=m.native_name, LABELS=stock_labels(m),
                                            DRY_LEVEL=f'parameters[{m.dry_parameter}]' if m.dry_parameter is not None
                                            else f'{m.dry_level:#x}' if m.dry_level is not None else '0x7fffffff'),
                   Path(directory) / f'fx_object_{m.prefix}.cpp')
     return append_callback(path, m) if benchmark else path
+
+
+def effect_bus_values(m):
+    """An effect's bus shift (resources.busShift, send_bus.hpp): the block raised by
+    N bits, saturating, ahead of the shift row, and the result lowered by N, rounded,
+    after process. Empty, leaving the object's source as it was, without one."""
+    n = m.definition['resources'].get('busShift', 0)
+    if not n:
+        return dict(BUS_RAISE='', BUS_LOWER='')
+    return dict(BUS_RAISE=f'    opxy::platform::send_bus::raise<{n}>(left, right);\n',
+                BUS_LOWER=f'\n    opxy::platform::send_bus::lower<{n}>(left, right);')
 
 
 def stock_labels(m):
@@ -854,31 +868,27 @@ def catalog_entry(m):
 
 def generate_player_object(directory, m):
     """A player's stock object methods around its press and release, and its own page when it has one."""
-    from .native import display_ids, player_page_ids
+    from .native import display_ids, player_header_ids, player_page_ids
     values = dict(PREFIX=m.prefix, NAMESPACE=m.definition['id'], NAME=m.native_name,
-                  PAGE='nullptr', PAGE_READY='nullptr', PAGE_DECLARATIONS='', PAGE_UNIT='')
+                  PAGE='nullptr', PAGE_READY='nullptr', PAGE_DECLARATIONS='', PAGE_UNIT='',
+                  PAGED='true' if paged(m.definition) else 'false')
     # One choice marks an absent slot: its encoder turns nothing (players.cpp).
+    # So do the second page's slots a player leaves out.
     steps = [1 if p.get('absent') else enum_steps(p) for p in m.definition['parameters']]
-    values['STEPS'] = ', '.join(map(str, steps + [0] * (4 - len(steps))))
-    # A click-toggle control (definition "press"): the control's index and the enum
-    # choice a press toggles it to; 255 (no control) when the player declares no press.
-    press = m.definition.get('press')
-    if isinstance(press, dict):
-        parameters = m.definition['parameters']
-        control = next(i for i, p in enumerate(parameters) if p['id'] == press['toggle'])
-        choice = parameters[control]['mapping']['labels'].index(press['choice'])
-        values['PRESS_CONTROL'], values['PRESS_CHOICE'] = str(control), str(choice)
-    else:
-        values['PRESS_CONTROL'], values['PRESS_CHOICE'] = '255', '0'
+    values['STEPS'] = ', '.join(map(str, steps + [1] * (8 - len(steps))))
     if m.display == 'player':
         p = m.prefix
         drawn = 'display' in m.definition['resources']
         page = (TEMPLATES / ('player_page_drawn.cpp.in' if drawn else 'player_page.cpp.in')).read_text(encoding='utf-8')
         ids = display_ids(p, m.definition['resources']['display']) if drawn else player_page_ids(p)
         titles = [json.dumps(parameter['label'].lower()) for parameter in m.definition['parameters']]
-        titles += ['""'] * (4 - len(titles))
-        for key, value in dict(IDS='\n'.join(f'    "{name}",' for name in ids), IDCOUNT=str(len(ids)),
-                               TITLES=', '.join(titles), PAGE_LIMIT=RELOCATED['PAGE_LIMIT'], PREFIX=p,
+        titles += ['""'] * (8 - len(titles))
+        if not drawn:
+            # A paged player's page also drives the two-row header in its artwork (native.page_artwork).
+            ids = player_page_ids(p) + (player_header_ids(p + '_header') if paged(m.definition) else [])
+        for key, value in dict(IDS='\n'.join(f'    "{name}",' for name in ids), ID_COUNT=str(len(ids)), IDCOUNT=str(len(ids)),
+                               PAGED=values['PAGED'], TITLES=', '.join(titles[:4] if drawn else titles),
+                               PAGE_LIMIT=RELOCATED['PAGE_LIMIT'], PREFIX=p,
                                NAMESPACE=m.definition['id'], NAME=m.native_name).items():
             page = page.replace('@' + key + '@', value)
         values.update(PAGE=f'{p}_page_id', PAGE_READY=f'{p}_screen_ready', PAGE_UNIT=page,
@@ -920,6 +930,8 @@ def default_preset(m):
     preset['engine']['params'] = list(entry['default_params'])
     # Match a device-saved minimum amp release: the stored endpoint is 32767.
     preset['envelope']['amp'].update(amp)
+    if 'volume' in m.preset_defaults:
+        preset['engine']['volume'] = m.preset_defaults['volume']
     preset['type'] = entry['type']
     return preset
 

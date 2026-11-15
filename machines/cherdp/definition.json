@@ -2,10 +2,6 @@
   "schema": 1,
   "id": "cherdp",
   "name": "Cherd Play",
-  "press": {
-    "toggle": "voicing",
-    "choice": "lead"
-  },
   "parameters": [
     {
       "id": "key",

@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from .formats import require
+from . import stock_content
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,16 +27,6 @@ def identifier(value):
 STOCK_TYPES = frozenset({'sampler', 'drum', 'drumline', 'organ', 'epiano', 'prism', 'hardsync', 'dissolve', 'axis',
                          'wavetable', 'simple', 'midi', 'multisampler',
                          'delay', 'reverb', 'chorus', 'phaser', 'dist', 'lofi', 'arpeggio', 'hold', 'maestro'})
-# Screens stock firmware 1.2.1 loads from content/display by name (its os.ldr strings). A
-# machine or master processor installing one of these replaces it, and the stock page that
-# opens it fails on a missing element (Tape's tape.svg crashed the stock recorder).
-STOCK_SCREENS = frozenset('''adsr arpeggio aux_track auxlfo bar battery_low chord clock com cv dbox dbox_t2
-    delay delete_popup device_icons device_popup devices dissolve drum2 duallfo dynaenv ep eq external_midi
-    filter fmstrings fmstrings2 font_test fx_filter fx_send generic_fx2 generic_synth group_popup hardsync hold
-    in legal magic master master_dist mixer monitor octave off_popup organ pattern pitchbend playmode
-    power_popup prefs prefs_generic prefs_left_menu presetbrowser prism project punch_popup reroutelfo reverb
-    rndlfo routing sample_editor sample_slicer sampler save sidechainlfo singlelfo slinky songmode step_popup
-    tape tbuttons tempo tuning_editor usb_audio wavetable xy_palette'''.split())
 # Symbol namespaces the SDK and firmware glue use; a machine's name prefixes its symbols.
 RESERVED_PREFIXES = ('extensions', 'sdk', 'kit', 'stock', 'local')
 # A machine's name is also its C++ namespace.
@@ -52,7 +43,6 @@ def stock_name(value):
     require(isinstance(value, str) and re.fullmatch(r'[a-z][a-z0-9_]{0,14}', value),
             'Machine names are a lowercase letter, then letters, digits or _, at most 15 characters')
     require(value not in STOCK_TYPES, 'Machine name is a stock engine or effect type: ' + value)
-    require(value not in STOCK_SCREENS, 'Machine name is a stock screen file: ' + value)
     require(value not in CXX_KEYWORDS, 'Machine name is a C++ keyword or SDK namespace: ' + value)
     require(not any(value == p or value.startswith(p + '_') for p in RESERVED_PREFIXES),
             'Machine name uses a reserved symbol prefix: ' + value)
@@ -103,7 +93,11 @@ STOCK_SHIFT = {'': 0, 'start': 1, 'loopStart': 2, 'loopEnd': 3, 'end': 4,
 # An effect's optional delay memory (SDK 1.2): stock's per-send scratch, at most
 # 512 KiB; and transport 1 for the tempo in process (SDK 1.2).
 # An effect's display (SDK 1.7): it draws its own page on the sends, as a synth does.
-EFFECT_OPTIONS = ('bufferBytes', 'transport', 'display')
+# busShift N (SDK 1.16): its adapter raises the send's audio by N bits, saturating,
+# before process and lowers the result by N, rounded, after it (send_bus.hpp).
+EFFECT_OPTIONS = ('bufferBytes', 'transport', 'display', 'busShift')
+# The largest busShift: 12 bits (72 dB) lifts a bus 2^-12 under Q31 full scale to it.
+EFFECT_BUS_SHIFT = 12
 # A drum kit's models in named groups (SDK 1.8), which Shift and the first encoder choose
 # (with padMix, which takes Shift's first row, they only title the models);
 # chokeSameKey 1 for a note to cut the voices still sounding its track's same key;
@@ -127,8 +121,9 @@ DISPLAY_FORMATS = ('ratio', 'percent', 'bipolar', 'duration', 'semitones', 'enum
 # Every kind's parameters occupy the stock eight-word parameter vector in order.
 # A synth's first four fill the four-control page; up to four more are alternates
 # (see control_positions). Sample engines and effects use one to eight; an
-# effect's after the first four are alternates on the send page.
-CONTROLS = {'synth': (4, 8), 'drum': (8, 8), 'sample': (1, 8), 'effect': (1, 8), 'master': (1, 8), 'player': (4, 4)}
+# effect's after the first four are alternates on the send page. A note player's
+# after the first four are its second page (SDK 1.16).
+CONTROLS = {'synth': (4, 8), 'drum': (8, 8), 'sample': (1, 8), 'effect': (1, 8), 'master': (1, 8), 'player': (4, 8)}
 # Stock voice indices: a voice object for each, 0..255.
 STOCK_VOICES = 256
 SYNTH_POSITIONS = 4
@@ -177,7 +172,12 @@ def validate_definition(value, kind):
     keys(value, ('schema', 'id', 'name', 'parameters', 'presets', 'resources', *optional), 'definition')
     require(type(value['schema']) is int and value['schema'] == 1, 'Unknown definition schema')
     if kind == 'master': identifier(value['id'])
-    else: stock_name(value['id'])
+    else:
+        stock_name(value['id'])
+        # A machine's ID names files the build installs beside stock's own content. An
+        # extension's master processor installs nothing under its ID; its artwork file is
+        # checked where the build installs it (tooling.native.prepare_assets).
+        stock_content.check_identity(value['id'])
     label(value['name'])
     resources = value['resources']
     options = {'sample': SAMPLE_OPTIONS, 'effect': EFFECT_OPTIONS, 'drum': DRUM_OPTIONS,
@@ -218,6 +218,7 @@ def validate_definition(value, kind):
                 % EFFECT_BUFFER_LIMIT)
     if kind == 'effect':
         require(resources.get('transport', 0) in (0, 1), 'transport must be 0 or 1')
+        require(0 <= resources.get('busShift', 0) <= EFFECT_BUS_SHIFT, 'busShift is 0..%d bits' % EFFECT_BUS_SHIFT)
         if 'display' in resources:
             validate_display(resources['display'])
     if kind == 'player' and 'display' in resources:
@@ -279,26 +280,18 @@ def validate_definition(value, kind):
     require('press' in value or not any(p.get('absent') and 'control' in p for p in parameters),
             'Only a paged synth puts an absent slot on a position')
     if 'press' in value:
-        if isinstance(value['press'], dict):
-            # A note player click-toggle: a control's click flips it between a named enum
-            # choice and its first choice (tooling/adapters.generate_player_object).
-            press = value['press']
-            require(kind == 'player', 'A press mapping ("toggle"/"choice") is a note player control')
-            require(set(press) == {'toggle', 'choice'}, 'A player press names only "toggle" and "choice"')
-            control = [p for p in parameters if p['id'] == press['toggle']]
-            require(control, 'A player press "toggle" names a control')
-            labels = control[0].get('mapping', {}).get('labels')
-            require(labels and press['choice'] in labels and labels.index(press['choice']) >= 1,
-                    'A player press "choice" is a non-first enum choice of its control')
-        elif value['press'] == 'action':
+        if value['press'] == 'action':
             # A saved encoder-press action: four controls, the synth edits its own words.
             require(kind == 'synth' and len(parameters) == 4, '"press": "action" needs a synth with exactly four controls')
         else:
             alternates = [p for p in control_positions(value)[SYNTH_POSITIONS:] if p is not None]
-            require(kind in ('synth', 'effect') and value['press'] == 'page' and 5 <= len(parameters) <= 8 and
+            require(kind in ('synth', 'effect', 'player') and value['press'] == 'page' and 5 <= len(parameters) <= 8 and
                     alternates and len(set(alternates)) == len(alternates),
-                    '"press": "page" needs five to eight synth or effect parameters and at most one alternate per position; '
+                    '"press": "page" needs five to eight synth, effect or player parameters and at most one alternate per position; '
                     "a drum kit's press always pages its row")
+    # A player's encoders have no alternates of their own: a press shows its second four.
+    require(kind != 'player' or len(parameters) <= SYNTH_POSITIONS or 'press' in value,
+            'A note player with more than four parameters pages them: "press": "page"')
     if 'shift' in value:
         validate_shift(value['shift'], kind, set(names), value)
     # Stock instrument pages a synth or drum kit hides: M2 (envelope) and M3 (filter).
