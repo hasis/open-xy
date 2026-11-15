@@ -247,31 +247,127 @@ void alt_plays_the_altered_dominant_and_the_page_names_it() {
     r.off(C4 + 2); r.off(Alt);
     r.on(C4 + 2); require(r.plan.count >= 3 && !(r.classes() >> 3 & 1 && r.classes() >> 6 & 1 && r.classes() >> 0 & 1 && r.classes() >> 9 & 1 && r.classes() & 2));
 }
-// Comp: a held chord is struck again on a pattern's steps of the song, the downbeats hardest, and only while the sequencer plays.
-void comp_strikes_again_on_the_beat() {
-    for (u32 t = 0; t < 600000; t += 7) require(cherdp::song_step(opxy::Transport{1200, t, true}) == t / 24);   // the shift-multiply is exact
+// Rhythm (second page, value[4]): comp patterns strike a held chord again on the bar while the sequencer plays; the arpeggios run on
+// the player clock (Controls.step, 240 steps a quarter note).
+u32 steps_seen(Rig& r, Update& u, u32 count, u32* changes = nullptr) {   // run `count` player steps, draining each like the SDK
+    u32 n = 0;
+    for (u32 i = 0; i < count; ++i) {
+        r.controls.step = true;
+        for (u32 k = 0; k < 8; ++k) { const bool more = r.update(u); r.controls.step = false; if (!more) break; ++n; }
+    }
+    if (changes) *changes = n;
+    return r.state.now;
+}
+void comp_strikes_again_on_the_bar() {
+    for (u32 t = 0; t < 3000000; t += 37) require(cherdp::mod_bar(t) == t % 384);
     auto at = [](Rig& r, u32 ticks, bool playing = true) { r.controls.transport = opxy::Transport{1200, ticks, playing}; };
-    Rig pump; pump.controls.value[2] = static_cast<i32>(centre(19, 21)); Update u = {};   // four on the floor: steps 0, 4, 8, 12
-    at(pump, 0); require(pump.on(C4) && pump.plan.count == 3 && pump.plan.tones[2].delay == 0);   // the press is the first strike, no strum
-    require(!pump.update(u));                                  // the same step: nothing more
-    at(pump, 24); require(!pump.update(u));                    // step 1 is not in the pattern
-    at(pump, 96); require(pump.update(u) && u.root == C4 && u.mode == Replace && u.plan.count == 3 && u.plan.tones[0].velocity == 90);
-    require(!pump.update(u));                                  // struck once for the step
-    at(pump, 96 * 4); require(pump.update(u));                 // the next bar's step 0
-    at(pump, 96 * 4 + 24, false); require(!pump.update(u));    // stopped: nothing
-    Rig stab; stab.controls.value[2] = static_cast<i32>(centre(17, 21)); at(stab, 0); stab.on(C4);   // offbeat stabs: steps 2, 6, 10, 14
-    at(stab, 48); require(stab.update(u) && u.plan.tones[0].velocity == 72);   // an offbeat: softer
-    at(stab, 72); require(!stab.update(u));
-    stab.off(C4); at(stab, 6 * 24); require(!stab.update(u));  // released: no root
-    Rig later; later.controls.value[2] = static_cast<i32>(centre(18, 21)); at(later, 0, false); later.on(C4);   // charleston, pressed while stopped
-    at(later, 0); require(later.update(u));                    // playing from step 0 strikes it
-    Display d = {}; cherdp::display(later.state, later.controls, d); require(std::strcmp(d.values[2], "chrl") == 0);
+    auto step_at = [&](Rig& r, Update& u, u32 ticks, bool playing = true) {   // one step at song position `ticks`; the changes it made
+        at(r, ticks, playing); r.controls.step = true; u32 n = 0;
+        for (u32 k = 0; k < 8; ++k) { const bool more = r.update(u); r.controls.step = false; if (!more) break; ++n; }
+        return n;
+    };
+    Rig pump; pump.controls.value[4] = static_cast<i32>(centre(3, 10)); Update u = {};   // four on the floor
+    at(pump, 380); require(pump.on(C4) && pump.plan.count == 3);   // the press is the first strike
+    require(step_at(pump, u, 383) == 0);
+    require(step_at(pump, u, 2) == 1 && u.root == C4 && u.mode == Replace && u.plan.count == 3);   // the bar's beat 1, crossed between steps
+    require(step_at(pump, u, 3) == 0);
+    // Its 300 ms gate at 120 BPM (about 144 steps): then a rest that keeps the root held, a silent tone far in the future.
+    u32 rests = 0;
+    for (u32 i = 0; i < 160; ++i) if (step_at(pump, u, 3) && u.plan.count == 1 && u.plan.tones[0].velocity == 1 && u.plan.tones[0].delay == 0xffff) ++rests;
+    require(rests == 1);
+    require(step_at(pump, u, 97) == 1 && u.plan.count == 3);       // beat 2
+    require(step_at(pump, u, 97, false) == 1 && u.plan.count == 3);   // stopped: the chord sounds held again
+    require(step_at(pump, u, 97, false) == 0);
+    // La pompe: on 1 a grace upstroke of the two lowest strings ~35 ms early (about 7 ticks at 120 BPM), high to low, then the downstroke raked low to high.
+    Rig pompe; pompe.controls.value[4] = static_cast<i32>(centre(5, 10));
+    at(pompe, 370); pompe.on(C4);
+    step_at(pompe, u, 371);
+    require(step_at(pompe, u, 378) == 1 && u.plan.count == 2 && u.plan.tones[0].pitch > u.plan.tones[1].pitch && u.plan.tones[0].velocity < 90);
+    require(step_at(pompe, u, 1) == 1 && u.plan.count == 3 && u.plan.tones[0].pitch < u.plan.tones[2].pitch && u.plan.tones[2].delay > u.plan.tones[0].delay);
+    Display d = {}; cherdp::display(pompe.state, pompe.controls, d); require(!std::strcmp(d.values[4], "pompe"));
+    // Swing lays the stabs' off-beats late: the "and" of 1 (48) moves to 56 with swing.
+    Rig stab; stab.controls.value[4] = static_cast<i32>(centre(1, 10)); stab.controls.value[6] = static_cast<i32>(centre(1, 3));
+    at(stab, 40); stab.on(C4); step_at(stab, u, 41);
+    require(step_at(stab, u, 50) == 0 && step_at(stab, u, 57) == 1);
+}
+void arpeggios_play_the_held_chord_on_the_player_clock() {
+    Update u = {};
+    Rig up; up.controls.value[4] = static_cast<i32>(centre(6, 10)); up.controls.value[5] = static_cast<i32>(centre(3, 6));   // up, sixteenths (60 steps), even
+    require(up.on(C4) && up.plan.count == 1 && up.plan.tones[0].pitch == C4);   // the first note now
+    u32 changes = 0;
+    steps_seen(up, u, 44, &changes); require(changes == 0);                    // a gate of three quarters: 45 steps
+    steps_seen(up, u, 1, &changes); require(changes == 1 && u.plan.tones[0].delay == 0xffff);   // the rest
+    steps_seen(up, u, 14, &changes); require(changes == 0);
+    steps_seen(up, u, 1, &changes); require(changes == 1 && u.plan.count == 1 && u.plan.tones[0].pitch == C4 + 4);   // step 60: E
+    const u32 order_up[] = {C4 + 7, C4, C4 + 4};
+    for (u32 n : order_up) {
+        bool found = false;
+        for (u32 i = 0; i < 60 && !found; ++i) { steps_seen(up, u, 1, &changes); if (changes && u.plan.tones[0].delay != 0xffff) { require(u.plan.tones[0].pitch == n); found = true; } }
+        require(found);
+    }
+    // Down starts on top; up-down bounces without repeating the ends.
+    Rig down; down.controls.value[4] = static_cast<i32>(centre(7, 10)); down.on(C4); require(down.plan.tones[0].pitch == C4 + 7);
+    Rig bounce; bounce.controls.value[4] = static_cast<i32>(centre(8, 10)); bounce.controls.value[5] = static_cast<i32>(centre(5, 6));   // 1/32: 30 steps
+    bounce.on(C4);
+    u32 heard[7] = {bounce.plan.tones[0].pitch}, count = 1;
+    while (count < 7) { steps_seen(bounce, u, 1, &changes); if (changes && u.plan.tones[0].delay != 0xffff) heard[count++] = u.plan.tones[0].pitch; }
+    const u32 want[7] = {C4, C4 + 4, C4 + 7, C4 + 4, C4, C4 + 4, C4 + 7};
+    for (u32 i = 0; i < 7; ++i) require(heard[i] == want[i]);
+    // Random never repeats a tone and stays in the chord.
+    Rig random; random.controls.value[4] = static_cast<i32>(centre(9, 10)); random.controls.value[5] = static_cast<i32>(centre(5, 6)); random.on(C4);
+    u32 last = random.plan.tones[0].pitch;
+    for (u32 i = 0; i < 3000; ++i) {
+        steps_seen(random, u, 1, &changes);
+        if (changes && u.plan.tones[0].delay != 0xffff) { const u32 p = u.plan.tones[0].pitch; require(p != last && (p == C4 || p == C4 + 4 || p == C4 + 7)); last = p; }
+    }
+    // Swing makes pairs long-short: eighths (120 steps) become 139 + 101.
+    Rig swung; swung.controls.value[4] = static_cast<i32>(centre(6, 10)); swung.controls.value[5] = static_cast<i32>(centre(1, 6)); swung.controls.value[6] = static_cast<i32>(centre(1, 3));
+    swung.on(C4);
+    u32 onsets[3] = {0}, seen = 1;
+    while (seen < 3) { const u32 t = steps_seen(swung, u, 1, &changes); if (changes && u.plan.tones[0].delay != 0xffff) onsets[seen++] = t; }
+    require(onsets[1] == 138 && onsets[2] == 240);
+    // A left key re-voices the arpeggio without restarting it: the next note comes from the new chord.
+    Rig re; re.controls.value[4] = static_cast<i32>(centre(6, 10)); re.controls.value[5] = static_cast<i32>(centre(3, 6)); re.on(C4);
+    re.on(Minor); steps_seen(re, u, 1, &changes); require(changes == 0);
+    bool minor = false;
+    for (u32 i = 0; i < 60; ++i) { steps_seen(re, u, 1, &changes); if (changes && u.plan.tones[0].delay != 0xffff) minor = u.plan.tones[0].pitch == C4 + 3; }
+    require(minor);
+    // Turning Rhythm off strikes the whole chord; the page names the second page's values.
+    re.controls.value[4] = 0;
+    steps_seen(re, u, 1, &changes); require(changes == 1 && u.plan.count == 3);
+    Display d = {}; up.controls.value[5] = static_cast<i32>(centre(4, 6)); up.controls.value[7] = static_cast<i32>(centre(2, 3));
+    cherdp::display(up.state, up.controls, d);
+    require(!std::strcmp(d.values[4], "up") && !std::strcmp(d.values[5], "1/16T") && !std::strcmp(d.values[6], "even") && !std::strcmp(d.values[7], "drunk"));
+    // A step is counted once per drain, however many changes the drain makes.
+    Rig many; many.controls.value[4] = static_cast<i32>(centre(6, 10));
+    for (u32 n = C4; n < C4 + 8; ++n) many.on(n);
+    require(steps_seen(many, u, 100) == 100);
+}
+void human_scatters_within_its_range() {
+    Rig r; r.controls.value[7] = static_cast<i32>(centre(2, 3));   // drunk
+    for (u32 i = 0; i < 200; ++i) {
+        r.on(C4, 90);
+        for (u32 k = 0; k < r.plan.count; ++k) require(r.plan.tones[k].velocity >= 72 && r.plan.tones[k].velocity <= 108 && r.plan.tones[k].delay <= 14);
+        r.off(C4);
+    }
+    Rig tight; tight.on(C4, 90); for (u32 k = 0; k < tight.plan.count; ++k) require(tight.plan.tones[k].velocity == 90 && tight.plan.tones[k].delay == 0);
+}
+// Smooth (shape 4) leads each chord to the nearest inversion of the last one.
+void smooth_leads_from_the_last_chord() {
+    Rig r; r.controls.value[2] = static_cast<i32>(centre(16, 21));
+    r.on(C4); r.off(C4);
+    r.on(C4 + 5);   // F after C: F A C nearer C E G than F A C an octave up would be
+    i32 sum = 0; for (u32 i = 0; i < r.plan.count; ++i) sum += r.plan.tones[i].pitch;
+    Rig plain; plain.on(C4); plain.off(C4); plain.on(C4 + 5);
+    i32 plain_sum = 0; for (u32 i = 0; i < plain.plan.count; ++i) plain_sum += plain.plan.tones[i].pitch;
+    require(r.plan.count == 3 && sum < plain_sum);
+    Display d = {}; cherdp::display(r.state, r.controls, d); require(!std::strcmp(d.values[2], "smth"));
 }
 
 // Lead: every key plays one note locked to the Key and Scale, the same keys as the Cherd synth's lead mode.
 void lead_plays_single_scale_notes() {
     Rig r;
-    r.controls.value[2] = static_cast<i32>(centre(16, 21));   // Voicing: lead
+    r.controls.value[2] = static_cast<i32>(centre(20, 21));   // Voicing: lead
     r.controls.value[1] = static_cast<i32>(centre(1, 35));    // Scale: major, Key C
     r.on(C4 - 12); require(r.plan.count == 1 && r.has(60)); r.off(C4 - 12);   // the key under C is the tonic
     r.on(lowest + 9); require(r.plan.count == 1 && r.has(62)); r.off(lowest + 9);   // a left-octave key plays too: D
@@ -290,10 +386,12 @@ void every_header_value_fits_its_column() {
                     Rig r;
                     r.controls.value[0] = static_cast<i32>(centre(key, 20)); r.controls.value[1] = static_cast<i32>(centre(scale, 35));
                     r.controls.value[2] = static_cast<i32>(centre(voicing, 21)); r.controls.value[3] = static_cast<i32>(centre(flow, 11));
+                    r.controls.value[4] = static_cast<i32>(centre(voicing % 10, 10)); r.controls.value[5] = static_cast<i32>(centre(flow % 6, 6));
+                    r.controls.value[6] = static_cast<i32>(centre(key % 3, 3)); r.controls.value[7] = static_cast<i32>(centre(scale % 3, 3));
                     r.controls.peers = 0xff;
                     Display d = {};
                     cherdp::display(r.state, r.controls, d);
-                    for (u32 i = 0; i < 4; ++i) require(std::strlen(d.values[i]) <= 5);
+                    for (u32 i = 0; i < 8; ++i) require(std::strlen(d.values[i]) <= 5);
                 }
 }
 }
@@ -301,6 +399,6 @@ int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
     notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
     roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); a_release_strikes_again_the_tones_another_root_shares(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
-    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it(); lead_plays_single_scale_notes(); comp_strikes_again_on_the_beat(); every_header_value_fits_its_column();
+    spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it(); lead_plays_single_scale_notes(); comp_strikes_again_on_the_bar(); arpeggios_play_the_held_chord_on_the_player_clock(); human_scatters_within_its_range(); smooth_leads_from_the_last_chord(); every_header_value_fits_its_column();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }

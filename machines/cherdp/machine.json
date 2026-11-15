@@ -1,6 +1,6 @@
 {
   "schema": 1,
   "kind": "player",
-  "description": "Cherd for any instrument: a key plays a whole chord, picked by the left hand, in a key and scale.",
-  "sdk": "1.10"
+  "description": "Cherd for any instrument: a key plays a whole chord, picked by the left hand, in a key and scale; strum it, comp it or arpeggiate it.",
+  "sdk": "1.16"
 }

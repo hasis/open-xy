@@ -2,6 +2,7 @@
   "schema": 1,
   "id": "cherdp",
   "name": "Cherd Play",
+  "press": "page",
   "parameters": [
     {
       "id": "key",
@@ -83,7 +84,7 @@
     {
       "id": "voicing",
       "label": "Voicing",
-      "default": 0.03125,
+      "default": 0.02381,
       "mapping": {
         "kind": "enum",
         "labels": [
@@ -103,11 +104,11 @@
           "bass up",
           "bass dn",
           "bass alt",
-          "lead",
-          "stab",
-          "chrl",
-          "pump",
-          "sync"
+          "smooth",
+          "smooth up",
+          "smooth dn",
+          "smooth alt",
+          "lead"
         ]
       },
       "display": "enum"
@@ -130,6 +131,72 @@
           "blues",
           "rock",
           "monk"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "rhythm",
+      "label": "Rhythm",
+      "default": 0.05,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "off",
+          "stab",
+          "chrl",
+          "pump",
+          "sync",
+          "pompe",
+          "up",
+          "down",
+          "updn",
+          "rand"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "rate",
+      "label": "Rate",
+      "default": 0.583333,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "quarter",
+          "eighth",
+          "eighth T",
+          "sixteenth",
+          "sixteenth T",
+          "32nd"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "swing",
+      "label": "Swing",
+      "default": 0.166667,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "even",
+          "swing",
+          "trip"
+        ]
+      },
+      "display": "enum"
+    },
+    {
+      "id": "human",
+      "label": "Human",
+      "default": 0.166667,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "tight",
+          "loose",
+          "drunk"
         ]
       },
       "display": "enum"

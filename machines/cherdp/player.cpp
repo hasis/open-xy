@@ -6,7 +6,7 @@
 // chord_logic::left_modifier), the right octave plays roots. With no left key held a root gets the diatonic chord of the Key and
 // Scale; Flow dresses it by genre. Notes outside the two octaves (from the sequencer) are roots. The logic is chord_logic.hpp, the
 // same header as Cherd's, so both machines play the same chords.
-// ponytail: no Smooth, no lead mode, no routing: a player has four controls and works on its own track.
+// A press switches to the second page: Rhythm plays a held chord as a comp pattern or an arpeggio, at Rate, with Swing and Human feel.
 namespace cherdp {
 using opxy::u8;
 using opxy::u16;
@@ -17,17 +17,22 @@ using opxy::player::Display;
 using opxy::player::Plan;
 
 // A held root: the key, how hard it was struck, the chord's Flow context and the settings it was built from, so a change to the
-// modifiers or the controls can rebuild it (update()).
+// modifiers or the controls can rebuild it (update()), and where its rhythm is.
 struct Root {
     u8 note, velocity;             // note + 1, zero for an empty slot; velocity
     u8 flow_from;                  // the root before this one's first hit
     u8 key, scale, flow, spread;   // the settings the sounding chord was built with
+    u8 rhythm;                     // and the rhythm it plays
     u16 modifiers;                 // the left keys down and the quality picked when it was built
     u8 dirty;                      // the left keys changed since
     u8 descending;                 // this chord strums from the top (alternate flips it per new root; a rebuild keeps it)
-    u32 step;                      // comp: the sixteenth of the song this root last looked at, none when stopped
-    u8 count, pitch[opxy::player::max_tones];   // the tones it sounds
+    u8 count, pitch[opxy::player::max_tones];   // the chord's tones, low to high
     u8 resound;                    // another root's release stopped one of those tones: strike them again
+    u8 hit;                        // comp: 1 + the pattern hit due on this step, 0 for none
+    u8 restrike;                   // comp: the sequencer stopped, so the chord sounds held again
+    u8 index, falling, parity;     // arpeggio: the tone sounding, the direction of up-down, the swing pair's half
+    u8 gated;                      // a gate is pending: at `off` the root rests until its next note
+    u32 next, off;                 // steps of the player clock: the next arpeggio note, the gate's end
 };
 
 struct State {
@@ -43,6 +48,12 @@ struct State {
     u8 keys[12];       // the note holding each left key, plus one; 0 when up
     u16 notes;         // the last chord as pitch classes above its root, bit 0 the root
     u32 window;        // the last chord as the notes it sounds in a 32-semitone window starting on a C, one bit a semitone
+    u32 now;           // the player clock: stock player steps counted, 240 a quarter note
+    u32 random;        // Human's scatter and the random arpeggio
+    u32 bar;           // comp: where the song was in its bar (96ths of a quarter, 0..383) on the last step
+    u8 playing;        // comp: the sequencer played on the last step
+    u8 previous_count; // Smooth: the last chord struck, low to high
+    i32 previous[8];
     Root roots[8];     // roots held: the stock player holds at most eight
 };
 
@@ -56,9 +67,9 @@ const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SU
 const char* const scale_names[chord_logic::scale_zones] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblue", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
 const char* const flow_names[chord_logic::flow_zones] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk"};
-const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 // A header value has about 60 px, five letters: a marked voicing (strum up, down or alternate) shortens its shape so the mark fits.
-const char* const spread_marked[4] = {"clos", "open", "wide", "bass"};
+const char* const spread_names[5] = {"close", "open", "wide", "bass", "smth"};
+const char* const spread_marked[5] = {"clos", "open", "wide", "bass", "smth"};
 
 u32 steps(i32 value, u32 count) {  // Q31 0..1 -> 0..count-1
     const u32 v = value < 0 ? 0u : static_cast<u32>(value) >> 16;
@@ -85,22 +96,50 @@ Settings settings(const Controls& c) {
     return s;
 }
 
-// The Voicing control has 17 choices: the spread shape (close, open, wide, bass) and, within each, the strum (off, up, down, alternate),
-// then lead: every key plays one note locked to the Key and Scale (the 14 white keys are scale degrees, the key under C always the tonic).
-const u32 kVoicings = 21, kLead = 16, kComp = 17, kPatterns = 4;
-// Comp: a held chord is struck again on the steps of a one-bar pattern, 16 sixteenth notes, bit s set for step s; the press itself
-// is the first strike. The steps come from the song position, so the pattern sits on the beat at any tempo and replays the same. It
-// needs the sequencer to play: stopped, the chord is struck once. Offbeat stabs, a charleston, four on the floor, a syncopation.
-const u16 kPatternSteps[kPatterns] = {0x4444, 0x0041, 0x1111, 0x0449};
-const char* const comp_names[kPatterns] = {"stab", "chrl", "pump", "sync"};
-// The sixteenth of the song, (ticks / 24) with 32-bit products only: the firmware links no divide.
-u32 song_step(const opxy::Transport& t) { return ((t.ticks96 >> 3) * 43691u) >> 17; }
-const u32 kNoStep = 0xffffffffu;
-u32 step_now(const opxy::Transport& t) { return t.playing ? song_step(t) : kNoStep; }
+// The Voicing control has 21 choices: the shape (close, open, wide, bass, smooth) and, within each, the strum (off, up, down,
+// alternate), then lead: every key plays one note locked to the Key and Scale (the 14 white keys are scale degrees, the key under C
+// always the tonic). Smooth is close, led from the last chord to the nearest inversion (chord_logic::voice).
+const u32 kVoicings = 21, kLead = 20, kSmooth = 4;
 u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
+
+// Rhythm, the second page's first control: off; four comp patterns and la pompe, each striking a held chord again on the bar while
+// the sequencer plays (stopped, the chord is struck once); or an arpeggio of the held chord, up, down, up and down, or at random, on
+// its own clock (the stock player steps, which follow the tempo whether the sequencer plays or not).
+const u32 kRhythms = 10, kPompe = 5, kArp = 6, kArpUp = 6, kArpDown = 7, kArpUpDown = 8, kArpRandom = 9;
+const char* const rhythm_names[kRhythms] = {"off", "stab", "chrl", "pump", "sync", "pompe", "up", "down", "updn", "rand"};
+u32 rhythm_of(const Controls& c) { return steps(c.value[4], kRhythms); }
+bool is_comp(u32 rhythm) { return rhythm >= 1 && rhythm < kArp; }
+bool is_arp(u32 rhythm) { return rhythm >= kArp; }
+// Rate: the arpeggio's note length in player steps (240 a quarter note): a quarter, an eighth, an eighth triplet, a sixteenth, a
+// sixteenth triplet, a thirty-second.
+const u32 kRates = 6;
+const u16 rate_steps[kRates] = {240, 120, 80, 60, 40, 30};
+const char* const rate_names[kRates] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+const char* const swing_names[3] = {"even", "swing", "trip"};
+const char* const human_names[3] = {"tight", "loose", "drunk"};
+u32 swing_of(const Controls& c) { return steps(c.value[6], 3); }
+u32 human_of(const Controls& c) { return steps(c.value[7], 3); }
+
+// Comp patterns, after Cherd on the OP-1 Field. A hit: `at` = 96ths of a quarter note within the bar (384 a bar), sounded `early` ms
+// before it (a grace stroke); accent in %; gate in ms (0 = held to the next hit); the pick-hand direction (0 = the Voicing's strum,
+// kDown low to high, kUp high to low); bass = only the two lowest tones; rake = ms per string (0 = the strum control's).
+const u8 kTogether = 0, kDown = 1, kUp = 2;
+struct Hit { u16 at; u8 early, accent; u16 gate; u8 dir, bass, rake; };
+const Hit kStab[] = {{48, 0, 100, 120, 0, 0, 0}, {144, 0, 100, 120, 0, 0, 0}, {240, 0, 100, 120, 0, 0, 0}, {336, 0, 100, 120, 0, 0, 0}};   // "and" of every beat
+const Hit kCharleston[] = {{0, 0, 100, 300, 0, 0, 0}, {144, 0, 100, 200, 0, 0, 0}};                                                     // 1, "and" of 2
+const Hit kPump[] = {{0, 0, 100, 300, 0, 0, 0}, {96, 0, 100, 300, 0, 0, 0}, {192, 0, 100, 300, 0, 0, 0}, {288, 0, 100, 300, 0, 0, 0}};    // four on the floor
+const Hit kSync[] = {{0, 0, 100, 250, 0, 0, 0}, {72, 0, 100, 250, 0, 0, 0}, {144, 0, 100, 250, 0, 0, 0}, {240, 0, 100, 250, 0, 0, 0}};    // 1, a-of-1, and-of-2, and-of-3
+// La pompe, measured on the Field from Nousche Rosenberg's "La Pompe Lesson" (~168 BPM): on 1 and 3 a quick bass upstroke ~35 ms
+// before the beat, then a full downstroke raked ~15 ms per string ringing ~110 ms; on 2 and 4 the damped "chick", ~60 ms.
+const Hit kPompeHits[] = {{0, 35, 55, 25, kUp, 1, 6}, {0, 0, 95, 110, kDown, 0, 15}, {96, 0, 100, 60, kDown, 0, 8},
+                          {192, 35, 55, 25, kUp, 1, 6}, {192, 0, 95, 110, kDown, 0, 15}, {288, 0, 100, 60, kDown, 0, 8}};
+struct Pattern { const Hit* hits; u32 count; };
+const Pattern kPatterns[kArp] = {{nullptr, 0}, {kStab, 4}, {kCharleston, 2}, {kPump, 4}, {kSync, 4}, {kPompeHits, 6}};
+const u32 kBar = 384;
+
 // Strum speed follows how hard the key was struck (on a square-root curve): the player steps between the notes of a strummed chord run from
-// kStrumSlow at velocity 0 to kStrumFast at 127. A step is about 2 ms (measured on the device from the MIDI out: 6 steps came out 12 ms apart), so the soft end is
-// about 56 ms between notes and the hard end about 16 ms. The calibration knobs, tuned on the device.
+// kStrumSlow at velocity 0 to kStrumFast at 127. A step is about 2 ms at 120 BPM (measured on the device from the MIDI out: 6 steps came out
+// 12 ms apart), so the soft end is about 56 ms between notes and the hard end about 16 ms. The calibration knobs, tuned on the device.
 const u32 kStrumSlow = 28, kStrumFast = 8;
 // The square root of velocity / 127, scaled to 0..127: a soft strike (most keys land at 7 to 12) still sits well apart from a medium one.
 u32 velocity_curve(u32 velocity) {
@@ -110,6 +149,44 @@ u32 velocity_curve(u32 velocity) {
     return low;
 }
 u32 strum_step(u32 velocity) { return kStrumSlow - (kStrumSlow - kStrumFast) * velocity_curve(velocity) / 127; }
+
+// Milliseconds as player steps and as 96ths of a quarter note at the tempo, with 32-bit products only: the firmware links no divide.
+// ms * bpm_x10 / 2500 and / 6250, by reciprocals; ms <= 300 and bpm_x10 <= 3000 keep the products below 2^31.
+u32 tempo_x10(const Controls& c) { const u32 t = c.transport.bpm_x10; return t >= 200 && t <= 3000 ? t : 1200; }
+u32 ms_steps(const Controls& c, u32 ms) { if (!ms) return 0; const u32 s = (ms * tempo_x10(c) * 1677u) >> 22; return s ? s : 1; }
+u32 ms_ticks(const Controls& c, u32 ms) { return (ms * tempo_x10(c) * 671u) >> 22; }
+u32 mod_bar(u32 ticks) {   // ticks % 384 by shifted subtraction
+    for (int shift = 20; shift >= 0; --shift) if (ticks >= kBar << shift) ticks -= kBar << shift;
+    return ticks;
+}
+u32 below(u32 value, u32 limit) { while (value >= limit) value -= limit; return value; }   // value % limit for small quotients
+bool reached(u32 now, u32 at) { return static_cast<i32>(now - at) >= 0; }
+
+// Human: a little scatter of velocity and timing per string, and the whole hand a touch late (tight, loose, drunk).
+u32 next_random(State& s) { s.random = s.random * 1103515245u + 12345u; return s.random >> 16; }
+i32 scatter(State& s, u32 range) { return range ? static_cast<i32>((next_random(s) * (2 * range + 1)) >> 16) - static_cast<i32>(range) : 0; }
+const u8 human_velocity[3] = {0, 8, 18}, human_steps[3] = {0, 2, 7};
+u8 humanize(State& s, u32 velocity, u32 human) {
+    const i32 v = static_cast<i32>(velocity) + scatter(s, human_velocity[human]);
+    return static_cast<u8>(v < 1 ? 1 : v > 127 ? 127 : v);
+}
+
+// Swing moves off-beats late: eighth off-beats by the full amount (swing about 58%, triplet two thirds), sixteenth off-beats by half.
+// La pompe has no off-beats: there swing lays the chick (2 and 4) back a little.
+u32 hit_at(const Hit& hit, u32 rhythm, u32 swing) {
+    static const u8 amount[3] = {0, 8, 16};
+    const u32 shift = amount[swing];
+    if (rhythm == kPompe) return below(hit.at, 192) == 96 ? hit.at + shift / 4 : hit.at;
+    if (below(hit.at, 96) == 48) return hit.at + shift;
+    if (below(hit.at, 48) == 24) return hit.at + shift / 2;
+    return hit.at;
+}
+// An arpeggio note's length: a swung pair shares two notes' time, the first half long. long = R * (1, 1.16, 1.34).
+u32 arp_length(u32 rate, u32 swing, bool second) {
+    static const u8 amount[3] = {0, 5, 11};
+    const u32 first = rate + ((rate * amount[swing]) >> 5);
+    return second ? 2 * rate - first : first;
+}
 
 struct Text {  // bounded, always terminated
     char* out;
@@ -144,21 +221,92 @@ Built build(const State& state, const Controls& controls, u32 note, u32 flow_fro
         b.now.scale, b.now.key, note % 12,
         state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
         chord_logic::extensions_of(state.down), b.now.flow, flow_from);
-    b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, b.choice >= kComp ? 1 : b.choice / 4, false, nullptr, 0);
+    const u32 shape = b.choice / 4;
+    const bool smooth = shape == kSmooth;
+    b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, smooth ? 0 : shape, smooth, state.previous, state.previous_count);
     return b;
 }
-// The tones of a chord, each delayed by its place in the strum: off sounds them together, up from the lowest, down from the highest.
-void fill(const Built& b, u32 velocity, bool descending, Plan& plan) {
+// The chord's tones, low to high, kept in the root for its rhythm and rebuilds.
+void keep(Root& root, const Built& b) {
+    root.count = 0;
+    for (u32 i = 0; i < b.voicing.count && root.count < opxy::player::max_tones; ++i)
+        if (b.voicing.note[i] >= 0 && b.voicing.note[i] <= 127) root.pitch[root.count++] = static_cast<u8>(b.voicing.note[i]);
+    for (u32 i = 1; i < root.count; ++i)   // low to high
+        for (u32 j = i; j > 0 && root.pitch[j - 1] > root.pitch[j]; --j) { const u8 t = root.pitch[j]; root.pitch[j] = root.pitch[j - 1]; root.pitch[j - 1] = t; }
+    if (root.index >= root.count) root.index = 0;
+}
+// The whole chord, each tone delayed by its place in the strum: off sounds them together, up from the lowest, down from the highest.
+void strike(State& state, const Root& root, u32 style, u32 velocity, u32 human, Plan& plan) {
     plan.count = 0;
-    const u32 style = b.choice >= kComp ? 0 : b.choice % 4;   // a comp chord sounds together
-    for (u32 i = 0; i < b.voicing.count && plan.count < opxy::player::max_tones; ++i) {
-        if (b.voicing.note[i] < 0 || b.voicing.note[i] > 127) continue;
-        const bool down = style == 2 || (style == 3 && descending);
+    const bool down = style == 2 || (style == 3 && root.descending);
+    const u32 lag = human_steps[human] ? (next_random(state) * (human_steps[human] + 1u)) >> 16 : 0;
+    for (u32 i = 0; i < root.count; ++i) {
         opxy::player::Tone& tone = plan.tones[plan.count++];
-        tone.pitch = static_cast<u8>(b.voicing.note[i]);
-        tone.velocity = static_cast<u8>(velocity);
-        tone.delay = style == 0 ? 0 : static_cast<opxy::u16>((down ? b.voicing.count - 1 - i : i) * strum_step(velocity));
+        tone.pitch = root.pitch[i];
+        tone.velocity = human ? humanize(state, velocity, human) : static_cast<u8>(velocity);
+        const i32 at = static_cast<i32>(style == 0 ? 0 : (down ? root.count - 1 - i : i) * strum_step(velocity) + lag) + (i ? scatter(state, human_steps[human]) : 0);
+        tone.delay = static_cast<u16>(at < 0 ? 0 : at);
     }
+}
+// A comp pattern's hit: the whole chord, or its two lowest strings, raked in the hit's direction or the Voicing's strum.
+void comp_strike(State& state, const Controls& controls, const Root& root, const Hit& hit, Plan& plan) {
+    const u32 human = human_of(controls), style = voicing_of(controls) % 4;
+    u32 velocity = root.velocity * hit.accent / 100u;
+    velocity = velocity < 1 ? 1 : velocity > 127 ? 127 : velocity;
+    plan.count = 0;
+    const u32 count = hit.bass && root.count > 2 ? 2 : root.count;
+    const bool down = hit.dir ? hit.dir == kUp : style == 2 || (style == 3 && root.descending);
+    const u32 gap = hit.dir ? ms_steps(controls, hit.rake) : style ? strum_step(velocity) : 0;
+    const u32 lag = human_steps[human] ? (next_random(state) * (human_steps[human] + 1u)) >> 16 : 0;
+    for (u32 i = 0; i < count; ++i) {
+        opxy::player::Tone& tone = plan.tones[plan.count++];
+        tone.pitch = root.pitch[down ? count - 1 - i : i];
+        tone.velocity = humanize(state, velocity, human);
+        const i32 at = static_cast<i32>(i * gap + lag) + (i ? scatter(state, human_steps[human]) : 0);
+        tone.delay = static_cast<u16>(at < 0 ? 0 : at);
+    }
+}
+// The arpeggio's first tone for a fresh press, and the one after `index`.
+u32 arp_first(State& state, const Root& root, u32 rhythm) {
+    if (rhythm == kArpDown) return root.count - 1;
+    if (rhythm == kArpRandom) return (next_random(state) * root.count) >> 16;
+    return 0;
+}
+void arp_advance(State& state, Root& root, u32 rhythm) {
+    const u32 n = root.count;
+    if (n < 2) { root.index = 0; return; }
+    if (rhythm == kArpUp) root.index = static_cast<u8>(root.index + 1u < n ? root.index + 1u : 0u);
+    else if (rhythm == kArpDown) root.index = static_cast<u8>(root.index ? root.index - 1 : n - 1);
+    else if (rhythm == kArpUpDown) {   // bounce, without playing the top or bottom twice
+        if (root.falling) { if (root.index) --root.index; else { root.falling = 0; root.index = 1; } }
+        else if (root.index + 1u < n) ++root.index;
+        else { root.falling = 1; root.index = static_cast<u8>(n - 2); }
+    } else {   // random, never the same tone twice in a row
+        const u32 pick = (next_random(state) * (n - 1)) >> 16;
+        root.index = static_cast<u8>(pick >= root.index ? pick + 1 : pick);
+    }
+}
+// Sound the arpeggio's current tone and schedule the next one and the gate (three quarters of the note).
+void arp_note(State& state, const Controls& controls, Root& root, Plan& plan) {
+    const u32 human = human_of(controls);
+    const u32 length = arp_length(rate_steps[steps(controls.value[5], kRates)], swing_of(controls), root.parity != 0);
+    root.parity = static_cast<u8>(!root.parity);
+    plan.count = 1;
+    plan.tones[0].pitch = root.pitch[root.index];
+    plan.tones[0].velocity = humanize(state, root.velocity, human);
+    const u32 lag = human_steps[human] ? (next_random(state) * (human_steps[human] + 1u)) >> 16 : 0;
+    plan.tones[0].delay = static_cast<u16>(lag);
+    root.next = state.now + length;
+    root.off = state.now + lag + ((length * 3) >> 2);
+    root.gated = 1;
+}
+// A rest that keeps the root held: the SDK releases a root whose plan is empty, so the gate's end replaces its tones with a silent
+// one far in the future, and the next note or hit replaces that.
+// ponytail: a held chord whose rest is never replaced (rhythm stopped) would sound its root after 65535 steps (about 2 minutes at
+// 120 BPM); the transport stopping re-strikes comp chords, so only a gate left pending forever could reach it.
+void rest(const Root& root, Plan& plan) {
+    plan.count = 1;
+    plan.tones[0] = {static_cast<u8>(root.note - 1), 1, 0xffff};
 }
 u16 modifiers_of(const State& state) { return static_cast<u16>(state.down | (state.quality << 12)); }
 // What the page shows for the chord that has just been made.
@@ -181,9 +329,9 @@ void show(State& state, const Built& b, u32 note) {
     state.root_class = static_cast<u8>(note % 12);
     state.name = static_cast<u8>(b.chord.name);
 }
-void remember(Root& root, const Plan& plan) {
-    root.count = static_cast<u8>(plan.count);
-    for (u32 i = 0; i < plan.count; ++i) root.pitch[i] = plan.tones[i].pitch;
+void lead_from(State& state, const Root& root) {   // Smooth leads the next chord from this one
+    state.previous_count = root.count;
+    for (u32 i = 0; i < root.count; ++i) state.previous[i] = root.pitch[i];
 }
 bool share_pitch(const Root& a, const Root& b) {
     for (u32 i = 0; i < a.count; ++i)
@@ -193,6 +341,31 @@ bool share_pitch(const Root& a, const Root& b) {
 }
 void modifiers_changed(State& state) {
     for (Root& root : state.roots) if (root.note) root.dirty = 1;
+}
+// The first update of each player step: advance the clock and mark the comp hits the song has just reached, or the chords to sound
+// held again when the sequencer stops.
+void step(State& state, const Controls& controls) {
+    ++state.now;
+    const u32 rhythm = rhythm_of(controls);
+    const bool playing = controls.transport.playing;
+    if (playing) {
+        const u32 bar = mod_bar(controls.transport.ticks96);
+        const u32 last = state.playing ? state.bar : bar ? bar - 1 : kBar - 1;
+        if (is_comp(rhythm) && bar != last) {
+            const Pattern& p = kPatterns[rhythm];
+            const u32 swing = swing_of(controls);
+            for (u32 k = 0; k < p.count; ++k) {
+                const u32 at = mod_bar(hit_at(p.hits[k], rhythm, swing) + kBar - ms_ticks(controls, p.hits[k].early));
+                const bool crossed = last < bar ? at > last && at <= bar : at > last || at <= bar;
+                if (crossed)
+                    for (Root& root : state.roots) if (root.note && root.spread != kLead) root.hit = static_cast<u8>(k + 1);
+            }
+        }
+        state.bar = bar;
+    } else if (state.playing) {
+        for (Root& root : state.roots) if (root.note && is_comp(root.rhythm)) root.restrike = 1;
+    }
+    state.playing = playing;
 }
 }
 
@@ -218,24 +391,30 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     const u32 root_class = note % 12;
     const u32 flow_from = !state.has_previous ? 12 : root_class != state.previous_root ? state.previous_root : slot->note ? slot->flow_from : 12;
     const Built b = build(state, controls, note, flow_from);
-    const bool descending = state.alternate != 0;
-    fill(b, velocity, descending, plan);
-    if (!plan.count) return false;   // every tone fell outside MIDI: the key plays as it is
+    Root root = {};
+    root.note = static_cast<u8>(note + 1);
+    keep(root, b);
+    if (!root.count) return false;   // every tone fell outside MIDI: the key plays as it is
+    const u32 rhythm = b.lead ? 0 : rhythm_of(controls);
+    root.descending = state.alternate != 0;
+    root.velocity = static_cast<u8>(velocity);
+    root.flow_from = static_cast<u8>(flow_from);
+    root.key = static_cast<u8>(b.now.key); root.scale = static_cast<u8>(b.now.scale); root.flow = static_cast<u8>(b.now.flow);
+    root.spread = static_cast<u8>(b.choice);
+    root.rhythm = static_cast<u8>(rhythm);
+    root.modifiers = modifiers_of(state);
+    if (is_arp(rhythm)) {   // the arpeggio's first note now, the rest on the player clock
+        root.index = static_cast<u8>(arp_first(state, root, rhythm));
+        arp_note(state, controls, root, plan);
+    } else {
+        strike(state, root, b.choice % 4, velocity, human_of(controls), plan);
+    }
     state.alternate = static_cast<u8>(!state.alternate);
-    slot->descending = descending;
-    slot->note = static_cast<u8>(note + 1);
-    slot->velocity = static_cast<u8>(velocity);
-    slot->flow_from = static_cast<u8>(flow_from);
-    slot->key = static_cast<u8>(b.now.key); slot->scale = static_cast<u8>(b.now.scale); slot->flow = static_cast<u8>(b.now.flow);
-    slot->spread = static_cast<u8>(b.choice);
-    slot->modifiers = modifiers_of(state);
-    slot->dirty = 0;
-    slot->step = step_now(controls.transport);
-    slot->resound = 0;
-    remember(*slot, plan);
+    *slot = root;
     if (b.lead) { state.shown = 0; return true; }   // a lead note is no chord: the page keeps the notes lit, with no name
     state.has_previous = 1;
     state.previous_root = static_cast<u8>(root_class);
+    lead_from(state, root);
     show(state, b, note);
     return true;
 }
@@ -259,23 +438,28 @@ bool release(State& state, u32 note) {
         if (root.note != note + 1) continue;
         const Root gone = root;
         root = Root{};
-        // Stock stops the released pitches outright, so a held root sharing one is struck again on the next update.
-        for (Root& other : state.roots) if (other.note && share_pitch(other, gone)) other.resound = 1;
+        // Stock stops the released pitches outright, so a held chord sharing one is struck again on the next update. An arpeggio
+        // sounds its next note anyway.
+        for (Root& other : state.roots) if (other.note && !is_arp(other.rhythm) && share_pitch(other, gone)) other.resound = 1;
     }
     return false;   // a root: stock releases its chord
 }
 
-// A modifier pressed or released, or a control turned (or a leader's), rebuilds every root that is held: the SDK drains the replacements
-// after each input event and before the next stock step. A rebuild that falls wholly outside MIDI keeps the chord that sounds.
+// The SDK calls update after each input event and before every player step (Controls.step on the first call of a step), draining
+// changes until it returns false. A modifier pressed or released, or a control turned (or a leader's), rebuilds every held root; then
+// each root's rhythm: a comp hit, the end of a gate, the next arpeggio note.
 bool update(State& state, const Controls& controls, opxy::player::Update& change) {
+    if (controls.step) step(state, controls);
     const Settings now = settings(controls);
     const u32 spread = voicing_of(controls);
+    const u32 rhythm = spread == kLead ? 0 : rhythm_of(controls);
     for (Root& root : state.roots) {
         if (!root.note) continue;
+        const u32 note = root.note - 1u;
+        change.root = note;
+        change.mode = opxy::player::Replace;
         if (root.resound && !root.dirty) {   // the same tones at once, no strum: only the ones cut need to come back
             root.resound = 0;
-            change.root = root.note - 1u;
-            change.mode = opxy::player::Replace;
             change.plan.count = root.count;
             for (u32 i = 0; i < root.count; ++i) change.plan.tones[i] = {root.pitch[i], root.velocity, 0};
             if (root.count) return true;
@@ -283,29 +467,59 @@ bool update(State& state, const Controls& controls, opxy::player::Update& change
         }
         root.resound = 0;   // a rebuild below strikes the whole chord anyway
         const bool same = root.key == now.key && root.scale == now.scale && root.flow == now.flow && root.spread == spread;
-        u32 velocity = root.velocity;
-        if (same && !root.dirty) {
-            if (spread < kComp) continue;
-            const u32 step = step_now(controls.transport);   // comp: strike again on this pattern's steps, the downbeats hardest
-            if (step == root.step) continue;
-            root.step = step;
-            if (step == kNoStep || !(kPatternSteps[spread - kComp] >> (step & 15) & 1)) continue;
-            if (step & 3) velocity -= velocity / 5;
+        if (!same || root.dirty || root.rhythm != rhythm) {
+            const bool restart = root.rhythm != rhythm;
+            const Built b = build(state, controls, note, root.flow_from);
+            Root rebuilt = root;
+            keep(rebuilt, b);
+            root.dirty = 0;   // retried only when something changes again
+            root.key = static_cast<u8>(now.key); root.scale = static_cast<u8>(now.scale); root.flow = static_cast<u8>(now.flow);
+            root.spread = static_cast<u8>(spread);
+            root.rhythm = static_cast<u8>(rhythm);
+            root.modifiers = modifiers_of(state);
+            if (!rebuilt.count) continue;   // a rebuild wholly outside MIDI keeps the chord that sounds
+            root.count = rebuilt.count; root.index = rebuilt.index;
+            for (u32 i = 0; i < root.count; ++i) root.pitch[i] = rebuilt.pitch[i];
+            if (!b.lead && state.shown && state.root_class == note % 12) show(state, b, note);
+            if (is_arp(rhythm) && !restart) continue;   // the next arpeggio note plays the new chord
+            if (is_arp(rhythm)) {
+                root.index = static_cast<u8>(arp_first(state, root, rhythm));
+                root.falling = root.parity = 0;
+                arp_note(state, controls, root, change.plan);
+            } else {
+                root.gated = 0;
+                strike(state, root, spread == kLead ? 0 : spread % 4, root.velocity, human_of(controls), change.plan);
+            }
+            return true;
         }
-        const u32 note = root.note - 1;
-        const Built b = build(state, controls, note, root.flow_from);
-        change.root = note;
-        change.mode = opxy::player::Replace;
-        fill(b, velocity, root.descending != 0, change.plan);
-        root.dirty = 0;   // retried only when something changes again
-        root.step = step_now(controls.transport);
-        root.key = static_cast<u8>(now.key); root.scale = static_cast<u8>(now.scale); root.flow = static_cast<u8>(now.flow);
-        root.spread = static_cast<u8>(spread);
-        root.modifiers = modifiers_of(state);
-        if (!change.plan.count) continue;
-        remember(root, change.plan);
-        if (!b.lead && state.shown && state.root_class == note % 12) show(state, b, note);
-        return true;
+        if (root.restrike) {   // the sequencer stopped: the chord sounds held
+            root.restrike = 0; root.hit = 0; root.gated = 0;
+            strike(state, root, 0, root.velocity, 0, change.plan);
+            return true;
+        }
+        if (root.hit) {
+            const u32 k = root.hit - 1u;
+            root.hit = 0;
+            if (!is_comp(rhythm) || k >= kPatterns[rhythm].count) continue;
+            const Hit& hit = kPatterns[rhythm].hits[k];
+            comp_strike(state, controls, root, hit, change.plan);
+            u32 last = 0;
+            for (u32 i = 0; i < change.plan.count; ++i) if (change.plan.tones[i].delay > last) last = change.plan.tones[i].delay;
+            root.gated = hit.gate != 0;
+            root.off = state.now + last + ms_steps(controls, hit.gate);
+            if (change.plan.count) return true;
+            continue;
+        }
+        if (is_arp(rhythm) && reached(state.now, root.next)) {
+            arp_advance(state, root, rhythm);
+            arp_note(state, controls, root, change.plan);
+            return true;
+        }
+        if (root.gated && reached(state.now, root.off)) {
+            root.gated = 0;
+            rest(root, change.plan);
+            return true;
+        }
     }
     return false;
 }
@@ -343,9 +557,12 @@ void display(const State& state, const Controls& controls, Display& display) {
     const u32 voicing = voicing_of(controls);
     Text voicing_text = text(display.values[2]);   // the shape, then ^ for a strum up, v for down, ~ for alternate
     if (voicing == kLead) voicing_text << "lead";
-    else if (voicing >= kComp) voicing_text << comp_names[voicing - kComp < kPatterns ? voicing - kComp : 0];
     else if (voicing % 4) { const char mark[2] = {"?^v~"[voicing % 4], 0}; voicing_text << spread_marked[voicing / 4] << mark; }
     else voicing_text << spread_names[voicing / 4];
     text(display.values[3]) << flow_names[now.flow < chord_logic::flow_zones ? now.flow : 0];
+    text(display.values[4]) << rhythm_names[rhythm_of(controls)];
+    text(display.values[5]) << rate_names[steps(controls.value[5], kRates)];
+    text(display.values[6]) << swing_names[swing_of(controls)];
+    text(display.values[7]) << human_names[human_of(controls)];
 }
 }
