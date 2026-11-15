@@ -109,11 +109,14 @@ int register_player_page(const Record* record, const Screen* screen) {
 opxy::player::Controls player_controls(void* object) {
     const u32 track = *reinterpret_cast<const u32*>(bytes(object) + 4);
     const i32* words = stock<const i32*(u32)>(kParameters)(track);
-    opxy::player::Controls controls;
+    opxy::player::Controls controls = {};
     for (u32 i = 0; i < 4; ++i) controls.value[i] = words[i];
     const i32 octave = track < kTracks ? sdk_track_octaves[track] : 0;
     controls.lowest_key = static_cast<u32>(static_cast<i32>(kLowestKey) + 12 * octave);
-    controls.bpm_x10 = audio_bpm_x10();  // the audio clock's tempo word; safe on any role
+    const Transport transport = audio_transport();  // the audio clock's words; safe on any role
+    controls.bpm_x10 = transport.bpm_x10;
+    controls.ticks96 = transport.ticks96;
+    controls.playing = transport.playing;
     controls.shift = shift_published;
     const volatile PlayerInput* input = player_input(object);
     for (u32 i = 0; i < 4; ++i) {

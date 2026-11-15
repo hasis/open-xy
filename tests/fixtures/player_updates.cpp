@@ -29,14 +29,16 @@ int main() {
     auto alloff=reinterpret_cast<void(*)(void*)>(const_cast<void*>(vt[10]));
     auto step=reinterpret_cast<void(*)(void*)>(const_cast<void*>(vt[13]));
     probeplayer::State s={}; s.option=3;
-    on(&s,60,0,0,90); require(updates==2 && s.pending==0);
+    on(&s,60,0,0,90); require(updates==2 && s.pending==0 && s.steps==0);   // input drains are no steps
     off(&s,60); require(updates==3 && releases==1);
     s.pending=100; on(&s,61,0,0,90); require(updates==11 && s.pending==92); // bounded drain
     reset(&s); require(resets==1 && s.pending==0 && s.option==3);
     s.pending=100; before_tick=updates+8; step(&s);
-    require(ticks==1 && s.pending==92); // bounded updates precede stock scheduling
+    require(ticks==1 && s.pending==92 && s.steps==1); // bounded updates precede stock scheduling; one step however many changes
     s.pending=1; before_tick=updates+1; step(&s);
-    require(ticks==2 && s.pending==0);
+    require(ticks==2 && s.pending==0 && s.steps==2);
+    before_tick=updates; step(&s);
+    require(ticks==3 && s.steps==3);   // a step with nothing to change still counts
     s.pending=2; alloff(&s); require(offs==1 && s.pending==0 && s.option==3);
     std::puts("optional player updates and reset callbacks executed through generated vtable");
 }

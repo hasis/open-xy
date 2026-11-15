@@ -73,6 +73,13 @@ struct Update {
 // BPM), or 0 outside 20..300 BPM; a step then lasts
 // 600000000 / (bpm_x10 * steps_per_quarter) microseconds. Not checked under
 // external MIDI sync or right after a tempo edit.
+// ticks96 is the song position in 96ths of a quarter note, as the audio clock
+// read it when the call began; it advances only while playing is set, so a
+// player can place what it does on the bar (ticks96 % 384 in 4/4).
+// step is set for the first update() of the drain the SDK runs just before
+// each player step, and clear for every other call (presses, releases and the
+// rest of that drain). Counting it gives a player its own clock, which runs
+// whether or not the sequencer plays: clock_ticks(phase, 96), say, on each.
 //
 // SDK 1.16, from the GUI, which publishes them; a callback reads the latest:
 // shift is 1 while Shift is held, else 0. It is refreshed once per GUI frame
@@ -97,6 +104,9 @@ struct Controls {
     i32 shift_value[4];
     i32 shift_turns[4];
     u8 clicks[4];
+    u32 ticks96;
+    bool playing;
+    bool step;
 };
 
 // An enum word's choice, 0..choices-1, as the SDK steps it: e.g.

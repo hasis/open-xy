@@ -200,6 +200,7 @@ inline void refresh_keyboard_octaves() {}
 ''', encoding='utf-8')
         (self.root / 'registration.hpp').write_text('''#pragma once
 #include "players.hpp"
+#include <opxy/transport.hpp>
 const void* stock_address(opxy::u32);
 namespace opxy { namespace platform {
 using Address=__UINTPTR_TYPE__;
@@ -207,6 +208,7 @@ template<class F> F* stock(u32 a) { return reinterpret_cast<F*>(const_cast<void*
 struct Record {}; struct Screen {};
 inline int sdk_register_screen(const Record*,const Screen*) { return 1; }
 inline u32 audio_bpm_x10() { return 1200; }
+inline opxy::Transport audio_transport() { return opxy::Transport{1200, 0, false}; }
 inline bool shift_held() { return false; }
 namespace registry { struct StockString { char text[16]; u32 length,capacity; }; }
 }}
@@ -223,17 +225,18 @@ namespace registry { struct StockString { char text[16]; u32 length,capacity; };
         adapters.generate_player_object(self.root, replace(self.machine, display='stock'))
         (self.root / 'player.cpp').write_text('''#include <opxy/player.hpp>
 namespace probeplayer {
-struct State { unsigned pending, option; };
+struct State { unsigned pending, option, steps; };
 bool press(State& s, const opxy::player::Controls&, opxy::u32 note,
            opxy::u32, opxy::player::Plan& plan) {
     plan.count=0; if(note==60) s.pending=2; return true;
 }
 bool release(State& s, opxy::u32) { s.pending=1; return false; }
-bool update(State& s, const opxy::player::Controls&, opxy::player::Update& u) {
+bool update(State& s, const opxy::player::Controls& c, opxy::player::Update& u) {
+    if(c.step) ++s.steps;
     if(!s.pending) return false;
     --s.pending; u.root=60; u.mode=opxy::player::Add; u.plan.count=0; return true;
 }
-void reset(State& s) { s.pending=0; }
+void reset(State& s) { s.pending=0; s.steps=0; }
 }
 ''', encoding='utf-8')
         (self.root / 'stock.hpp').write_text('''#include <opxy/types.hpp>
@@ -374,6 +377,7 @@ inline void refresh_keyboard_octaves() {}
 ''', encoding='utf-8')
         (self.root / 'registration.hpp').write_text('''#pragma once
 #include "players.hpp"
+#include <opxy/transport.hpp>
 const void* stock_address(opxy::u32);
 extern bool fake_shift;
 extern int fake_register;
@@ -383,6 +387,7 @@ template<class F> F* stock(u32 a) { return reinterpret_cast<F*>(const_cast<void*
 struct Record {}; struct Screen {};
 inline int sdk_register_screen(const Record*,const Screen*) { return fake_register; }
 inline u32 audio_bpm_x10() { return 1200; }
+inline opxy::Transport audio_transport() { return opxy::Transport{1200, 0, false}; }
 inline bool shift_held() { return fake_shift; }
 namespace registry { struct StockString { char text[16]; u32 length,capacity; }; }
 }}

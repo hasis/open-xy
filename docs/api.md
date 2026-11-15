@@ -1598,6 +1598,16 @@ word in tenths of a BPM (0 outside 20..300 BPM), for players with time in
 seconds. Whether it follows external MIDI sync, and how soon it follows a
 tempo edit, has not been checked.
 
+`Controls.step` is set for the first `update` of the drain the SDK runs just
+before each player step, and clear for every other call: the update after a
+press or release, and the rest of that drain. Count it to run a clock of the
+player's own, such as `clock_ticks(phase, 96)` once per step; it runs whether
+or not the sequencer plays, so an arpeggio or a repeat keeps time with the
+sequencer stopped. `Controls.ticks96` is the song position in 96ths of a quarter
+note and `Controls.playing` whether the sequencer plays, as the audio clock read
+them when the call began; the position advances only while playing, so a player
+can put what it does on the bar (`ticks96 % 384` in 4/4).
+
 For live changes to held chords, optionally implement
 `bool update(State&, const Controls&, Update&)`. After a taken press or any
 release, and before every stock player step, the SDK drains at most eight
