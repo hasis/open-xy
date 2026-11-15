@@ -147,7 +147,7 @@ static inline void render(Voice& v, Shared&, u32, opxy::Output output,
         if (omega > 0x73333333) omega = 0x73333333;
         const i32 f = static_cast<i32>(omega >> 1);              // two filter steps per sample
         const i32 damping = one - multiply(v.reso, 0x7c000000);  // half the damping: 1.0 .. 0.03
-        const i32 makeup = multiply(one - v.cutoff, 0x60000000);  // 0 .. 0.75 of the signal, added twice
+        const i32 makeup = multiply(one - v.cutoff, 0x30000000);  // lift <= 1.75x: stays under the output ceiling (was 0x60000000)
 
         for (unsigned i = base; i < base + control_period; ++i) {
             const u32 step = pitch[i];
