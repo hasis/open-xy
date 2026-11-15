@@ -1643,7 +1643,10 @@ words. A player reads them to follow another instance, for example to take its
 key; a track playing another player or none has its bit clear and reads zero.
 `Controls.transport` is the project's tempo in tenths of BPM (0 when unknown), the song position in 96ths of
 a quarter note (advancing only while playing) and whether the sequencer plays, as when the call began. A player
-can time its updates to the music with it; a step is about 2 ms whatever the tempo.
+can time its updates to the music with it. `Controls.step` is set for the first `update` of the drain the SDK
+runs before each stock player step, so a player can count steps and keep a clock of its own while the sequencer
+is stopped: stock steps a player `opxy::player::steps_per_quarter` (240) times per quarter note, following
+the tempo (about 2 ms at 120 BPM).
 
 The header uses the definition labels and `Display.values`, one entry per
 parameter. A one-page player keeps the stock header. For a paged player the
@@ -1677,7 +1680,8 @@ except that `display` also receives what the player page shows:
 void display(DisplayState&, const opxy::draw::Input&, const opxy::player::Display&, Frame&);
 ```
 
-`Input.parameters` and `Input.slots` hold the four player controls, `elapsed` the
+`Input.parameters` holds the four player controls on the page shown and `Input.slots`
+all eight, `elapsed` the
 frame time, and `track`, `held_notes` and the note serials the track's notes.
 `Display.words` are eight words that the player's own `display(const State&,
 const Controls&, Display&)` fills for the drawing to read; `played` and
@@ -1687,7 +1691,9 @@ sequencing runs, so the words are advisory, as for the fixed page.
 The artwork binds `<id>_node_<i>`, `<id>_text_<i>` and `<id>_palette_<i>` as for
 a synth, and none of the fixed page's dots, line or keyboard nodes. The four
 captions still come from the definition's labels. A header string the frame
-sets replaces the player's own value text; an empty one keeps it.
+sets replaces the player's own value text; an empty one keeps it. A drawn
+player may page (`"press": "page"`): the stock header then shows the current
+page's four captions and values, without the two-page header's artwork.
 
 Player types remain stable when a subsequent build uses the saved layout.
 Stock firmware replaces an unknown saved player with Arpeggio. Project

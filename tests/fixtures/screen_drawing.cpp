@@ -9,6 +9,7 @@ opxy::u32 sdk_screen_activation(opxy::u32 page, opxy::u32) { return page == 84 ?
 void sdk_display_note_activity(opxy::u32, opxy::draw::Input*) {}
 void sdk_note_pitches(opxy::u32, opxy::u8*, opxy::u8*) {}
 void sdk_sample_overview_update(opxy::u32) {}
+namespace opxy { namespace platform { u32 player_row(u32) { return 0; } } }
 struct Machine { static const bool sample = false, percent_sends = true; static const char* const ids[2]; };
 const char* const Machine::ids[2] = {"node", "palette"};
 
@@ -17,7 +18,8 @@ static bool plays = true;
 struct PlayerMachine {
     static const bool sample = false;
     static const char* const ids[2];
-    static const char* const titles[4];
+    static const bool paged = false;
+    static const char* const titles[8];
     static bool view(opxy::u32, opxy::player::Controls& controls, opxy::player::Display& shown) {
         if (!plays) return false;
         for (opxy::u32 i = 0; i < 4; ++i) controls.value[i] = 100 + static_cast<opxy::i32>(i);
@@ -26,7 +28,7 @@ struct PlayerMachine {
     }
 };
 const char* const PlayerMachine::ids[2] = {"node", "palette"};
-const char* const PlayerMachine::titles[4] = {"a", "b", "c", "d"};
+const char* const PlayerMachine::titles[8] = {"a", "b", "c", "d"};
 
 int main() {
     using namespace opxy;

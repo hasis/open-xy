@@ -58,13 +58,18 @@ struct Update {
 // peers: bit t is set when track t (0..7, never the player's own) plays this same player, and peer_value[t]
 // holds that player's four controls, in the same Q31 words as value. A player can follow another by reading
 // them, so a chord track and a bass track share a key without a second set of controls.
+// step: set for the first update() call of the drain the SDK makes just before a stock player step, so a player can count steps
+// to run its own clock (an arpeggio, say). Stock steps a player 240 times per quarter note (8 of the sequencer's 1920
+// ticks), following the tempo and running while the sequencer is stopped; steps_per_quarter.
 const u32 peer_tracks = 8;
+const u32 steps_per_quarter = 240;
 struct Controls {
     i32 value[8];
     u32 lowest_key;
     u32 peers;
     i32 peer_value[peer_tracks][4];
     Transport transport;
+    bool step;
 };
 
 // A player with its own page draws it from State on the GUI side, once per

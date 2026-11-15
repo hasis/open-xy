@@ -5,6 +5,7 @@
 #pragma once
 #include <opxy/player.hpp>
 #include "retained_drawing.hpp"
+#include "players.hpp"
 #include "screen_header.hpp"
 #include "note_activity.hpp"
 #include "amp_envelope.hpp"
@@ -130,9 +131,11 @@ template <class Machine> struct Drawing {
 };
 // A note player's own drawing (SDK 1.9): the same retained frame, applied by Drawing's helpers, but driven by the player. Its input is
 // the player page's own, not a synth's: the four player controls as the parameters, and the player's display() output (the words it
-// packs, its text, the notes sounding) beside it. Machine adds titles[] (the header captions), values[] and view(track, controls,
-// shown), false when the selected track plays no such player.
-u32 player_titled;   // the header captions are written (one player page is on screen at a time)
+// packs, its text, the notes sounding) beside it. Machine adds titles[] (the header captions, four to a page), paged (a press
+// switches between the first four controls and the last four), values[] and view(track, controls, shown), false when the
+// selected track plays no such player. A paged drawing shows the current page's captions and values in the stock header and
+// hands display.cpp that page's four controls.
+u32 player_titled;   // 1 + the page whose header captions are written (one player page is on screen at a time)
 template <class Machine> struct PlayerDrawing : Drawing<Machine> {
     typedef Drawing<Machine> Base;
     typedef typename Base::Object Object;
@@ -141,14 +144,15 @@ template <class Machine> struct PlayerDrawing : Drawing<Machine> {
         if (!o->base.svg) return;
         for (u32 i = 0; i < 4; ++i)
             if (!o->base.values[i] || !o->base.titles[i]) return;
-        if (!player_titled) {
-            for (u32 i = 0; i < 4; ++i) set_text(o->base.titles[i], Machine::titles[i]);
-            player_titled = 1;
+        const u32 track = selected_track();
+        const u32 row = Machine::paged ? platform::player_row(track) : 0;
+        if (player_titled != row + 1) {
+            for (u32 i = 0; i < 4; ++i) set_text(o->base.titles[i], Machine::titles[row + i]);
+            player_titled = row + 1;
         }
         o->delta = elapsed;
         player::Controls controls = {};
         player::Display shown = {};
-        const u32 track = selected_track();
         if (Machine::view(track, controls, shown)) {
             const u32 activation = sdk_screen_activation(o->base.page, track);
             if (activation && activation != display_activation) {
@@ -157,10 +161,10 @@ template <class Machine> struct PlayerDrawing : Drawing<Machine> {
                 display_activation = activation;
             }
             for (u32 i = 0; i < page_controls; ++i) {
-                display_input.parameters[i] = i < 4 ? controls.value[i] : 0;
+                display_input.parameters[i] = i < 4 ? controls.value[row + i] : 0;
                 display_input.shown[i] = static_cast<u8>(i);
             }
-            for (u32 i = 0; i < parameter_slots; ++i) display_input.slots[i] = i < 4 ? controls.value[i] : 0;
+            for (u32 i = 0; i < parameter_slots; ++i) display_input.slots[i] = i < 8 ? controls.value[i] : 0;
             display_input.model = 0;
             display_input.shift = 0;
             for (u32 i = 0; i < 4; ++i) display_input.choices[i] = 0;
@@ -174,7 +178,7 @@ template <class Machine> struct PlayerDrawing : Drawing<Machine> {
             // A header string replaces the player's own value text; empty keeps what display() gave.
             for (u32 i = 0; i < 4; ++i)
                 if (Leaf* value = text_node(o->base.values[i]))
-                    set_text(value, display_frame.header[i][0] ? display_frame.header[i] : shown.values[i]);
+                    set_text(value, display_frame.header[i][0] ? display_frame.header[i] : shown.values[row + i]);
         }
         draw(&o->base);
     }

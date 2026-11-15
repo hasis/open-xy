@@ -1101,7 +1101,8 @@ def page_artwork(m):
     """A machine's validated artwork. A paged player's gains the two-row header,
     first in its root group so that it paints under the player's own artwork."""
     fragment = validate_panel(m)
-    if m.display != 'player' or not paged(m.definition):
+    # A drawn player (resources.display) shows the current page's four in the stock header instead.
+    if m.display != 'player' or not paged(m.definition) or 'display' in m.definition['resources']:
         return fragment
     root = re.match(rb'\s*<g\b[^<>]*(?<!/)>', fragment)
     require(root, "A paged player's artwork needs a <g> root: " + m.source('panel.svg.fragment'))

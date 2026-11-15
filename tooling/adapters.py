@@ -887,7 +887,7 @@ def generate_player_object(directory, m):
             # A paged player's page also drives the two-row header in its artwork (native.page_artwork).
             ids = player_page_ids(p) + (player_header_ids(p + '_header') if paged(m.definition) else [])
         for key, value in dict(IDS='\n'.join(f'    "{name}",' for name in ids), ID_COUNT=str(len(ids)), IDCOUNT=str(len(ids)),
-                               PAGED=values['PAGED'], TITLES=', '.join(titles[:4] if drawn else titles),
+                               PAGED=values['PAGED'], TITLES=', '.join(titles),
                                PAGE_LIMIT=RELOCATED['PAGE_LIMIT'], PREFIX=p,
                                NAMESPACE=m.definition['id'], NAME=m.native_name).items():
             page = page.replace('@' + key + '@', value)
