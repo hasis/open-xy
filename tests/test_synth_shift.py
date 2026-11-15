@@ -333,7 +333,9 @@ class ShiftPress(unittest.TestCase):
         self.assertIn('synth_shift_hooks', units([shift, plain]))
         self.assertNotIn('synth_shift_hooks', units([plain]))
         # The last shared object, so a build without it links every other where it did.
-        self.assertEqual(units([shift])[-1], 'synth_shift_hooks')
+        # Last of Open-XY's own units; the fork's Linear and MultiFX units follow them (tooling/native.py).
+        fork = native.SDK_UNITS[native.SDK_UNITS.index('arranger_state'):]
+        self.assertEqual([u for u in units([shift]) if u not in fork][-1], 'synth_shift_hooks')
 
     @unittest.skipUnless(os.environ.get('OPXY_TEST_STOCK_OS'), 'Set OPXY_TEST_STOCK_OS to the stock os.ldr')
     def test_the_site_matches_the_stock_os(self):
