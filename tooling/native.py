@@ -473,12 +473,19 @@ def link(directory, tools, profile, definitions, machines, selected, name='modul
         if service not in used:
             aliases.update(fallbacks)
     definitions = {**definitions, **absent_numbers(absent)}
+    # Only the runtime members this selection's objects need, as builder/core.mjs
+    # selectRuntime links them, so a selection needing none gains none.
+    objects = [object_name for object_name, _m, _step in plan(chosen, profile)]
+    if runtime_members:
+        runtime_members = runtime.select([read(Path(directory) / o) for o in objects],
+                                         {m: read(Path(directory) / runtime.object_name(m)) for m in runtime_members},
+                                         definitions)
     # GNU ld synthesizes FILE symbols from object arguments; relative names keep
     # independent rebuilds byte-identical.
     command = [tools['ld'], '-T', ROOT / LINKER, f'-Map={name}.map', '-o', f'{name}.elf',
                *(f'--defsym={key}={value:#x}' for key, value in definitions.items()),
                *(f'--defsym={key}={value}' for key, value in aliases.items()),
-               *(object_name for object_name, _m, _step in plan(chosen, profile)),
+               *objects,
                *(runtime.object_name(member) for member in runtime_members)]
     try:
         subprocess.check_output([str(arg) for arg in command], cwd=directory, stderr=subprocess.STDOUT, text=True, timeout=120)

@@ -74,9 +74,11 @@ keeps the SDK's existing integer division implementations. Browser kits
 select the same helpers for each chosen collection. Builds that need no
 helpers gain no runtime objects.
 
-The Windows compiler profile includes this archive. The current macOS
-profile does not, so a native build needing these helpers fails with
-`no authenticated arithmetic runtime`. Other macOS builds are unaffected.
+The Windows and macOS compiler profiles pin this archive. The macOS download
+does not carry it: copy `lib/gcc/bfin-elf/8.0.0/libgcc.a` from the Windows
+toolchain zip (the same target archive, checked against the same hash) into
+the toolchain folder. Without it, a native build needing these helpers fails
+with `no authenticated arithmetic runtime`; builds needing none are unaffected.
 
 These helpers are part of GCC, licensed under GPL-3.0-or-later with the GCC
 Runtime Library Exception. The toolchain download includes the license
