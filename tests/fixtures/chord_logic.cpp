@@ -31,7 +31,7 @@ int main() {
     expect("rock with Scale off: Bb is a plain major triad (mixolydian)", 0, 0, 10, none, n_major, {4, 7}, 9);
     expect("Scale off without a genre stays chromatic: no genre on D", 0, 0, 2, none, n_major, {4, 7}, 1);
     expect("soul with Scale off: dorian Dm7 on the one", 0, 2, 2, none, n_min7, {3, 7, 10}, 4);
-    expect("pop on a major pentatonic: C 6/9 (its stacked chord with the ninth)", 11, 0, 0, none, n_six9, {4, 9, 14}, 3);
+    expect("pop on a major pentatonic: C add9 (third and fifth by interval, then the ninth)", 11, 0, 0, none, n_add9, {4, 7, 14}, 3);
     expect("monk one: C 6/9", 1, 0, 0, none, n_six9, {4, 9, 14}, 10);
     expect("monk four: F maj7#11", 1, 0, 5, none, n_maj7s11, {4, 7, 11, 18}, 10);
     expect("monk five: G 7b9", 1, 0, 7, none, n_7b9, {4, 10, 13}, 10);
@@ -57,6 +57,9 @@ int main() {
         const u32 s7 = 1u << seventh, n9 = 1u << ninth, a6 = 1u << add6, a9 = 1u << add9;
         auto is = [&](const char* what, Chord c, u32 name) { if (c.name != name) { std::fprintf(stderr, "FAIL %s: name %u\n", what, c.name); ++failures; } };
         is("minor+7 = m7", held(minor, s7, 0), n_min7);
+        is("dom7+9th on C = C9, not Cmaj9", held(none, 1u << dom7 | n9, 0), n_nine);
+        is("dom7+9th on D = D9, not Dm9", held(none, 1u << dom7 | n9, 2), n_nine);
+        is("dom7+spice on C = C13", held(none, 1u << dom7 | 1u << spice, 0), n_thirteen);
         is("major+7 = maj7", held(major, s7, 0), n_maj7);
         is("major+dom7+7 = 7", held(major, (1u << dom7) | s7, 0), n_dom7);
         is("sus4+7", held(sus4, s7, 0), n_sus4_7);
@@ -149,7 +152,7 @@ int main() {
     expect("rock vi is a minor triad", 1, 0, 9, none, n_minor, {3, 7}, 9);
     expect("a left key beats the genre", 1, 0, 0, seventh, n_maj7, {4, 7, 11}, 8);
     expect("a genre plays on any scale: blues on the minor pentatonic", 12, 0, 0, none, n_dom7, {4, 7, 10}, 8);
-    expect("minor pentatonic with Flow off", 12, 0, 0, none, n_sus4_7, {5, 10}, 0);
+    expect("minor pentatonic with Flow off", 12, 0, 0, none, n_minor, {3, 7}, 0);
     // Another key and scale: G major, D is the V; C minor, Eb is the III.
     expect("G major V", 1, 7, 2, none, n_major, {4, 7});
     expect("C minor i", 2, 0, 0, none, n_minor, {3, 7});
@@ -157,11 +160,18 @@ int main() {
     // A modifier on a root outside the scale stacks on a major scale from that root.
     expect("off Dmaj7", 0, 0, 2, seventh, n_maj7, {4, 7, 11});
     // The other scales (zones: 7 locrian, 8 harmonic minor, 9 melodic minor, 10 phrygian dominant, 11 major pentatonic, 12 minor
-    // pentatonic, 13 blues, 14 whole tone, 15 diminished): stacking steps works for five, six and eight notes too.
-    expect("pent C6", 11, 0, 0, none, n_six, {4, 9});
-    expect("pent D7sus4", 11, 0, 2, none, n_sus4_7, {5, 10});
-    expect("minor pent C7sus4", 12, 0, 0, none, n_sus4_7, {5, 10});
-    expect("minor pent Eb6", 12, 0, 3, none, n_six, {4, 9});
+    // pentatonic, 13 blues, 14 whole tone, 15 diminished): eight notes stack steps; five and six take the third and fifth by interval.
+    expect("pent C is C major", 11, 0, 0, none, n_major, {4, 7});
+    expect("pent D is Dsus4 (no third in the scale)", 11, 0, 2, none, n_sus4, {5, 7});
+    expect("minor pent C is C minor", 12, 0, 0, none, n_minor, {3, 7});
+    expect("minor pent Eb is Eb major", 12, 0, 3, none, n_major, {4, 7});
+    expect("harmonic minor: the tonic is minor, not minor-major", 8, 9, 9, seventh, n_min7, {3, 7, 10});
+    expect("harmonic minor: III is C major, not Caug", 8, 9, 0, none, n_major, {4, 7});
+    expect("harmonic minor: V is E major", 8, 9, 4, none, n_major, {4, 7});
+    expect("A minor: raised third C# is a passing dim", 2, 9, 1, none, n_dim, {3, 6});
+    expect("A minor: raised sixth F# with 7th is m7b5", 2, 9, 6, seventh, n_m7b5, {3, 6, 10});
+    expect("A minor with Color: E is E7", 2, 9, 4, none, n_dom7, {4, 7, 10}, 1);
+    expect("D dorian with Color: A stays minor", 3, 2, 9, none, n_minor, {3, 7}, 1);
     expect("blues C", 13, 0, 0, none, n_major, {4, 7});
     expect("blues C7", 13, 0, 0, seventh, n_dom7, {4, 7, 10});
     expect("blues F7", 13, 0, 5, seventh, n_dom7, {4, 7, 10});
@@ -229,6 +239,11 @@ int main() {
         // From C major (60 64 67) to F major: F A C an inversion lower, C F A.
         const i32 c_major[3] = {60, 64, 67};
         check("smooth C to F", voice(65, make(1, 0, 5, none), 0, true, c_major, 3), {60, 65, 69});
+        // C to Am keeps C and E: an inversion is cheaper than moving every voice.
+        check("smooth C to Am holds common tones", voice(69, make(1, 0, 9, none), 0, true, c_major, 3), {60, 64, 69});
+        // Bass with Smooth: a close chord led over the root an octave under the key. E minor (pressed at E, 76) to F (65): the upper notes stay near, no octave leap.
+        const i32 e_bass[4] = {64, 76, 79, 83};
+        check("smooth bass Em to F", voice(65, make(1, 0, 5, none), 3, true, e_bass, 4), {53, 77, 81, 84});
         // Notes outside 0..127 are left out.
         check("clipped", voice(126, c, 0, false, nullptr, 0), {126});
     }
@@ -263,7 +278,12 @@ int main() {
         spelled("A major G#", 1, 9, 8, 4, 1);
         spelled("Db major Gb", 1, 1, 6, 4, -1);
         spelled("C# minor tonic", 2, 1, 1, 0, 1);
-        spelled("C major tritone is flat", 1, 0, 6, 4, -1);
+        spelled("C major tritone (passing dim) is F#", 1, 0, 6, 3, 1);
+        spelled("C major flat seven is Bb", 1, 0, 10, 6, -1);
+        spelled("C lydian borrowed flat seven is Bb", 5, 0, 10, 6, -1);
+        spelled("A minor leading tone is G#", 2, 9, 8, 4, 1);
+        spelled("A minor Neapolitan is Bb", 2, 9, 10, 6, -1);
+        spelled("C major passing C# dim", 1, 0, 1, 0, 1);
         spelled("G major outside the scale: F natural", 1, 7, 5, 3, 0);
         spelled("G pentatonic follows G major", 11, 7, 6, 3, 1);
         // Every seven-note scale in every key: each degree owns a letter once, and no note needs more than one accidental.

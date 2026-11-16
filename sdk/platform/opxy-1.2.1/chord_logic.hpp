@@ -182,6 +182,22 @@ static inline i32 tone(const Scale& scale, u32 degree, u32 n) {
     return n == 8 && found == 13 ? 0 : found;
 }
 
+// The third and fifth above a degree. Seven-note scales stack steps; the others (pentatonics, whole tone, ...) have no such thirds, so
+// they take the major or minor third and the perfect fifth when the scale has them (C major pentatonic's tonic is C E G, not C E A),
+// and fall back to the steps.
+static inline bool has_above(const Scale& scale, u32 degree, u32 interval) {
+    for (u32 i = 0; i < scale.size; ++i) if (scale.rows[i] == (scale.rows[degree] + interval) % 12) return true;
+    return false;
+}
+static inline i32 third_at(const Scale& scale, u32 degree) {
+    if (scale.size == 7) return step(scale, degree, 2);
+    return has_above(scale, degree, 4) ? 4 : has_above(scale, degree, 3) ? 3 : step(scale, degree, 2);
+}
+static inline i32 fifth_at(const Scale& scale, u32 degree) {
+    if (scale.size == 7) return step(scale, degree, 4);
+    return has_above(scale, degree, 7) ? 7 : step(scale, degree, 4);
+}
+
 // What a name means, as pitch classes above the root (bit n for n semitones).
 static inline u32 name_notes(u32 name) {
     switch (name) {
@@ -317,8 +333,12 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
     // A scale with a minor third and no major one is a minor key. There the root a semitone above the tonic is the Neapolitan chord, a major
     // one (Dbmaj7 in C minor), not a passing diminished one as over a major key.
     const bool minor_key = scale_zone >= 1 && scale_zone <= scale_count && has_pitch(scales[scale_zone - 1], 3) && !has_pitch(scales[scale_zone - 1], 4);
-    const bool passing = scale_zone != 0 && !in_scale && (relative == 6 || relative == 11 || (relative == 1 && !minor_key));
+    // In a minor key the raised third and sixth (C# and F# in A minor) are passing diminished chords too (C#dim leads to Dm, F#m7b5 to G),
+    // not major chords that clash with the tonic.
+    const bool passing = scale_zone != 0 && !in_scale && (relative == 6 || relative == 11 || (relative == 1 && !minor_key) || (minor_key && (relative == 4 || relative == 9)));
     if (!scale) scale = &scales[passing ? locrian_scale : major_scale];
+    // Harmonic minor is chosen for its V and vii; its i and III stack on the natural minor (Am, C), not AmM7 and Caug.
+    if (in_scale && scale == &scales[harmonic_minor_scale] && (relative == 0 || relative == 3)) scale = &scales[1];
     if (modifier == none) modifier = genre_modifier(scale_zone, key, root_class, flow);
     // The blues scale's chords are dominant: a major triad on every degree, with the seventh (and ninth) the way a twelve-bar blues has
     // it, not the sus chords that stacking its six notes in thirds would give.
@@ -334,23 +354,23 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         case minor: put(c, 3); put(c, 7); break;
         case dom7: put(c, 4); put(c, 7); put(c, 10); break;
         case dim: put(c, 3); put(c, 6); break;
-        case seventh: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6)); break;
-        case ninth: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 6));
+        case seventh: put(c, third_at(*scale, degree)); put(c, fifth_at(*scale, degree)); put(c, tone(*scale, degree, 6)); break;
+        case ninth: put(c, third_at(*scale, degree)); put(c, fifth_at(*scale, degree)); put(c, tone(*scale, degree, 6));
                     put(c, tone(*scale, degree, 8)); break;
-        case add9: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, tone(*scale, degree, 8)); break;
+        case add9: put(c, third_at(*scale, degree)); put(c, fifth_at(*scale, degree)); put(c, tone(*scale, degree, 8)); break;
         case sus2: case sus4: {   // the key's natural 2nd or 4th over a perfect fifth; the other if it has only that; else the triad
-            const i32 second = step(*scale, degree, 1), fourth = step(*scale, degree, 3), fifth = step(*scale, degree, 4);
+            const i32 second = step(*scale, degree, 1), fourth = step(*scale, degree, 3), fifth = fifth_at(*scale, degree);
             const bool has2 = second == 2 && fifth == 7, has4 = fourth == 5 && fifth == 7;
             if (modifier == sus2 ? has2 : has4) { put(c, modifier == sus2 ? 2 : 5); put(c, 7); }
             else if (has2 || has4) { put(c, has4 ? 5 : 2); put(c, 7); }
-            else { put(c, step(*scale, degree, 2)); put(c, fifth); }
+            else { put(c, third_at(*scale, degree)); put(c, fifth); }
             break;
         }
         case power: put(c, 7); break;   // a root and a perfect fifth, whatever the scale
-        case six9: put(c, step(*scale, degree, 2)); put(c, 9); put(c, 14); break;   // the third, sixth and ninth, no fifth
+        case six9: put(c, third_at(*scale, degree)); put(c, 9); put(c, 14); break;   // the third, sixth and ninth, no fifth
         case maj7s11: put(c, 4); put(c, 7); put(c, 11); put(c, 18); break;          // lydian major
         case dom7b9: put(c, 4); put(c, 10); put(c, 13); break;                       // the dominant with its flat nine, no fifth
-        case add6: put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4)); put(c, step(*scale, degree, 5)); break;
+        case add6: put(c, third_at(*scale, degree)); put(c, fifth_at(*scale, degree)); put(c, step(*scale, degree, 5)); break;
         case alt: return make_alt(none, 0);   // Alt alone: the dominant with its flat nine
         case spice: {    // a seventh chord, with the ninth too unless it would be a flat ninth or the fifth is diminished; a major or dominant
                          // chord with a natural thirteenth takes it and a minor one with a perfect eleventh takes that, both without the fifth
@@ -361,7 +381,7 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
                 else if (scale->size == 7) level = degree == 4 || resolves ? 3 : degree == 3 ? 2 : degree == 1 || degree == 5 ? 1 : 0;
                 else level = relative == 7 || resolves ? 3 : relative == 0 ? 0 : 1;
             }
-            const i32 third = step(*scale, degree, 2), fifth = step(*scale, degree, 4), seventh = tone(*scale, degree, 6), ninth = tone(*scale, degree, 8);
+            const i32 third = third_at(*scale, degree), fifth = fifth_at(*scale, degree), seventh = tone(*scale, degree, 6), ninth = tone(*scale, degree, 8);
             if (level == 3 && fifth == 7 && ninth && third == 4 && (seventh == 10 || seventh == 11) && tone(*scale, degree, 12) == 21) {
                 put(c, third); put(c, seventh); put(c, ninth); put(c, 21);
             } else if (level == 3 && fifth == 7 && ninth && third == 3 && seventh == 10 && tone(*scale, degree, 10) == 17) {
@@ -379,13 +399,16 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
         default: {
             // Jazz in a minor key: the fifth degree is the dominant with its flat nine (G7b9 in C minor), whatever form of the minor the scale is.
             if (flow == 2 && in_scale && minor_key && relative == 7) { put(c, 4); put(c, 7); put(c, 10); put(c, 13); break; }
-            put(c, step(*scale, degree, 2)); put(c, step(*scale, degree, 4));
+            // Color in the (natural) minor: the fifth degree is the dominant seventh (E7 in A minor), the chord that leads home. Dorian and
+            // phrygian keep their own minor v, which is their colour.
+            if (flow == 1 && in_scale && scale == &scales[1] && relative == 7) { put(c, 4); put(c, 7); put(c, 10); break; }
+            put(c, third_at(*scale, degree)); put(c, fifth_at(*scale, degree));
             if (flow == 2) {
                 if (in_scale || !scale_zone) {
                     // The harmonic minor's tonic is a minor seventh in jazz (Cm7), not the scale's own minor-major seventh.
                     const i32 seventh_here = tone(*scale, degree, 6);
                     put(c, scale == &scales[harmonic_minor_scale] && relative == 0 && seventh_here == 11 ? 10 : seventh_here);
-                    if (step(*scale, degree, 4) != 6) put(c, tone(*scale, degree, 8));
+                    if (fifth_at(*scale, degree) != 6) put(c, tone(*scale, degree, 8));
                 } else if (passing) {
                     put(c, 9);        // a diminished seventh
                 } else {
@@ -423,6 +446,7 @@ __attribute__((noinline)) static inline Chord make_held(u32 scale_zone, u32 key,
     if (g == sus2 || g == sus4) { if (!quality) quality = g; }
     else if (g == seventh || g == ninth || g == add9 || g == add6 || g == dom7) extensions |= 1u << g;
     if (!extensions) return make(scale_zone, key, root_class, quality, flow, previous_root);
+    if (!quality && (extensions >> dom7 & 1)) quality = major;   // the dominant seventh is a dominant chord in any stack: C + dom7 + 9th is C9, not Cmaj9
     if (!quality) {   // no quality: the extensions stack on the key's own steps, so the chord stays in the scale
         if (extensions >> spice & 1) return make(scale_zone, key, root_class, spice, flow, previous_root);
         Chord c = {};
@@ -506,23 +530,25 @@ static inline u32 spread_tones(i32* tones, u32 n, u32 spread) {
 
 // root_note is the key's pitch. spread is as above. With smooth set, and a previous chord (its pitches, ascending), the inversions that
 // leave the root, third or fifth lowest, each an octave either way, are tried and the one nearest the previous chord is played, voice by
-// voice, so chords change by steps (with Spread at close; a wider Spread keeps its shape). Each inversion costs ten semitones of movement, so the bass stays on the root unless that would mean a
-// real leap, and a candidate is allowed only if its centre of gravity is within nine semitones of the plain voicing's: Smooth follows the
+// voice, so chords change by steps (with Spread at close, and over bass's fixed root; open and wide keep their shape). Each inversion costs four semitones of
+// movement, enough to keep the root lowest on a tie but little enough that common tones hold (C to Am keeps C and E), and a candidate is allowed only if its centre of gravity is within nine semitones of the plain voicing's: Smooth follows the
 // previous chord but never wanders from the key that was pressed. Pitches outside 0..127 are left out.
 static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool smooth, const i32* previous, u32 previous_count) {
     i32 shaped[8];
     u32 n = 0;
     shaped[n++] = 0;
-    for (u32 i = 0; i < chord.count && n < 6; ++i) shaped[n++] = chord.above[i];
-    n = spread_tones(shaped, n, spread);
-    const bool leading = smooth && previous_count && spread == 0;   // a Spread shape is kept as it is: inverting it would close it up again
+    const bool drop_fifth = smooth && (spread == 0 || spread == 3) && chord.count >= 4;   // five notes led close: the fifth goes, as a pianist drops it
+    for (u32 i = 0; i < chord.count && n < 6; ++i) if (!(drop_fifth && chord.above[i] == 7)) shaped[n++] = chord.above[i];
+    n = spread_tones(shaped, n, smooth && spread == 3 ? 0 : spread);   // bass with Smooth: a close chord led over the root an octave under (a pianist's left and right hand)
+    const bool leading = smooth && previous_count && (spread == 0 || spread == 3);   // open and wide keep their shape (inverting would close them up); bass leads its upper notes over the fixed root
     i32 reference = 0;   // the plain voicing's sum, with its bass
     for (u32 i = 0; i < n; ++i) reference += shaped[i];
     if (spread >= 3) reference += shaped[0] - 12;
     i32 best[9];
     u32 best_count = 0;
     i32 best_cost = 1 << 30;
-    for (u32 k = 0; k < (leading ? (n < 3 ? n : 3) : 1); ++k)   // inversions stop at the fifth in the bass: a seventh or ninth down there sounds like another chord
+    const u32 inversions = drop_fifth ? 2 : 3;   // with the fifth dropped, the next note up is the seventh: it never goes in the bass
+    for (u32 k = 0; k < (leading ? (n < inversions ? n : inversions) : 1); ++k)   // inversions stop at the fifth in the bass: a seventh or ninth down there sounds like another chord
         for (i32 shift = leading ? -12 : 0; shift <= (leading ? 12 : 0); shift += 12) {
             i32 tones[9];
             u32 m = n;
@@ -539,7 +565,7 @@ static inline Voicing voice(i32 root_note, const Chord& chord, u32 spread, bool 
             for (u32 i = 0; i < m; ++i) if (root_note + tones[i] >= 0 && root_note + tones[i] <= 127) notes[count++] = root_note + tones[i];
             bool repeat = count == previous_count;   // the very chord just played, struck again: always the cheapest, so a key tapped twice sounds the same twice
             for (u32 i = 0; repeat && i < count; ++i) repeat = notes[i] == previous[i];
-            const i32 cost = !leading ? 0 : repeat ? 0 : leading_cost(notes, count, previous, previous_count) + (k ? 10 : 0);
+            const i32 cost = !leading ? 0 : repeat ? 0 : leading_cost(notes, count, previous, previous_count) + (k ? 4 : 0);
             if (cost < best_cost) {
                 best_cost = cost;
                 best_count = count;
@@ -576,7 +602,7 @@ static inline Shown unpack(u32 w) {
 
 // Spelling: a note in a Key and Scale gets the letter its degree owns, so G major has F# and D minor has Bb. A seven-note scale gives each
 // degree its own letter (the tonic spelled so that no note needs a double sharp or flat, and the fewest need any; Gb over F# on a tie);
-// other scales take the major scale's spelling of the Key. A note outside the scale is a sharp when the Key leans sharp, else a flat.
+// other scales take the major scale's spelling of the Key. A note outside the scale is spelled by its function (below).
 struct Spelled { u32 letter; i32 accidental; };   // letter 0..6 is C D E F G A B; accidental -1, 0 or 1
 static inline Spelled spell(u32 scale_zone, u32 key, u32 pc) {
     static const u32 natural[7] = {0, 2, 4, 5, 7, 9, 11};
@@ -608,7 +634,13 @@ static inline Spelled spell(u32 scale_zone, u32 key, u32 pc) {
             }
     for (u32 letter = 0; letter < 7; ++letter)
         if (natural[letter] == pc) return Spelled{letter, 0};
-    const bool sharp = found && best_lean > 0;
+    // Spelled by function: borrowed chords on the flat 2, 3, 6 and 7 are flats (Eb, Ab, Bb; the Neapolitan Db), passing and raised notes
+    // sharps (C#dim, F#dim, G# in A minor). Anything else follows the Key's lean.
+    const u32 rel = (pc + 12 - key) % 12;
+    const Scale* chosen = scale_zone >= 1 && scale_zone <= scale_count ? &scales[scale_zone - 1] : nullptr;
+    const bool minor_key = chosen && has_pitch(*chosen, 3) && !has_pitch(*chosen, 4);
+    const bool sharp = rel == 4 || rel == 6 || rel == 9 || rel == 11 || (rel == 1 && !minor_key) ? true
+                     : rel == 1 || rel == 3 || rel == 8 || rel == 10 ? false : found && best_lean > 0;
     const u32 neighbour = sharp ? (pc + 11) % 12 : (pc + 1) % 12;
     for (u32 letter = 0; letter < 7; ++letter)
         if (natural[letter] == neighbour) return Spelled{letter, sharp ? 1 : -1};
