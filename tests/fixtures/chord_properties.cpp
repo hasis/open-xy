@@ -81,8 +81,10 @@ int main() {
                             // Jazz in a minor key plays the fifth as the dominant with its flat nine (G7b9 in C minor): chosen, and off the key on purpose.
                             const bool jazz_minor_dominant = modifier == none && flow == 2 && c.name == n_7b9 && has(c, 4) && has(c, 10) && has(c, 13);
                             // and the harmonic minor's tonic is a minor seventh in jazz (Cm7), not the scale's own minor-major seventh: its b7 is not in the scale either.
-                            const bool jazz_harmonic_tonic = scale == 8 && modifier == none && flow == 2 && root == key;
-                            const bool diatonic = !jazz_minor_dominant && !jazz_harmonic_tonic && (modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
+                            const bool jazz_harmonic_tonic = scale == 8 && ((modifier == none && flow == 2 && root == key) || (root + 12 - key) % 12 == 0 || (root + 12 - key) % 12 == 3);   // also: harmonic minor's i and III stack on the natural minor, b7 and all
+                            // Color in the natural minor plays the fifth as a dominant seventh (E7 in A minor): its raised third is off the key on purpose.
+                            const bool color_minor_dominant = scale == 2 && modifier == none && flow == 1 && (root + 12 - key) % 12 == 7;
+                            const bool diatonic = !jazz_minor_dominant && !jazz_harmonic_tonic && !color_minor_dominant && (modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
                                                   modifier == sus4 || modifier == add6 || modifier == spice);
                             if (scale >= 1 && scale != 13 && diatonic && !((flow == first_genre + 5 || flow == first_genre + 7) && modifier == none) && in_scale_set(scales[scale - 1], key, root)) {   // the blues and monk genres leave the key on purposent, and leave the scale on purpose
                                 const bool exempt = modifier == none && flow == 1 && previous < 12 && (previous + 12 - root) % 12 == 7;
@@ -158,7 +160,9 @@ int main() {
             {
                 u32 sounding = 0;
                 for (u32 i = 0; i < v.count; ++i) sounding |= 1u << (((v.note[i] - root) % 12 + 12) % 12);
-                if (sounding != chord_set(c)) fail("voicing is not the chord", scale, key, static_cast<u32>(root), modifier, flow, spread, c);
+                // Smooth drops the perfect fifth of a five-note chord led close (or over Bass's root): a pianist's voicing, the same chord.
+                const u32 dropped = c.count >= 4 && (spread == 0 || spread == 3) && has(c, 7) ? 1u << 7 : 0u;
+                if (sounding != (chord_set(c) & ~dropped)) fail("voicing is not the chord", scale, key, static_cast<u32>(root), modifier, flow, spread, c);
                 const i32 bass = ((v.note[0] - root) % 12 + 12) % 12;
                 bool allowed = bass == 0;
                 for (u32 i = 0; i < c.count && i < 2; ++i) allowed = allowed || bass == (c.above[i] % 12 + 12) % 12;
@@ -265,6 +269,7 @@ int main() {
                 const u32 root = (key + sc.rows[d]) % 12;
                 const u32 want_triad = third == 2 ? (fifth == 6 ? n_sus2b5 : n_sus2) : third == 5 ? (fifth == 9 ? n_6sus4 : n_sus4)
                                      : third == 4 ? (fifth == 7 ? n_major : fifth == 8 ? n_aug : n_b5) : (fifth == 7 ? n_minor : n_dim);
+                if (zone == 8 && (d == 0 || d == 2)) continue;   // harmonic minor's i and III stack on the natural minor (Am, C), not AmM7 and Caug
                 const Chord triad = make(zone, key, root, none, 0, 12);
                 if (triad.name != want_triad) fail("diatonic triad matches stacked thirds", zone, key, root, none, 0, d, triad);
                 // The seventh chords with a name: the others (a major seventh with a flat fifth, say) lose their top note.
