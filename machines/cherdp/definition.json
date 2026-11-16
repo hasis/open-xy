@@ -138,7 +138,7 @@
     {
       "id": "rhythm",
       "label": "Rhythm",
-      "default": 0.05,
+      "default": 0.027778,
       "mapping": {
         "kind": "enum",
         "labels": [
@@ -149,9 +149,17 @@
           "sync",
           "pompe",
           "up",
+          "up2",
+          "up3",
           "down",
+          "down2",
+          "down3",
           "updn",
-          "rand"
+          "updn2",
+          "updn3",
+          "rand",
+          "rand2",
+          "rand3"
         ]
       },
       "display": "enum"

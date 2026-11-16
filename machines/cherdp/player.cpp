@@ -104,12 +104,17 @@ u32 voicing_of(const Controls& c) { return steps(c.value[2], kVoicings); }
 
 // Rhythm, the second page's first control: off; four comp patterns and la pompe, each striking a held chord again on the bar while
 // the sequencer plays (stopped, the chord is struck once); or an arpeggio of the held chord, up, down, up and down, or at random, on
-// its own clock (the stock player steps, which follow the tempo whether the sequencer plays or not).
-const u32 kRhythms = 10, kPompe = 5, kArp = 6, kArpUp = 6, kArpDown = 7, kArpUpDown = 8, kArpRandom = 9;
-const char* const rhythm_names[kRhythms] = {"off", "stab", "chrl", "pump", "sync", "pompe", "up", "down", "updn", "rand"};
+// its own clock (the stock player steps, which follow the tempo whether the sequencer plays or not), over one, two or three octaves:
+// the chord again 12 and 24 semitones up, as Cherd's ARP OCTAVES on the OP-1 Field.
+const u32 kRhythms = 18, kPompe = 5, kArp = 6;
+const u32 kArpUp = 0, kArpDown = 1, kArpUpDown = 2, kArpRandom = 3;   // arp_mode()
+const char* const rhythm_names[kRhythms] = {"off", "stab", "chrl", "pump", "sync", "pompe", "up", "up2", "up3", "down", "down2", "down3",
+                                            "updn", "updn2", "updn3", "rand", "rand2", "rand3"};
 u32 rhythm_of(const Controls& c) { return steps(c.value[4], kRhythms); }
 bool is_comp(u32 rhythm) { return rhythm >= 1 && rhythm < kArp; }
 bool is_arp(u32 rhythm) { return rhythm >= kArp; }
+u32 arp_mode(u32 rhythm) { const u32 r = rhythm - kArp; return r >= 9 ? 3 : r >= 6 ? 2 : r >= 3 ? 1 : 0; }
+u32 arp_octaves(u32 rhythm) { return rhythm - kArp - 3 * arp_mode(rhythm) + 1; }
 // Rate: the arpeggio's note length in player steps (240 a quarter note): a quarter, an eighth, an eighth triplet, a sixteenth, a
 // sixteenth triplet, a thirty-second.
 const u32 kRates = 6;
@@ -226,6 +231,18 @@ Built build(const State& state, const Controls& controls, u32 note, u32 flow_fro
     b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, smooth ? 0 : shape, smooth, state.previous, state.previous_count);
     return b;
 }
+// The arpeggio's tones: the chord, then again an octave or two up (each copy whole, kept within MIDI), low to high.
+u32 arp_size(const Root& root) {
+    if (!is_arp(root.rhythm) || !root.count) return root.count;
+    u32 octaves = arp_octaves(root.rhythm);
+    while (octaves > 1 && root.pitch[root.count - 1] + 12u * (octaves - 1) > 127u) --octaves;
+    return root.count * octaves;
+}
+u8 arp_pitch(const Root& root, u32 index) {
+    u32 up = 0;
+    while (index >= root.count) { index -= root.count; up += 12; }
+    return static_cast<u8>(root.pitch[index] + up);
+}
 // The chord's tones, low to high, kept in the root for its rhythm and rebuilds.
 void keep(Root& root, const Built& b) {
     root.count = 0;
@@ -233,7 +250,7 @@ void keep(Root& root, const Built& b) {
         if (b.voicing.note[i] >= 0 && b.voicing.note[i] <= 127) root.pitch[root.count++] = static_cast<u8>(b.voicing.note[i]);
     for (u32 i = 1; i < root.count; ++i)   // low to high
         for (u32 j = i; j > 0 && root.pitch[j - 1] > root.pitch[j]; --j) { const u8 t = root.pitch[j]; root.pitch[j] = root.pitch[j - 1]; root.pitch[j - 1] = t; }
-    if (root.index >= root.count) root.index = 0;
+    if (root.index >= arp_size(root)) root.index = 0;
 }
 // The whole chord, each tone delayed by its place in the strum: off sounds them together, up from the lowest, down from the highest.
 void strike(State& state, const Root& root, u32 style, u32 velocity, u32 human, Plan& plan) {
@@ -268,16 +285,18 @@ void comp_strike(State& state, const Controls& controls, const Root& root, const
 }
 // The arpeggio's first tone for a fresh press, and the one after `index`.
 u32 arp_first(State& state, const Root& root, u32 rhythm) {
-    if (rhythm == kArpDown) return root.count - 1;
-    if (rhythm == kArpRandom) return (next_random(state) * root.count) >> 16;
+    const u32 mode = arp_mode(rhythm), n = arp_size(root);
+    if (mode == kArpDown) return n - 1;
+    if (mode == kArpRandom) return (next_random(state) * n) >> 16;
     return 0;
 }
 void arp_advance(State& state, Root& root, u32 rhythm) {
-    const u32 n = root.count;
+    const u32 n = arp_size(root), mode = arp_mode(rhythm);
     if (n < 2) { root.index = 0; return; }
-    if (rhythm == kArpUp) root.index = static_cast<u8>(root.index + 1u < n ? root.index + 1u : 0u);
-    else if (rhythm == kArpDown) root.index = static_cast<u8>(root.index ? root.index - 1 : n - 1);
-    else if (rhythm == kArpUpDown) {   // bounce, without playing the top or bottom twice
+    if (root.index >= n) root.index = static_cast<u8>(n - 1);   // a re-voiced chord with fewer tones
+    if (mode == kArpUp) root.index = static_cast<u8>(root.index + 1u < n ? root.index + 1u : 0u);
+    else if (mode == kArpDown) root.index = static_cast<u8>(root.index ? root.index - 1 : n - 1);
+    else if (mode == kArpUpDown) {   // bounce, without playing the top or bottom twice
         if (root.falling) { if (root.index) --root.index; else { root.falling = 0; root.index = 1; } }
         else if (root.index + 1u < n) ++root.index;
         else { root.falling = 1; root.index = static_cast<u8>(n - 2); }
@@ -292,7 +311,7 @@ void arp_note(State& state, const Controls& controls, Root& root, Plan& plan) {
     const u32 length = arp_length(rate_steps[steps(controls.value[5], kRates)], swing_of(controls), root.parity != 0);
     root.parity = static_cast<u8>(!root.parity);
     plan.count = 1;
-    plan.tones[0].pitch = root.pitch[root.index];
+    plan.tones[0].pitch = arp_pitch(root, root.index);
     plan.tones[0].velocity = humanize(state, root.velocity, human);
     const u32 lag = human_steps[human] ? (next_random(state) * (human_steps[human] + 1u)) >> 16 : 0;
     plan.tones[0].delay = static_cast<u16>(lag);
