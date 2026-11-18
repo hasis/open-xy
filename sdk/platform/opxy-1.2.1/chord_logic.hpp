@@ -31,9 +31,9 @@ static inline u32 quality_key_of(u32 down) {
 // The Flow control is a genre picker: off, then color and jazz (which colour each chord by where it came from, in make below), then
 // genres that dress every chord with a flavour of their own. A genre is the modifier a root gets by its job in the key (one, two, three,
 // four, five, six, seven: by its distance from the tonic, so any scale has them): the scale says which notes are in, the genre what to do
-// with them. A genre may add colour from outside the scale on purpose (blues, monk); the others stay in it. With Scale off a genre plays in
+// with them. A genre may add colour from outside the scale on purpose (blues, monk, gypsy); the others stay in it. With Scale off a genre plays in
 // its own home scale.
-const u32 flow_zones = 11;   // 0 off, 1 color, 2 jazz, then the genres below, in order
+const u32 flow_zones = 12;   // 0 off, 1 color, 2 jazz, then the genres below, in order (new ones go last: saved indices stay put)
 const u32 first_genre = 3;
 const u32 genres[flow_zones - first_genre][7] = {
     {add9, none, none, add9, none, none, none},                        // pop: open triads with a ninth on the one and the four
@@ -43,8 +43,13 @@ const u32 genres[flow_zones - first_genre][7] = {
     {add9, sus2, sus2, add9, sus4, sus2, none},                        // ambient: suspended and open
     {dom7, none, none, dom7, dom7, none, none},                        // blues: dominant sevenths on the one, four and five
     {power, none, none, power, power, none, none},                     // rock: power chords on the one, four and five, triads on the rest
-    {six9, ninth, seventh, maj7s11, dom7b9, dom7b9, seventh}};         // monk: a six-nine one, a major seventh sharp eleven four, flat nines on the dominants
-const u32 home_zone[flow_zones - first_genre] = {1, 3, 1, 1, 5, 1, 4, 1};   // scale zones: pop major, soul dorian, gospel major, bossa major, ambient lydian, blues major, rock mixolydian, monk major
+    {six9, ninth, seventh, maj7s11, dom7b9, dom7b9, seventh},          // monk: a six-nine one, a major seventh sharp eleven four, flat nines on the dominants
+    {six9, seventh, seventh, six9, dom7, dom7, seventh}};              // gypsy: six-nine (minor six) on the one and four, plain dominants on the five and six
+const u32 home_zone[flow_zones - first_genre] = {1, 3, 1, 1, 5, 1, 4, 1, 8};   // scale zones: pop major, soul dorian, gospel major, bossa major, ambient lydian, blues major, rock mixolydian, monk major, gypsy harmonic minor
+// Gypsy jazz (Meader/Nolan, Gypsy Jazz Songbook vol 1): the tonic is a six chord, never a seventh (G6/9, Am6); the minor four is a minor
+// six (Dm6 in A minor); the dominants are plain sevenths (E7, A7). Roots outside the key are dominant sevenths leading in (Bb7 E7 Am,
+// Eb7 D7 Gm6) and passing ones diminished sevenths (G, Bbdim, Am7), both in make below.
+const u32 gypsy_flow = 11;
 static inline u32 flow_zone_of(i32 value) { return value < 0 ? 0 : ((static_cast<u32>(value) >> 16) * flow_zones) >> 15; }
 
 // Lead mode: the whole keyboard plays single notes locked to the scale, for lead lines. Its 14 white keys are scale degrees, the key under C
@@ -386,6 +391,10 @@ static inline Chord make(u32 scale_zone, u32 key, u32 root_class, u32 modifier, 
                 } else {
                     put(c, relative == 3 || relative == 8 || (relative == 1 && minor_key) ? 11 : 10);   // a borrowed major chord takes the seventh the parallel minor gives it: major on the third, sixth and (the Neapolitan) second, dominant elsewhere
                 }
+            } else if (flow == gypsy_flow && !in_scale && scale_zone) {
+                // A diminished seventh passing (and on the flat three of a major key: G, Bbdim, Am7), else a dominant leading in.
+                if (!passing && !minor_key && relative == 3) { c.count = 0; put(c, 3); put(c, 6); put(c, 9); }
+                else put(c, passing ? 9 : has(c, 4) && has(c, 7) ? 10 : 0);
             } else if (flow == 1) {
                 const bool major_triad = has(c, 4) && has(c, 7);
                 const bool fifth_below_last = previous_root < 12 && (previous_root + 12 - root_class) % 12 == 7;

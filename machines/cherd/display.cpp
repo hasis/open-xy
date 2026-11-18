@@ -37,7 +37,7 @@ const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chor
 
 const char* const scale_names[35] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
-const char* const flow_names[11] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk"};
+const char* const flow_names[12] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk", "gypsy"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 
 // Letters A to G in rows of 5 bits, top to bottom; and the flat.
@@ -239,7 +239,7 @@ static inline void display(DisplayState& state, const opxy::draw::Input& input, 
     key_text[k] = 0;
     header(frame, 0, key_text);
     header(frame, 1, input.shown[1] == 6 ? (smooth ? "on" : "off") : scale_names[hook_scale < 35 ? hook_scale : 0]);
-    header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 11 ? flow_zone : 0] : spread_names[spread_zone]);
+    header(frame, 2, input.shown[2] == 5 ? flow_names[flow_zone < 12 ? flow_zone : 0] : spread_names[spread_zone]);
     char to[8] = {'s', 'e', 'l', 'f', 0};
     if (target) { to[0] = 'T'; to[1] = 'r'; to[2] = 'k'; to[3] = ' '; to[4] = static_cast<char>('0' + target % 10); to[5] = 0; }
     header(frame, 3, input.shown[3] == 4 ? (locked ? "lead" : "chord") : to);

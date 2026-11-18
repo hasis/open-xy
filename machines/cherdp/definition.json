@@ -116,7 +116,7 @@
     {
       "id": "flow",
       "label": "Flow",
-      "default": 0.045455,
+      "default": 0.041667,
       "mapping": {
         "kind": "enum",
         "labels": [
@@ -130,7 +130,8 @@
           "amb",
           "blues",
           "rock",
-          "monk"
+          "monk",
+          "gypsy"
         ]
       },
       "display": "enum"

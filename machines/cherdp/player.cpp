@@ -66,7 +66,7 @@ const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SU
                                "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
 const char* const scale_names[chord_logic::scale_zones] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblue", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
-const char* const flow_names[chord_logic::flow_zones] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk"};
+const char* const flow_names[chord_logic::flow_zones] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk", "gypsy"};
 // A header value has about 60 px, five letters: a marked voicing (strum up, down or alternate) shortens its shape so the mark fits.
 const char* const spread_names[5] = {"close", "open", "wide", "bass", "smth"};
 const char* const spread_marked[5] = {"clos", "open", "wide", "bass", "smth"};

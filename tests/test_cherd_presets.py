@@ -20,7 +20,7 @@ NAMES = re.findall(r'"([^"]*)"', re.search(r'const char\* const names\[\d+\] = \
 PITCH = {'C': 0, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5, 'Gb': 6, 'G': 7, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11}
 SPREAD = {'close': 0, 'open': 1, 'wide': 2, 'bass': 3}
 
-# What each preset should set: key, scale name, spread, Flow (0 off, 1 color, 2 jazz, then pop, soul, gospel, bossa, ambient, blues, rock, monk), Smooth, lead mode.
+# What each preset should set: key, scale name, spread, Flow (0 off, 1 color, 2 jazz, then pop, soul, gospel, bossa, ambient, blues, rock, monk, gypsy), Smooth, lead mode.
 EXPECTED = {
     'pop-majors': ('C', 'major', 'close', 0, 0, 0),
     'minor-mood': ('A', 'minor', 'close', 0, 0, 0),
