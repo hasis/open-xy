@@ -24,6 +24,7 @@ struct Root {
     u8 key, scale, flow, spread;   // the settings the sounding chord was built with
     u8 rhythm;                     // and the rhythm it plays
     u16 modifiers;                 // the left keys down and the quality picked when it was built
+    u16 latch;                     // the left keys down and the quality when it was struck: they stay with it until its key-up
     u8 dirty;                      // the left keys changed since
     u8 descending;                 // this chord strums from the top (alternate flips it per new root; a rebuild keeps it)
     u8 count, pitch[opxy::player::max_tones];   // the chord's tones, low to high
@@ -40,6 +41,7 @@ struct State {
     u8 quality;        // 1 + position of the latest quality key still down, 0 for none
     u8 has_previous;   // a chord has played, for Flow
     u8 previous_root;  // that chord's root pitch class
+    u8 previous_from;  // the Flow context it was struck with: a repeat of the same root keeps its colour (C G C C: Cmaj7 twice)
     u8 alternate;      // the next alternate strum's direction
     u8 shown;          // a chord has been played, for the page
     u8 root_class;     // the last chord's root pitch class and name
@@ -63,7 +65,7 @@ const char* const root_flat[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "A
 const char* const root_sharp[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 // Fakebook symbols, in the order of chord_logic::Name: ^ major seventh, - minor, o diminished, O half-diminished, + augmented.
 const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "Mb5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
 const char* const scale_names[chord_logic::scale_zones] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblue", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
 const char* const flow_names[chord_logic::flow_zones] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk", "djang"};
@@ -212,7 +214,7 @@ int left_key(u32 note, u32 lowest_key) {
 namespace {
 // What a root sounds under the current modifiers and controls.
 struct Built { chord_logic::Chord chord; chord_logic::Voicing voicing; Settings now; u32 choice; bool lead; };
-Built build(const State& state, const Controls& controls, u32 note, u32 flow_from) {
+Built build(const State& state, const Controls& controls, u32 note, u32 flow_from, u16 latch) {
     Built b = {};
     b.now = settings(controls);
     b.choice = voicing_of(controls);
@@ -222,13 +224,17 @@ Built build(const State& state, const Controls& controls, u32 note, u32 flow_fro
         if (pitch >= 0 && pitch <= 127) b.voicing.note[b.voicing.count++] = pitch;
         return b;
     }
+    // Flavours down at the strike stay with the root (latch); ones pressed after are momentary and win while down.
+    const u32 quality = state.quality ? state.quality : static_cast<u32>(latch >> 12);
     b.chord = chord_logic::make_held(
         b.now.scale, b.now.key, note % 12,
-        state.quality ? chord_logic::left_modifier[state.quality - 1] : static_cast<u32>(chord_logic::none),
-        chord_logic::extensions_of(state.down), b.now.flow, flow_from);
+        quality ? chord_logic::left_modifier[quality - 1] : static_cast<u32>(chord_logic::none),
+        chord_logic::extensions_of(state.down | (latch & 0xfff)), b.now.flow, flow_from);
     const u32 shape = b.choice / 4;
     const bool smooth = shape == kSmooth;
-    b.voicing = chord_logic::voice(static_cast<i32>(note), b.chord, smooth ? 0 : shape, smooth, state.previous, state.previous_count);
+    // Chords sound an octave under the key pressed: the right octave's own register is thin, and an octave down the bass shape's
+    // root lands on a real bass (as on the Field).
+    b.voicing = chord_logic::voice(static_cast<i32>(note) - 12, b.chord, smooth ? 0 : shape, smooth, state.previous, state.previous_count);
     return b;
 }
 // The arpeggio's tones: the chord, then again an octave or two up (each copy whole, kept within MIDI), low to high.
@@ -251,6 +257,39 @@ void keep(Root& root, const Built& b) {
     for (u32 i = 1; i < root.count; ++i)   // low to high
         for (u32 j = i; j > 0 && root.pitch[j - 1] > root.pitch[j]; --j) { const u8 t = root.pitch[j]; root.pitch[j] = root.pitch[j - 1]; root.pitch[j - 1] = t; }
     if (root.index >= arp_size(root)) root.index = 0;
+}
+// A flavour over a held chord led by Smooth keeps its shape: tones still in the chord stay where they sound, gone ones go, and a new
+// one lands above the lowest kept tone where the leading rule (leading_cost) likes it best, so the chord does not jump to another
+// inversion and back when the key is let go (C F A + 7th is C F A E). `fresh` gives the pitch classes; the result replaces it.
+void keep_shape(const Root& sounding, Root& fresh) {
+    u32 want = 0, got = 0;
+    for (u32 i = 0; i < fresh.count; ++i) want |= 1u << (fresh.pitch[i] % 12);
+    i32 current[8], out[8];
+    u32 m = 0;
+    for (u32 i = 0; i < sounding.count; ++i) {
+        current[i] = sounding.pitch[i];
+        if (want >> (current[i] % 12) & 1) { out[m++] = current[i]; got |= 1u << (current[i] % 12); }
+    }
+    if (!m) return;
+    const i32 low = out[0], high = current[sounding.count - 1];
+    for (u32 i = 0; i < fresh.count && m < 8; ++i) {
+        const u32 pc = fresh.pitch[i] % 12;
+        if (got >> pc & 1) continue;
+        got |= 1u << pc;
+        i32 best = -1, best_cost = 1 << 30;
+        for (i32 p = low + 1; p <= high + 12 && p < 128; ++p) {
+            if (static_cast<u32>(p) % 12 != pc) continue;
+            i32 trial[8];
+            for (u32 k = 0; k < m; ++k) trial[k] = out[k];
+            trial[m] = p;
+            chord_logic::sort_up(trial, m + 1);
+            const i32 cost = chord_logic::leading_cost(trial, m + 1, current, sounding.count);
+            if (cost < best_cost) { best_cost = cost; best = p; }
+        }
+        if (best >= 0) { out[m++] = best; chord_logic::sort_up(out, m); }
+    }
+    fresh.count = static_cast<u8>(m);
+    for (u32 i = 0; i < m; ++i) fresh.pitch[i] = static_cast<u8>(out[i]);
 }
 // The whole chord, each tone delayed by its place in the strum: off sounds them together, up from the lowest, down from the highest.
 void strike(State& state, const Root& root, u32 style, u32 velocity, u32 human, Plan& plan) {
@@ -408,8 +447,9 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     if (!slot) for (Root& root : state.roots) if (!root.note) { slot = &root; break; }
     if (!slot) return true;   // eight roots are already held
     const u32 root_class = note % 12;
-    const u32 flow_from = !state.has_previous ? 12 : root_class != state.previous_root ? state.previous_root : slot->note ? slot->flow_from : 12;
-    const Built b = build(state, controls, note, flow_from);
+    const u32 flow_from = !state.has_previous ? 12 : root_class != state.previous_root ? state.previous_root : state.previous_from;
+    const u16 latch = modifiers_of(state);
+    const Built b = build(state, controls, note, flow_from, latch);
     Root root = {};
     root.note = static_cast<u8>(note + 1);
     keep(root, b);
@@ -421,10 +461,20 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     root.key = static_cast<u8>(b.now.key); root.scale = static_cast<u8>(b.now.scale); root.flow = static_cast<u8>(b.now.flow);
     root.spread = static_cast<u8>(b.choice);
     root.rhythm = static_cast<u8>(rhythm);
-    root.modifiers = modifiers_of(state);
+    root.modifiers = latch;
+    root.latch = latch;
     if (is_arp(rhythm)) {   // the arpeggio's first note now, the rest on the player clock
         root.index = static_cast<u8>(arp_first(state, root, rhythm));
         arp_note(state, controls, root, plan);
+    } else if (is_comp(rhythm)) {   // comp: the press is the pattern's hit on the one (or its first hit), short, not a held chord
+        const Pattern& p = kPatterns[rhythm];
+        const Hit* first = &p.hits[0];
+        for (u32 k = 0; k < p.count; ++k) if (p.hits[k].at == 0 && !p.hits[k].early) { first = &p.hits[k]; break; }
+        comp_strike(state, controls, root, *first, plan);
+        u32 last = 0;
+        for (u32 i = 0; i < plan.count; ++i) if (plan.tones[i].delay > last) last = plan.tones[i].delay;
+        root.gated = first->gate != 0;
+        root.off = state.now + last + ms_steps(controls, first->gate);
     } else {
         strike(state, root, b.choice % 4, velocity, human_of(controls), plan);
     }
@@ -433,6 +483,7 @@ bool press(State& state, const Controls& controls, u32 note, u32 velocity, Plan&
     if (b.lead) { state.shown = 0; return true; }   // a lead note is no chord: the page keeps the notes lit, with no name
     state.has_previous = 1;
     state.previous_root = static_cast<u8>(root_class);
+    state.previous_from = static_cast<u8>(flow_from);
     lead_from(state, root);
     show(state, b, note);
     return true;
@@ -488,9 +539,11 @@ bool update(State& state, const Controls& controls, opxy::player::Update& change
         const bool same = root.key == now.key && root.scale == now.scale && root.flow == now.flow && root.spread == spread;
         if (!same || root.dirty || root.rhythm != rhythm) {
             const bool restart = root.rhythm != rhythm;
-            const Built b = build(state, controls, note, root.flow_from);
+            const bool flavour_only = same && root.dirty && root.rhythm == rhythm;
+            const Built b = build(state, controls, note, root.flow_from, root.latch);
             Root rebuilt = root;
             keep(rebuilt, b);
+            if (flavour_only && spread / 4 == kSmooth && rebuilt.count) keep_shape(root, rebuilt);
             root.dirty = 0;   // retried only when something changes again
             root.key = static_cast<u8>(now.key); root.scale = static_cast<u8>(now.scale); root.flow = static_cast<u8>(now.flow);
             root.spread = static_cast<u8>(spread);

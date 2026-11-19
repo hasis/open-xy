@@ -31,7 +31,7 @@ const char* const root_names[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "
 const char* const sharp_names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};   // when the Key spells with sharps
 // Fakebook symbols: ^ the triangle of a major seventh, - minor, o diminished, O half-diminished, + augmented.
 const char* const names[40] = {"", "-", "^7", "-7", "7", "ADD9", "-9", "^9", "SUS2", "SUS4", "o", "+", "6", "-6", "9",
-                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "b5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
+                               "O7", "o7", "-^7", "-ADD9", "7SUS4", "^7+", "Mb5", "7b5", "2b5", "6SUS4", "13", "^13", "-11", "5", "69", "^#11", "7b9", "7#9", "7#5", "7#11", "7ALT", "7#5#9", "7b5#9", "7b9#11", "7#5b9"};
 const char* const modifier_names[17] = {"", "7TH", "MAJ", "9TH", "-", "ADD9", "7", "SUS2", "SUS4", "o", "ADD6", "ALT", "*", "5", "69", "^#11", "7b9"};
 const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chord_logic::left_modifier, as numbers
 

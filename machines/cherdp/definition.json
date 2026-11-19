@@ -84,7 +84,7 @@
     {
       "id": "voicing",
       "label": "Voicing",
-      "default": 0.02381,
+      "default": 0.785714,
       "mapping": {
         "kind": "enum",
         "labels": [
