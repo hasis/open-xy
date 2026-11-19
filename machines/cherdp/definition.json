@@ -211,6 +211,23 @@
       "display": "enum"
     }
   ],
+  "shift": [
+    {
+      "id": "gate",
+      "label": "Gate",
+      "default": 0.625,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          "quarter",
+          "half",
+          "3 quarters",
+          "legato"
+        ]
+      },
+      "display": "enum"
+    }
+  ],
   "presets": {},
   "resources": {
     "display": {

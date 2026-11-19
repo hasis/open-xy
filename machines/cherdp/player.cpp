@@ -125,6 +125,11 @@ const char* const rate_names[kRates] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "
 const char* const swing_names[3] = {"even", "swing", "trip"};
 const char* const human_names[3] = {"tight", "loose", "drunk"};
 u32 swing_of(const Controls& c) { return steps(c.value[6], 3); }
+// Gate, the Shift row's one control (Shift + the 1st knob): how much of an arpeggio note sounds, a quarter, a half, three quarters or all
+// of it (legato). Shift values are not saved with the project: it comes back at three quarters.
+const u32 kGates = 4, kLegato = 3;
+const char* const gate_names[kGates] = {"g1/4", "g1/2", "g3/4", "leg"};
+u32 gate_of(const Controls& c) { return opxy::player::choice(c.shift_value[0], kGates); }
 u32 human_of(const Controls& c) { return steps(c.value[7], 3); }
 
 // Comp patterns, after Cherd on the OP-1 Field. A hit: `at` = 96ths of a quarter note within the bar (384 a bar), sounded `early` ms
@@ -344,7 +349,7 @@ void arp_advance(State& state, Root& root, u32 rhythm) {
         root.index = static_cast<u8>(pick >= root.index ? pick + 1 : pick);
     }
 }
-// Sound the arpeggio's current tone and schedule the next one and the gate (three quarters of the note).
+// Sound the arpeggio's current tone and schedule the next one and the gate's end (Gate, three quarters unless set).
 void arp_note(State& state, const Controls& controls, Root& root, Plan& plan) {
     const u32 human = human_of(controls);
     const u32 length = arp_length(rate_steps[steps(controls.value[5], kRates)], swing_of(controls), root.parity != 0);
@@ -355,8 +360,9 @@ void arp_note(State& state, const Controls& controls, Root& root, Plan& plan) {
     const u32 lag = human_steps[human] ? (next_random(state) * (human_steps[human] + 1u)) >> 16 : 0;
     plan.tones[0].delay = static_cast<u16>(lag);
     root.next = state.now + length;
-    root.off = state.now + lag + ((length * 3) >> 2);
-    root.gated = 1;
+    const u32 gate = gate_of(controls);
+    root.off = state.now + lag + ((length * (gate + 1)) >> 2);
+    root.gated = gate != kLegato;
 }
 // A rest that keeps the root held: the SDK releases a root whose plan is empty, so the gate's end replaces its tones with a silent
 // one far in the future, and the next note or hit replaces that.
@@ -636,5 +642,6 @@ void display(const State& state, const Controls& controls, Display& display) {
     text(display.values[5]) << rate_names[steps(controls.value[5], kRates)];
     text(display.values[6]) << swing_names[swing_of(controls)];
     text(display.values[7]) << human_names[human_of(controls)];
+    if (controls.shift) text(display.values[0]) << gate_names[gate_of(controls)];   // Shift held: the 1st knob is Gate
 }
 }

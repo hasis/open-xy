@@ -12,6 +12,7 @@ const u32 Minor = lowest + 3, Major = lowest + 5, Seventh = lowest + 9;   // lef
 struct Rig {
     cherdp::State state = {};
     Controls controls = {{0, 0, 0, 0}, lowest};   // Key C, Scale off, Spread close, Flow off
+    Rig() { controls.shift_value[0] = 0x50000000; }   // Gate at its default, three quarters (choice 2 of 4)
     Plan plan = {};
     bool on(u32 note, u32 velocity = 90) { return cherdp::press(state, controls, note, velocity, plan); }
     bool off(u32 note) { return cherdp::release(state, note); }
@@ -449,11 +450,25 @@ void a_comp_press_is_a_short_hit() {
     for (u32 i = 0; i < 400 && !rested; ++i) { steps_seen(r, u, 1, &changes); rested = changes && u.plan.count == 1 && u.plan.tones[0].delay == 0xffff; }
     require(rested);
 }
+// Gate (Shift + the 1st knob) sets how much of an arpeggio note sounds: a quarter rests early, legato never rests.
+void gate_shortens_or_ties_arpeggio_notes() {
+    Update u = {}; u32 changes = 0;
+    Rig q; q.controls.value[4] = static_cast<i32>(centre(6, 18)); q.controls.value[5] = static_cast<i32>(centre(3, 6));   // up, 60 steps
+    q.controls.shift_value[0] = 0x10000000;   // a quarter: 15 steps
+    q.on(C4);
+    steps_seen(q, u, 14, &changes); require(changes == 0);
+    steps_seen(q, u, 1, &changes); require(changes == 1 && u.plan.tones[0].delay == 0xffff);
+    Rig l; l.controls.value[4] = q.controls.value[4]; l.controls.value[5] = q.controls.value[5];
+    l.controls.shift_value[0] = 0x70000000;   // legato
+    l.on(C4);
+    for (u32 i = 0; i < 240; ++i) { steps_seen(l, u, 1, &changes); if (changes) require(u.plan.tones[0].delay != 0xffff); }
+    Display d = {}; l.controls.shift = 1; cherdp::display(l.state, l.controls, d); require(!std::strcmp(d.values[0], "leg"));
+}
 int main() {
     left_keys_are_silent_and_pick_the_chord(); extensions_stack_and_the_latest_quality_wins(); repeats_are_identical_and_repeat_left_presses_are_ignored();
     notes_stay_in_midi_and_state_resets(); the_page_names_the_chord(); a_follower_takes_its_leaders_key_scale_and_flow();
     roots_are_tracked_by_note_not_counted(); eight_roots_at_most(); a_release_strikes_again_the_tones_another_root_shares(); keys_and_scales_give_diatonic_chords(); flow_dresses_the_degrees();
     spreads_follow_the_chord_logic(); left_keys_follow_the_keyboard_octave(); held_chords_follow_modifiers_and_controls(); strums_run_up_down_and_alternate(); alt_plays_the_altered_dominant_and_the_page_names_it(); lead_plays_single_scale_notes(); comp_strikes_again_on_the_bar(); arpeggios_play_the_held_chord_on_the_player_clock(); human_scatters_within_its_range(); smooth_leads_from_the_last_chord(); every_header_value_fits_its_column();
-    flavours_held_at_the_strike_stay_with_the_root(); a_flavour_keeps_a_smooth_chords_shape(); a_repeated_root_keeps_its_colour(); a_comp_press_is_a_short_hit();
+    flavours_held_at_the_strike_stay_with_the_root(); a_flavour_keeps_a_smooth_chords_shape(); a_repeated_root_keeps_its_colour(); a_comp_press_is_a_short_hit(); gate_shortens_or_ties_arpeggio_notes();
     std::puts("Cherd Play: left keys, stacking, resets and the page passed");
 }
