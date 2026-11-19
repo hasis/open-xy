@@ -51,7 +51,9 @@ void spice_stays_in_the_scale_and_has_no_clusters() {
             const u32 in = scale_from(s, d);
             require(c.count >= 1 && c.count <= 5);
             for (u32 i = 0; i < c.count; ++i) {
-                require(blues || (in >> (c.above[i] % 12) & 1));
+                // Harmonic minor's i and III stack on the natural minor (Am, C), so their sevenths are the natural minor's.
+                const bool natural = &s == &scales[harmonic_minor_scale] && (s.rows[d] == 0 || s.rows[d] == 3);
+                require(blues || natural || (in >> (c.above[i] % 12) & 1));
                 for (u32 j = i + 1; j < c.count; ++j) require(c.above[i] - c.above[j] != 1 && c.above[j] - c.above[i] != 1);
             }
         }

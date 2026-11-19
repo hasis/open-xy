@@ -86,7 +86,7 @@ int main() {
                             const bool color_minor_dominant = scale == 2 && modifier == none && flow == 1 && (root + 12 - key) % 12 == 7;
                             const bool diatonic = !jazz_minor_dominant && !jazz_harmonic_tonic && !color_minor_dominant && (modifier == none || modifier == seventh || modifier == ninth || modifier == add9 || modifier == sus2 ||
                                                   modifier == sus4 || modifier == add6 || modifier == spice);
-                            if (scale >= 1 && scale != 13 && diatonic && !((flow == first_genre + 5 || flow == first_genre + 7 || flow == gypsy_flow) && modifier == none) && in_scale_set(scales[scale - 1], key, root)) {   // the blues, monk and gypsy genres leave the key on purpose
+                            if (scale >= 1 && scale != 13 && diatonic && !((flow == first_genre + 5 || flow == first_genre + 7 || flow == django_flow) && modifier == none) && in_scale_set(scales[scale - 1], key, root)) {   // the blues, monk and gypsy genres leave the key on purpose
                                 const bool exempt = modifier == none && flow == 1 && previous < 12 && (previous + 12 - root) % 12 == 7;
                                 (void)exempt;
                                 for (u32 i = 0; i < c.count; ++i)

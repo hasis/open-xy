@@ -131,7 +131,7 @@
           "blues",
           "rock",
           "monk",
-          "gypsy"
+          "django"
         ]
       },
       "display": "enum"

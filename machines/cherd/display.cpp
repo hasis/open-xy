@@ -37,7 +37,7 @@ const u32 left_modifier[12] = {10, 9, 7, 4, 8, 2, 5, 3, 11, 1, 6, 12};   // chor
 
 const char* const scale_names[35] = {"off", "major", "minor", "dor", "mixo", "lyd", "phr", "loc", "harm", "mel", "phrD", "pent", "mpent", "blues", "whole", "dimin",
                                      "mblues", "hmaj", "lydD", "alt", "dimHW", "hung", "dharm", "hira", "insen", "iwato", "kumoi", "nikr", "bopD", "bopM", "bopDo", "lydA", "mixb6", "loc2", "dorb2"};
-const char* const flow_names[12] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk", "gypsy"};
+const char* const flow_names[12] = {"off", "color", "jazz", "pop", "soul", "gosp", "bossa", "amb", "blues", "rock", "monk", "djang"};
 const char* const spread_names[4] = {"close", "open", "wide", "bass"};
 
 // Letters A to G in rows of 5 bits, top to bottom; and the flat.

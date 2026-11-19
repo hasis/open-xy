@@ -389,10 +389,10 @@ void every_header_value_fits_its_column() {
     for (u32 key = 0; key < 20; ++key)
         for (u32 scale = 0; scale < 35; ++scale)
             for (u32 voicing = 0; voicing < 21; ++voicing)
-                for (u32 flow = 0; flow < 11; ++flow) {
+                for (u32 flow = 0; flow < 12; ++flow) {
                     Rig r;
                     r.controls.value[0] = static_cast<i32>(centre(key, 20)); r.controls.value[1] = static_cast<i32>(centre(scale, 35));
-                    r.controls.value[2] = static_cast<i32>(centre(voicing, 21)); r.controls.value[3] = static_cast<i32>(centre(flow, 11));
+                    r.controls.value[2] = static_cast<i32>(centre(voicing, 21)); r.controls.value[3] = static_cast<i32>(centre(flow, 12));
                     r.controls.value[4] = static_cast<i32>(centre(voicing % 10, 10)); r.controls.value[5] = static_cast<i32>(centre(flow % 6, 6));
                     r.controls.value[6] = static_cast<i32>(centre(key % 3, 3)); r.controls.value[7] = static_cast<i32>(centre(scale % 3, 3));
                     r.controls.peers = 0xff;

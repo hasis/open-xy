@@ -36,15 +36,15 @@ int main() {
     expect("monk four: F maj7#11", 1, 0, 5, none, n_maj7s11, {4, 7, 11, 18}, 10);
     expect("monk five: G 7b9", 1, 0, 7, none, n_7b9, {4, 10, 13}, 10);
     expect("monk with Scale off plays in major", 0, 0, 7, none, n_7b9, {4, 10, 13}, 10);
-    // Gypsy, from Django's charts: Minor Swing in A minor, Lady Be Good in G major.
-    expect("gypsy minor one: Am6", 2, 9, 9, none, n_min6, {3, 9}, 11);
-    expect("gypsy minor four: Dm6", 2, 9, 2, none, n_min6, {3, 9}, 11);
-    expect("gypsy minor five: E7", 2, 9, 4, none, n_dom7, {4, 7, 10}, 11);
-    expect("gypsy minor flat two: Bb7, not the Neapolitan", 2, 9, 10, none, n_dom7, {4, 7, 10}, 11);
-    expect("gypsy major one: G 6/9", 1, 7, 7, none, n_six9, {4, 9, 14}, 11);
-    expect("gypsy major flat three: Bbdim7", 1, 7, 10, none, n_dim7, {3, 6, 9}, 11);
-    expect("gypsy major flat six: Eb7", 1, 7, 3, none, n_dom7, {4, 7, 10}, 11);
-    expect("gypsy major passing: C#dim7", 1, 7, 1, none, n_dim7, {3, 6, 9}, 11);
+    // Django, from Django's charts: Minor Swing in A minor, Lady Be Good in G major.
+    expect("django minor one: Am6", 2, 9, 9, none, n_min6, {3, 9}, 11);
+    expect("django minor four: Dm6", 2, 9, 2, none, n_min6, {3, 9}, 11);
+    expect("django minor five: E7", 2, 9, 4, none, n_dom7, {4, 7, 10}, 11);
+    expect("django minor flat two: Bb7, not the Neapolitan", 2, 9, 10, none, n_dom7, {4, 7, 10}, 11);
+    expect("django major one: G 6/9", 1, 7, 7, none, n_six9, {4, 9, 14}, 11);
+    expect("django major flat three: Bbdim7", 1, 7, 10, none, n_dim7, {3, 6, 9}, 11);
+    expect("django major flat six: Eb7", 1, 7, 3, none, n_dom7, {4, 7, 10}, 11);
+    expect("django major passing: C#dim7", 1, 7, 1, none, n_dim7, {3, 6, 9}, 11);
     {   // the genre stays under held keys
         auto is = [&](const char* what, Chord c, u32 name) { if (c.name != name) { std::fprintf(stderr, "FAIL %s: name %u\n", what, c.name); ++failures; } };
         is("soul with minor held: m7", make_held(1, 0, 0, minor, 0, 4), n_min7);
