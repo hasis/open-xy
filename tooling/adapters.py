@@ -14,7 +14,7 @@ import math
 from pathlib import Path
 
 from .benchmark import append_callback
-from .definitions import (KIT_CONTROLS_SDK, SDK_1_25, extended_display, ROOT, STOCK_VOICES, SYNTH_POSITIONS, SYNTH_SHIFT_ENTRIES, control_positions, hidden_pages, paged,
+from .definitions import (KIT_CONTROLS_SDK, SDK_1_25, PLAYER_TIMING_SDK, extended_display, ROOT, STOCK_VOICES, SYNTH_POSITIONS, SYNTH_SHIFT_ENTRIES, control_positions, hidden_pages, paged,
                           shift_choices, shift_field, shift_parameters, stock_shift_codes, synth_shift,
                           validate_definition)
 
@@ -318,6 +318,12 @@ def player_instrument(m):
     """Whether a note player reads Controls.instrument: one declaring SDK 1.25 or later. A build
     with one compiles its SDK units and its players with OPXY_PLAYER_INSTRUMENT (native.py)."""
     return getattr(m, 'kind', 'synth') == 'player' and getattr(m, 'sdk', (1, 0)) >= SDK_1_25
+
+
+def player_timing(m):
+    """Whether a note player reads Controls.step, transport and peers: one declaring SDK 1.27 or
+    later. A build with one compiles its SDK units and its players with OPXY_PLAYER_TIMING (native.py)."""
+    return getattr(m, 'kind', 'synth') == 'player' and getattr(m, 'sdk', (1, 0)) >= PLAYER_TIMING_SDK
 
 
 def model_edit(m):

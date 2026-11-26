@@ -88,7 +88,9 @@ IDLE_SDK = (1, 22)
 # State and Controls each GUI frame, as a synth draws its screen. PLAYER_DRAWING_SDK is
 # the one place to renumber it, with the "SDK 1.26" text of docs/api.md and docs/display.md.
 PLAYER_DRAWING_SDK = (1, 26)
-SDK_VERSION = (1, 26)
+# 1.27 gives a note player its clock, the song position and the other tracks playing it
+# (Controls.step, transport, peers, peer_value; PLAYER_TIMING_SDK in definitions.py).
+SDK_VERSION = (1, 27)
 # The stock samplers a sample engine forks (machine.json `base`), by their stock pages:
 # the keyboard sampler's and the drum sampler's, the profile's sample_pages.
 SAMPLE_BASES = {'sampler': 2, 'drumSampler': 7}

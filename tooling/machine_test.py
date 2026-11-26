@@ -28,12 +28,15 @@ from .pipeline import NO_WINDOW, ROOT
 
 def host_tests(m, host_cxx, scratch):
     """Compiles and runs each tests/*.cpp of a machine or extension; its own checks."""
+    from .native import player_unit_defines
     tests = sorted((m.root / 'tests').glob('*.cpp'))
+    # A 1.25 or 1.27 player's tests see its Controls as its device unit does.
+    defines = player_unit_defines(m) if getattr(m, 'kind', None) == 'player' else ()
     for test in tests:
         binary = scratch / (m.id + '-' + test.stem + ('.exe' if os.name == 'nt' else ''))
         # The folder's include paths, as its preview and native builds use them.
         includes = [ROOT / 'sdk/include', m.root, *(m.root / extra for extra in getattr(m, 'includes', ()))]
-        command = [host_cxx, '-std=c++11', '-O2', '-Wall', '-Werror', *('-I' + str(path) for path in includes),
+        command = [host_cxx, '-std=c++11', '-O2', '-Wall', '-Werror', *defines, *('-I' + str(path) for path in includes),
                    # Only a drum kit's tests link its extra sources: other machines' tests
                    # include what they need, and linking them as well defines it twice.
                    str(test), *(str(m.root / source) for source in (m.sources if getattr(m, 'kind', None) == 'drum' else ())),
@@ -85,8 +88,8 @@ def drawn_player(m, host_cxx, scratch):
     """A note player's own drawn page (SDK 1.26): its artwork against its declared display,
     then its display on the host with player.cpp, as the device unit compiles them, over a
     held key's frames: every frame valid. Returns the frames drawn."""
-    from .adapters import catalog_defaults, drawing_layout, player_instrument
-    from .native import PLAYER_INSTRUMENT_DEFINE, validate_panel
+    from .adapters import catalog_defaults, drawing_layout
+    from .native import player_unit_defines, validate_panel
     validate_panel(m)
     display = m.definition['resources']['display']
     layout = drawing_layout(display)
@@ -147,9 +150,9 @@ int main() {{
 }}
 ''', encoding='utf-8')
     binary = scratch / (m.id + '-drawn-page' + ('.exe' if os.name == 'nt' else ''))
-    # The device unit's warnings, and its Controls.instrument (every drawn player declares SDK 1.25 or later).
+    # The device unit's warnings, and its Controls (every drawn player declares SDK 1.25 or later).
     command = [host_cxx, '-std=c++11', '-O2', '-Wall', '-Werror', '-Wno-unused-variable',
-               *((PLAYER_INSTRUMENT_DEFINE,) if player_instrument(m) else ()),
+               *player_unit_defines(m),
                '-I' + str(ROOT / 'sdk/include'), '-I' + str(m.root), str(probe), '-o', str(binary)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=300, creationflags=NO_WINDOW)
     require(result.returncode == 0, f'{m.id}: its own page does not compile with player.cpp, as the device unit '

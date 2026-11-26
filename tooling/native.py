@@ -19,7 +19,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from . import benchmark, extensions, load_governor, release_floor, runtime, screen, startup_label, stock_content, stock_limits, stock_tables, track_stage, voice_heap
-from .adapters import (kit_controls, model_edit, pad_mix, player_instrument, played_pad, sends_per_key, aux_preset_files, catalog_entry, check_aux_presets, generate_control, generate_display, generate_fx_object,
+from .adapters import (kit_controls, model_edit, pad_mix, player_instrument, player_timing, played_pad, sends_per_key, aux_preset_files, catalog_entry, check_aux_presets, generate_control, generate_display, generate_fx_object,
                        generate_player_object, generate_player_table, generate_registration,
                        generate_registration_stock, generate_sample_voice,
                        generate_sample_callbacks, generate_screen, generate_screen_order,
@@ -256,6 +256,12 @@ KIT_CONTROLS_DEFINE = '-DOPXY_KIT_CONTROLS=1'
 # SDK 1.25 or later: Controls.instrument (opxy/player.hpp) and its publication
 # (players.cpp). Every other build compiles both as before.
 PLAYER_INSTRUMENT_DEFINE = '-DOPXY_PLAYER_INSTRUMENT=1'
+# Defined for every SDK unit, and every player's unit, of a build with a player declaring
+# SDK 1.27 or later: Controls.step, transport, peers and peer_value after instrument
+# (opxy/player.hpp), their filling (players.cpp, player_object.cpp.in). Every other build
+# compiles them as before.
+PLAYER_TIMING_DEFINE = '-DOPXY_PLAYER_TIMING=1'
+PLAYER_DEFINES = (PLAYER_INSTRUMENT_DEFINE, PLAYER_TIMING_DEFINE)
 # Defined for every SDK unit of a build with a kit declaring modelEdit (SDK 1.25): the
 # shared editor's call into its editor (drum_model_edit.hpp). Every other build compiles
 # those units as before.
@@ -263,10 +269,18 @@ MODEL_EDIT_DEFINE = '-DOPXY_MODEL_EDIT=1'
 
 
 def sdk_defines(machines):
-    """The SDK 1.25 defines a build's machines ask for, in a fixed order: none for a build
-    without a 1.25 player or a modelEdit kit."""
+    """The SDK 1.25 and 1.27 defines a build's machines ask for, in a fixed order: none for a
+    build without a 1.25 player or a modelEdit kit."""
     return (((PLAYER_INSTRUMENT_DEFINE,) if any(player_instrument(m) for m in machines) else ()) +
+            ((PLAYER_TIMING_DEFINE,) if any(player_timing(m) for m in machines) else ()) +
             ((MODEL_EDIT_DEFINE,) if any(model_edit(m) for m in machines) else ()))
+
+
+def player_unit_defines(m):
+    """The player defines a note player's own units see when it is built alone (its host tests):
+    those its declared SDK asks for."""
+    return (((PLAYER_INSTRUMENT_DEFINE,) if player_instrument(m) else ()) +
+            ((PLAYER_TIMING_DEFINE,) if player_timing(m) else ()))
 
 
 def compile_cxx(cxx, assembler, source, obj, includes=(), defines=()):
@@ -721,7 +735,7 @@ def compile_collection(directory, toolchain, compiler, profile, machines, defini
     # Controls.instrument, which every player of its build shares with the SDK units (a
     # player's own units see that define alone), and a modelEdit kit's editor.
     defines = sdk_unit_defines(profile, machines)
-    player_defines = tuple(d for d in defines if d == PLAYER_INSTRUMENT_DEFINE)
+    player_defines = tuple(d for d in defines if d in PLAYER_DEFINES)
 
     def cxx(source, obj, m=None):
         unit_defines = defines if m is None else ()

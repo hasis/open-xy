@@ -1,4 +1,5 @@
 #pragma once
+#include "transport.hpp"
 #include "types.hpp"
 
 namespace opxy { namespace player {
@@ -109,6 +110,20 @@ struct Update {
 // and its players'); a build without one keeps the 112-byte Controls, and
 // every older player's code, as they were.
 enum Instrument : u32 { OtherInstrument = 0, DrumInstrument = 1 };
+//
+// SDK 1.27, appended after instrument: a player's clock, the song position and the other tracks
+// playing it. step is set for the first update() of the drain the SDK makes just before a stock
+// player step (steps_per_quarter a quarter note, following the tempo and running while the
+// sequencer is stopped), so a player can run its own clock, such as an arpeggio's. transport is
+// the tempo, the song position in 96ths of a quarter note (advancing only while playing) and
+// whether the sequencer plays, as the SDK read them when the call began, so a player can strike on
+// the beat. peers has bit t set when track t (0..7, never the player's own) plays this same player,
+// and peer_value[t] holds that player's first four control words (0 elsewhere), so one player can
+// follow another's key without a control of its own. The members exist in a build with a player
+// declaring SDK 1.27 or later (the SDK then defines OPXY_PLAYER_TIMING, beside
+// OPXY_PLAYER_INSTRUMENT, for its units and its players'); every other build keeps Controls as
+// it was.
+const u32 peer_tracks = 8;
 struct Controls {
     i32 value[8];
     u32 lowest_key;
@@ -119,6 +134,12 @@ struct Controls {
     u8 clicks[4];
 #if OPXY_PLAYER_INSTRUMENT
     u32 instrument;
+#endif
+#if OPXY_PLAYER_TIMING
+    u32 peers;
+    i32 peer_value[peer_tracks][4];
+    Transport transport;
+    bool step;
 #endif
 };
 

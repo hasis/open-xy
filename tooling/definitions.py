@@ -140,6 +140,10 @@ KIT_CONTROLS_SDK = (1, 23)
 # A renumber changes this line, SDK_VERSION and its history (tooling/machines.py) and the
 # "1.25" text in the docs and fixtures.
 SDK_1_25 = (1, 25)
+# SDK 1.27: a note player's clock, song position and peers (Controls.step, transport, peers and
+# peer_value), for a player declaring it. A renumber changes this line, SDK_VERSION and its
+# history (tooling/machines.py) and the "1.27" text in the docs and fixtures.
+PLAYER_TIMING_SDK = (1, 27)
 DRUM_OPTIONS = ('modelGroups', 'chokeSameKey', 'padMix', 'padControls', 'parameterEdit', 'modelEdit',
                 *DRUM_KIT_CONTROLS)
 # Pad controls share 9 bits of stock's pad word +0x14; its sends take 6 more (drum_storage.hpp).

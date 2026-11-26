@@ -25,11 +25,18 @@ template<class S> auto next_update(S& s, const opxy::player::Controls& c,
 template<class S> bool next_update(S&, const opxy::player::Controls&, opxy::player::Update&, long) { return false; }
 template<class S> auto clear_state(S& s, int) -> decltype(reset(s), void()) { reset(s); }
 template<class S> void clear_state(S& s, long) { __builtin_memset(&s, 0, sizeof s); }
-void apply_updates(void* object) {
-    const auto controls = opxy::platform::player_controls(object);
+// step: the drain just before a stock player step; its first update() sees Controls.step (SDK 1.27).
+void apply_updates(void* object, bool step = false) {
+    auto controls = opxy::platform::player_controls(object);
     opxy::player::Update change;
-    for (u32 i = 0; i < 8 && next_update(state(object), controls, change, 0); ++i)
+    for (u32 i = 0; i < 8; ++i) {
+#if OPXY_PLAYER_TIMING
+        controls.step = step && i == 0;
+#endif
+        if (!next_update(state(object), controls, change, 0)) break;
         opxy::platform::update_plan(object, change);
+    }
+    (void)step;
 }
 }
 extern "C" {
@@ -66,7 +73,7 @@ static void all_off(void* object) {
 // Run control-driven edits on the same role as note input and stock stepping,
 // before sounding the next tones. The GUI never edits chord records or State.
 static void step_player(void* object) {
-    apply_updates(object);
+    apply_updates(object, true);
     opxy::platform::stock<void(void*)>(opxy::platform::kMaestroStep)(object);
 }
 // Stock Maestro's method table with type, mode, note-on and note-off replaced.

@@ -2317,6 +2317,19 @@ stock calls it too; note callbacks read only the published byte, and any other
 track reads 0. The getter's and the predicate's instructions are checked
 against the authenticated stock image by `tests/test_players.py`.
 
+### Players: clock and peers
+
+SDK 1.27 adds no hook and no stock address for players. In a build with a
+player declaring 1.27 (`OPXY_PLAYER_TIMING`), building a player's `Controls`
+reads, for each of the eight player slots, the object stock keeps there
+(the players table the SDK's player lookup already reads) and compares its
+method table with the caller's; for a match it calls stock's parameter getter
+`8d5863d8`, which every `Controls` already calls for the player's own track,
+for that track's words. `transport` is the audio clock's tempo, position and
+playing word the sample engines already read (`audio_transport`). `step` is
+set by the adapter's own stepping method (`step_player`), before it calls
+stock's Maestro step, for the first `update` of that drain.
+
 ## Effect pages and shift rows
 
 A paged effect's press, on a send page, moves every position to its next

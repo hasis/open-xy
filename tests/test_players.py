@@ -558,7 +558,7 @@ class PlayerInstrument(unittest.TestCase):
         self.assertEqual(native.sdk_defines([fixture('probesynth'), fixture('probefx'), fixture('probekit23')]), ())
         # The SDK units and the players of such a build see it; no other machine's units do.
         source = (ROOT / 'tooling/native.py').read_text(encoding='utf-8')
-        self.assertIn("player_defines = tuple(d for d in defines if d == PLAYER_INSTRUMENT_DEFINE)", source)
+        self.assertIn("player_defines = tuple(d for d in defines if d in PLAYER_DEFINES)", source)
         self.assertIn("unit_defines = defines if m is None else ()\n"
                       "        if m is not None and m.kind == 'player':\n"
                       "            unit_defines = player_defines\n", source)
@@ -774,3 +774,67 @@ class StockPlayer(unittest.TestCase):
         for index, name in ((6, 'Release'), (7, 'Reset'), (10, 'AllOff'), (13, 'Step')):
             address = int(re.search(r'kMaestro'+name+r' = (0x[0-9a-f]+)', header)[1], 16)
             self.assertEqual(address, words[index])
+
+class PlayerTiming(unittest.TestCase):
+    """Controls.step, transport and peers (SDK 1.27): a player's clock, the song position and the
+    other tracks playing it, for a build with a player declaring 1.27; every other build keeps
+    Controls as it was."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def player(self, sdk):
+        from machine_fixtures import FOLDER
+        folder = self.root / ('probepads' + sdk.replace('.', ''))
+        shutil.copytree(FOLDER / 'probepads', folder)
+        record = json.loads((folder / 'machine.json').read_text(encoding='utf-8'))
+        record['sdk'] = sdk
+        (folder / 'machine.json').write_text(json.dumps(record), encoding='utf-8')
+        return machine_at(folder)
+
+    def test_only_a_build_with_a_1_27_player_defines_it(self):
+        from tooling.adapters import player_timing
+        from tooling.definitions import PLAYER_TIMING_SDK
+        from tooling.machines import SDK_VERSION
+        from machine_fixtures import fixture
+        self.assertEqual(PLAYER_TIMING_SDK, (1, 27))
+        self.assertGreaterEqual(SDK_VERSION, PLAYER_TIMING_SDK)
+        new, older = self.player('1.27'), fixture('probepads')
+        self.assertEqual((player_timing(new), player_timing(older)), (True, False))
+        self.assertEqual(native.sdk_defines([new]), (native.PLAYER_INSTRUMENT_DEFINE, native.PLAYER_TIMING_DEFINE))
+        self.assertEqual(native.sdk_defines([older]), (native.PLAYER_INSTRUMENT_DEFINE,))
+        self.assertEqual(native.player_unit_defines(new), (native.PLAYER_INSTRUMENT_DEFINE, native.PLAYER_TIMING_DEFINE))
+        self.assertEqual(native.sdk_defines([fixture('probesynth'), fixture('probefx'), fixture('probekit23')]), ())
+        # A 1.27 player's generated adapter is the one an older player gets: only the defines differ.
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            self.assertEqual(adapters.generate_player_object(a, new).read_text(encoding='utf-8'),
+                             adapters.generate_player_object(b, older).read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(HOST_CXX, 'No working host C++ compiler')
+    def test_controls_grows_only_with_the_define(self):
+        check = self.root / 'size.cpp'
+        check.write_text('#include <cstddef>\n#include <opxy/player.hpp>\n'
+                         'static_assert(sizeof(opxy::player::Controls) == SIZE, "Controls size");\n'
+                         '#if OPXY_PLAYER_TIMING\n'
+                         'static_assert(offsetof(opxy::player::Controls, peers) == 116 && '
+                         'offsetof(opxy::player::Controls, transport) == 248, "appended after instrument");\n'
+                         '#endif\n', encoding='utf-8')
+        flags = dict(creationflags=subprocess.CREATE_NO_WINDOW) if os.name == 'nt' else {}
+        for defines, size in (((), 112), (('-DOPXY_PLAYER_INSTRUMENT=1',), 116),
+                              (('-DOPXY_PLAYER_INSTRUMENT=1', '-DOPXY_PLAYER_TIMING=1'), 264)):
+            result = subprocess.run([HOST_CXX, '-std=c++11', '-fsyntax-only', '-I' + str(ROOT / 'sdk/include'),
+                                     *defines, '-DSIZE=%d' % size, str(check)], capture_output=True, timeout=60, **flags)
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
+
+    def test_the_step_drain_and_the_bridge(self):
+        # The step's drain marks only its first update(); note callbacks' drains never do.
+        source = (PLATFORM / 'player_object.cpp.in').read_text(encoding='utf-8')
+        self.assertIn('controls.step = step && i == 0;', source)
+        self.assertIn('apply_updates(object, true);', source)
+        self.assertEqual(source.count('apply_updates(object, true)'), 1)
+        bridge = (PLATFORM / 'players.cpp').read_text(encoding='utf-8')
+        self.assertEqual(bridge.count('#if OPXY_PLAYER_TIMING'), 1)
+        self.assertIn('controls.transport = audio_transport();', bridge)
+

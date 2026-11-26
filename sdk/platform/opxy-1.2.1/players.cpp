@@ -184,6 +184,17 @@ opxy::player::Controls player_controls(void* object) {
 #if OPXY_PLAYER_INSTRUMENT
     controls.instrument = track < kTracks ? instrument_published[track] : opxy::player::OtherInstrument;
 #endif
+#if OPXY_PLAYER_TIMING
+    // The other tracks playing this player: each slot's object with this object's method table. A
+    // host fixture lays an object out for the 32-bit device (the track at +4 overlaps a host
+    // pointer), so it reads none; player_peers is tested on the host (tests/fixtures/player_controls.cpp).
+    const void* const* vtable = sizeof(void*) == 4 ? *static_cast<const void* const* const*>(object) : nullptr;
+    player_peers(track, [vtable](u32 t) -> const i32* {
+        return vtable && player_object(t, vtable) ? stock<const i32*(u32)>(kParameters)(t) : nullptr;
+    }, controls);
+    controls.transport = audio_transport();
+    controls.step = false;
+#endif
     return controls;
 }
 

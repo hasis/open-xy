@@ -1,6 +1,7 @@
 // Player enum editing uses the encoder's discrete detents, without the stock
 // Maestro controller's doubled bucket count or continuous acceleration.
 #pragma once
+#include <opxy/player.hpp>
 #include <opxy/types.hpp>
 namespace opxy { namespace platform {
 inline i32 player_enum_turn(i32 value, u32 choices, i32 detents) {
@@ -14,4 +15,17 @@ inline i32 player_enum_turn(i32 value, u32 choices, i32 detents) {
     const u32 width = 0x7fffffffu / choices;
     return static_cast<i32>(static_cast<u32>(bucket) * width + width / 2);
 }
+#if OPXY_PLAYER_TIMING
+// Fills controls.peers and peer_value (SDK 1.27) from the other tracks that play the same player.
+// words(track) returns that track's player's control words, or null when the track plays another
+// player or none.
+template <class Words> inline void player_peers(u32 own_track, Words words, opxy::player::Controls& controls) {
+    controls.peers = 0;
+    for (u32 t = 0; t < opxy::player::peer_tracks; ++t) {
+        const i32* w = t == own_track ? nullptr : words(t);
+        for (u32 i = 0; i < 4; ++i) controls.peer_value[t][i] = w ? w[i] : 0;
+        if (w) controls.peers |= 1u << t;
+    }
+}
+#endif
 }}

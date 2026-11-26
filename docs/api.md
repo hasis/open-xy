@@ -1771,7 +1771,7 @@ names the stock file and asks for a rename. An extension's artwork file in
 | Field | Contract |
 | --- | --- |
 | `schema` | 1 |
-| `sdk` | The SDK version the machine targets, `"<major>.<minor>"`. This SDK is 1.26 and builds 1.0 to 1.26 machines. From 1.19, a synth whose voice pool exceeds 128 KiB keeps its voices on the [heap](#memory-and-limits) |
+| `sdk` | The SDK version the machine targets, `"<major>.<minor>"`. This SDK is 1.27 and builds 1.0 to 1.27 machines. From 1.19, a synth whose voice pool exceeds 128 KiB keeps its voices on the [heap](#memory-and-limits) |
 | `kind` | `synth`, `drum`, `sample`, `effect` or `player` |
 | `description` | Plain text of at most 160 characters, shown by the builder and preview |
 | `base` | Sample engines only, and required for them: the stock sampler it forks, `"sampler"` or `"drumSampler"` ([sample engines](#sample-engines)) |
@@ -2165,3 +2165,29 @@ build, building `Controls` takes about 12 instructions more on the usual path
 (a published byte per track), and each GUI frame asks stock for eight tracks'
 engines, counted from the compiler's listing, not timed on a device
 ([firmware](abi-1.2.1.md#players-track-instrument)).
+
+### A player's clock, song position and peers (SDK 1.27)
+
+A player declaring `"sdk": "1.27"` or later also receives, after `instrument`:
+
+- `step`, set for the first `update` of the drain the SDK makes just before a
+  stock player step. Stock steps a player `steps_per_quarter` (240) times a
+  quarter note, following the tempo and running while the sequencer is
+  stopped, so a player counts steps to run its own clock: an arpeggio's notes,
+  a strum's spacing. Note callbacks' drains never set it.
+- `transport`: the tempo in tenths of a BPM (0 when unknown), the song
+  position in 96ths of a quarter note, which advances only while the sequencer
+  plays, and whether it plays, as the SDK read them when the call began. A
+  player can strike a held chord again on the beat or the bar.
+- `peers` and `peer_value`: bit *t* of `peers` is set when track *t* (0 to 7,
+  never the player's own) plays this same player, and `peer_value[t]` holds
+  that player's first four control words; other tracks read zero. A player
+  follows another instance with them, for example taking its key, without a
+  control of its own for it.
+
+`Controls` is then 264 bytes (`peers` at offset 116, `transport` at 248). The
+members exist only in a build with a player declaring 1.27 or later, where
+every player of the build gets them; any other build keeps `Controls` and the
+SDK's player code as before. Building `Controls` in such a build also reads,
+for each of the eight player slots, stock's player object and, for a peer,
+its parameter words ([firmware](abi-1.2.1.md#players-clock-and-peers)).
