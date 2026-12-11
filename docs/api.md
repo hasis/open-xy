@@ -1278,6 +1278,25 @@ around the input keyboard and every emitted note. This preserves octaves
 under voicing, spread and simultaneous chords. MIDI endpoints use partial
 octaves. Hidden nodes move beyond the display.
 
+### A player's click toggle
+
+SDK 1.10. A player has no encoder-press alternates (its four encoders each edit
+one control), but it may name one control a click flips. Declare at the top of
+`definition.json`:
+
+```json
+"press": {"toggle": "voicing", "choice": "lead"}
+```
+
+While the player's own page is on top, an unshifted click of that control's
+encoder sets it to the named enum choice, and a click while it already holds
+that choice returns it to the control's first choice. The edit writes the
+control word like a turn, so it saves and sequences; nothing else changes.
+`choice` must be an enum choice of `toggle` other than its first. This is the
+player's counterpart to a synth's dedicated mode control: one control doubles
+as a two-state switch when there is no free encoder for a mode knob. The
+browser preview does not simulate the click.
+
 ### A player's own drawing
 
 SDK 1.9. A player that wants more than dots, a line and a keyboard declares

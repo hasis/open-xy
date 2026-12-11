@@ -37,7 +37,7 @@ int sdk_arranger_screen_owned(u32) __asm__("sdk_arranger_screen_owned");
 
 namespace {
 typedef __UINTPTR_TYPE__ Address;
-u32 value(const char* symbol) { return static_cast<u32>(reinterpret_cast<Address>(symbol)); }
+__attribute__((unused)) u32 value(const char* symbol) { return static_cast<u32>(reinterpret_cast<Address>(symbol)); }
 }
 
 int kit_absent() { return 0; }

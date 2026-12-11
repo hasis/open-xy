@@ -45,6 +45,7 @@ const char effect_fx_page_id[1] = {};
 int effect_screen_register() { calls += "effect-page "; return 1; }
 int effect_ready() { calls += "effect? "; return ready_state; }
 int player_screen_register() { calls += "player-page "; return 1; }
+void sdk_player_startup() {}  // sets the click-handler pointer; no registration, no order effect
 u32 stock_gui_role() { calls += "role "; return gui; }
 u32 sdk_control_kept_write(void* file) { calls += "kept "; return file ? 2 : 0; }
 void sdk_control_kept_load(const char* path) { calls += path; }

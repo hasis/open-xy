@@ -260,7 +260,18 @@ def validate_definition(value, kind):
     require('press' in value or not any(p.get('absent') and 'control' in p for p in parameters),
             'Only a paged synth puts an absent slot on a position')
     if 'press' in value:
-        if value['press'] == 'action':
+        if isinstance(value['press'], dict):
+            # A note player click-toggle: a control's click flips it between a named enum
+            # choice and its first choice (tooling/adapters.generate_player_object).
+            press = value['press']
+            require(kind == 'player', 'A press mapping ("toggle"/"choice") is a note player control')
+            require(set(press) == {'toggle', 'choice'}, 'A player press names only "toggle" and "choice"')
+            control = [p for p in parameters if p['id'] == press['toggle']]
+            require(control, 'A player press "toggle" names a control')
+            labels = control[0].get('mapping', {}).get('labels')
+            require(labels and press['choice'] in labels and labels.index(press['choice']) >= 1,
+                    'A player press "choice" is a non-first enum choice of its control')
+        elif value['press'] == 'action':
             # A saved encoder-press action: four controls, the synth edits its own words.
             require(kind == 'synth' and len(parameters) == 4, '"press": "action" needs a synth with exactly four controls')
         else:

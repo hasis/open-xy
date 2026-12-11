@@ -77,6 +77,11 @@ def render(prefixes, effects=(), stock_page=(), sample_screens=(), effect_screen
             screens.append(f'    {prefix}_screen_register();')
         screens.append(f'    {guard}{prefix}_register();')
     screens += [f'    {prefix}_screen_register();' for prefix in player_pages]
+    if player_pages:
+        # The player service's click handler, set on the GUI role so a click on a player
+        # page reaches it (players.cpp, synth_controls.cpp sdk_player_press pointer).
+        declarations.append('void sdk_player_startup() __asm__("sdk_player_startup");')
+        screens.append('    sdk_player_startup();')
     catalog = [f'    if ({prefix}_name_matches(name))\n'
                f'        return id == value({prefix}_engine_id) && {prefix}_ready() == 1 ? '
                'stock_catalog_insert(catalog, name, id) : 0;' for prefix in prefixes]

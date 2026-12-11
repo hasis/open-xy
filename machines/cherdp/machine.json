@@ -2,5 +2,5 @@
   "schema": 1,
   "kind": "player",
   "description": "Cherd for any instrument: a key plays a whole chord, picked by the left hand, in a key and scale.",
-  "sdk": "1.9"
+  "sdk": "1.10"
 }

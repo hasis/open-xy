@@ -24,6 +24,9 @@ const char* sdk_player_name(opxy::u32 type) __asm__("sdk_player_name");
 opxy::u32 sdk_player_id(const void* name) __asm__("sdk_player_id");
 opxy::u32 sdk_player_substitute(opxy::u32 selected) __asm__("sdk_player_substitute");
 opxy::u32 sdk_player_turn(opxy::u32 index, const opxy::i32* event) __asm__("sdk_player_turn");
+void sdk_player_startup() __asm__("sdk_player_startup");
+// The core click dispatcher's player hook pointer (synth_controls.cpp), set at startup.
+extern opxy::u32 (*sdk_player_press)(opxy::u32) __asm__("sdk_player_press");
 extern opxy::u32 (*sdk_screen_substitute)(opxy::u32) __asm__("sdk_screen_substitute");
 }
 
@@ -40,6 +43,13 @@ const u32 kPlayers = 0x84efc768;       // each track's player object, or null
 const u32 kPlayerSlots = 16;           // one per track
 const u32 kMaestroPage = 46;           // the stock Maestro page (chord.svg)
 const u32 kContinue = 0xffffffffu;
+const u32 kTopController = 0x8c0944b0;  // () -> the controller object on top; its first word is its vtable
+
+// The Maestro controller's vtable, learned the first time an owned player takes a
+// turn (that path runs only inside Maestro's turn frame). A press gate (sdk_player_press)
+// uses it so a click only toggles while the player's own page is the one on top.
+u32 learned_maestro_controller = 0;
+u32 top_controller() { return *stock<const u32*()>(kTopController)(); }
 
 // OS 1.2.1 Maestro object fields: chord records from +0x10c, count at +0x34c.
 // A record's tone plays when its delay, decremented every step, reaches zero;
@@ -165,6 +175,7 @@ u32 sdk_player_turn(u32 index, const opxy::i32* event) {
     if (!p) return 0;
     const u32 track = selected_track();
     if (track >= kTracks) return 0;
+    learned_maestro_controller = top_controller();  // this turn runs under Maestro's controller
     const u32 inherited[4] = {128, 8, 0, 4}; // stock's doubled buckets
     const u32 choices = p->steps[index] >= 2 ? p->steps[index] : inherited[index];
     if (!choices) {
@@ -176,6 +187,32 @@ u32 sdk_player_turn(u32 index, const opxy::i32* event) {
     }
     return 1;
 }
+
+// A click of encoder 0..3 (sdk_synth_press routes an unshifted click here for an
+// owned player). The player names one control (press_control) whose click toggles it
+// between its press_choice and choice 0, writing the word through stock's setter so the
+// edit saves and sequences. Gated to the player's own controller, learned from a turn,
+// so a click on any other page leaves the player's voicing alone.
+u32 player_press(u32 encoder) {
+    const Player* p = owned(stock<u32()>(kSelectedType)());
+    if (!p || p->press_control >= 4 || encoder != p->press_control) return 0;
+    if (!learned_maestro_controller || top_controller() != learned_maestro_controller) return 0;
+    const u32 track = selected_track();
+    if (track >= kTracks) return 0;
+    const u32 choices = p->steps[p->press_control] >= 2 ? p->steps[p->press_control] : 0;
+    if (!choices) return 0;
+    const opxy::i32 word = stock<const opxy::i32*(u32)>(kParameters)(track)[p->press_control];
+    const u32 current = ((static_cast<u32>(word < 0 ? 0 : word) >> 16) * choices) >> 15;
+    const u32 target = current == p->press_choice ? 0u : p->press_choice;
+    const u32 width = 0x7fffffffu / choices;
+    stock<void(u32, u32, opxy::i32)>(0x8d586474)(track, p->press_control,
+        static_cast<opxy::i32>(target * width + width / 2));
+    return 1;
+}
+
+// GUI role at startup (startup.cpp, when the build links players): hand the core click
+// dispatcher the player click handler, so a click on a player page reaches player_press.
+void sdk_player_startup() { sdk_player_press = player_press; }
 
 const char* sdk_player_name(u32 type) {
     const Player* p = owned(type);
